@@ -1,0 +1,57 @@
+name: Build Unsignierte iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Capacitor installieren & iOS-Projekt erzeugen
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Mikrofon-Berechtigung & Querformat in Info.plist eintragen
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'CelloCoach benötigt das Mikrofon zur Tonhöhenerkennung beim Cellospielen.'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string 'UIInterfaceOrientationLandscapeLeft'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string 'UIInterfaceOrientationLandscapeRight'" "$PLIST"
+
+      - name: Xcode App bauen (ohne Signatur für Sideloadly)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: .ipa Datei verpacken
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r CelloCoach.ipa Payload
+
+      - name: CelloCoach.ipa zum Download bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: CelloCoach-iOS-App
+          path: CelloCoach.ipa

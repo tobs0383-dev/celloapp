@@ -1,19 +1,20 @@
-const CACHE_NAME = 'cello-coach-v3';
+const CACHE_NAME = 'cello-coach-v4';
 
 const CORE_ASSETS = Array.of(
     './index.html',
     './style.css',
     './app.js',
-    './audioengine.js',
+    './audioEngine.js',
     './midihandler.js',
-    './fretboardui.js',
+    './fretboardUI.js',
     './metronome.js',
-    './midirecorder.js',
+    './midiRecorder.js',
     './uicontroller.js',
     './manifest.webmanifest',
     './icon.svg',
     './midi/manifest.json'
 );
+
 
 self.addEventListener('install', (event) => {
     event.waitUntil(

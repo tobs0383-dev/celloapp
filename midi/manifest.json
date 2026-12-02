@@ -1,0 +1,110 @@
+[
+  {
+    "category": "Lagen",
+    "name": "1. Lage (inkl. Streckung)",
+    "path": "midi/lagen/01_lage.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Lagen",
+    "name": "2. Lage (inkl. Streckung)",
+    "path": "midi/lagen/02_lage.mid",
+    "mode": "position",
+    "pos": 2,
+    "minFret": 3,
+    "maxFret": 8
+  },
+  {
+    "category": "Lagen",
+    "name": "3. Lage (inkl. Streckung)",
+    "path": "midi/lagen/03_lage.mid",
+    "mode": "position",
+    "pos": 3,
+    "minFret": 5,
+    "maxFret": 10
+  },
+  {
+    "category": "Lagen",
+    "name": "4. Lage (inkl. Streckung)",
+    "path": "midi/lagen/04_lage.mid",
+    "mode": "position",
+    "pos": 4,
+    "minFret": 7,
+    "maxFret": 12
+  },
+  {
+    "category": "Tonleitern",
+    "name": "C-Dur (2 Oktaven, 1. Lage)",
+    "path": "midi/tonleitern/c_dur.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Tonleitern",
+    "name": "G-Dur (2 Oktaven)",
+    "path": "midi/tonleitern/g_dur.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 7
+  },
+  {
+    "category": "Tonleitern",
+    "name": "A-Moll (natürlich)",
+    "path": "midi/tonleitern/a_moll.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 7
+  },
+  {
+    "category": "Arpeggios",
+    "name": "C-Dur Dreiklang (2 Oktaven)",
+    "path": "midi/arpeggios/c_dur_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Arpeggios",
+    "name": "G-Dur Dreiklang (2 Oktaven)",
+    "path": "midi/arpeggios/g_dur_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 7
+  },
+  {
+    "category": "Melodien",
+    "name": "Alle meine Entchen",
+    "path": "midi/melodien/alle_meine_entchen.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Melodien",
+    "name": "Ode an die Freude (Beethoven)",
+    "path": "midi/melodien/ode_an_die_freude.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Aufzeichnungen",
+    "name": "Meine Übung 1",
+    "path": "midi/aufzeichnungen/meine_übung_1.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  }
+]

@@ -1,0 +1,257 @@
+export class CelloAudioEngine {
+    constructor(onPitchDetected, onLevelUpdate = null) {
+        this.audioCtx = null;
+        this.analyser = null;
+        this.mediaStream = null;
+        this.isRunning = false;
+        this.onPitchDetected = onPitchDetected;
+        this.onLevelUpdate = onLevelUpdate;
+
+        this.referenceA4 = 442;
+        this.allowedMidiNotes = new Array();
+        this.targetMidiNote = null;
+        this.mode = 'position';
+
+        // Empfindlichkeit für Audio-Interfaces
+        this.rmsThreshold = 0.008;
+        this.pitchHistory = new Array();
+        this.historySize = 4;
+    }
+
+    setReferenceFrequency(freq) {
+        this.referenceA4 = Number(freq);
+    }
+
+    setStabilityLevel(level) {
+        // level liegt zwischen 2 (sehr schnell) und 18 (sehr stabil)
+        const val = Number(level);
+        this.historySize = Math.max(2, Math.min(10, Math.round(val / 2)));
+    }
+
+
+    setFilterContext(mode, midiPool, singleTarget = null) {
+        this.mode = mode;
+        this.allowedMidiNotes = midiPool;
+        this.targetMidiNote = singleTarget;
+        this.pitchHistory = new Array();
+    }
+
+    midiToFreq(midi) {
+        return this.referenceA4 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    async getAudioInputDevices() {
+        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tempStream.getTracks().forEach(t => t.stop());
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        return devices.filter(d => d.kind === 'audioinput');
+    }
+
+    async start(deviceId = '') {
+        if (this.isRunning) {
+            this.stop();
+        }
+        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.audioCtx.state === 'suspended') {
+            await this.audioCtx.resume();
+        }
+
+        const audioConstraints = {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+        };
+        if (deviceId) {
+            audioConstraints.deviceId = { exact: deviceId };
+        }
+
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: audioConstraints
+        });
+
+        const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
+
+        // Bandpass-Filter für Cello-Bereich (ca. 58 Hz bis 1200 Hz)
+        const highpass = this.audioCtx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 58;
+
+        const lowpass = this.audioCtx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = 1200;
+
+        this.analyser = this.audioCtx.createAnalyser();
+        this.analyser.fftSize = 4096;
+
+        // ChannelMerger summiert Stereo-Eingänge (Input 1 & 2) des Audio-Interfaces
+        const merger = this.audioCtx.createChannelMerger(1);
+        source.connect(merger);
+        merger.connect(highpass);
+        highpass.connect(lowpass);
+        lowpass.connect(this.analyser);
+
+        this.isRunning = true;
+        this.buffer = new Float32Array(this.analyser.fftSize);
+        this.detectLoop();
+    }
+
+    stop() {
+        this.isRunning = false;
+        if (this.mediaStream) {
+            this.mediaStream.getTracks().forEach(t => t.stop());
+            this.mediaStream = null;
+        }
+        if (this.audioCtx) {
+            this.audioCtx.close();
+            this.audioCtx = null;
+        }
+        if (this.onLevelUpdate) this.onLevelUpdate(0);
+    }
+    playSuccessBeep() {
+        try {
+            const ctx = this.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'sine';
+            // Sanfter Zweiklang-Impuls (A5 -> E6) für angenehmes Treffer-Feedback
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.06);
+
+            gain.gain.setValueAtTime(0.12, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + 0.17);
+        } catch (e) {
+            console.warn('Audio-Feedback konnte nicht abgespielt werden:', e);
+        }
+    }
+
+    detectLoop() {
+        if (!this.isRunning) return;
+        this.analyser.getFloatTimeDomainData(this.buffer);
+
+        const freq = this.analyzePitch(this.buffer, this.audioCtx.sampleRate);
+
+        if (freq > 0) {
+            this.pitchHistory.push(freq);
+            if (this.pitchHistory.length > this.historySize) {
+                this.pitchHistory.shift();
+            }
+            const smoothedFreq = this.getMedian(this.pitchHistory);
+            const result = this.evaluateIntonation(smoothedFreq);
+            this.onPitchDetected(result);
+        } else {
+            this.pitchHistory = new Array();
+            this.onPitchDetected(null);
+        }
+
+        requestAnimationFrame(() => this.detectLoop());
+    }
+
+    analyzePitch(buf, sampleRate) {
+        const SIZE = buf.length;
+        let rms = 0;
+        for (let i = 0; i < SIZE; i++) {
+            rms += buf[i] * buf[i];
+        }
+        rms = Math.sqrt(rms / SIZE);
+
+        if (this.onLevelUpdate) {
+            const percent = Math.min(100, Math.round(rms * 500));
+            this.onLevelUpdate(percent);
+        }
+
+        if (rms < this.rmsThreshold) return -1;
+
+        const candidates = (this.mode === 'melody' && this.targetMidiNote !== null)
+            ? Array.of(this.targetMidiNote)
+            : this.allowedMidiNotes;
+
+        let minFreq = 60;
+        let maxFreq = 900;
+
+        if (candidates && candidates.length > 0) {
+            const lowestMidi = Math.min(...candidates);
+            const highestMidi = Math.max(...candidates);
+            // Toleranz von +/- 3 Halbtönen um den erlaubten Bereich
+            minFreq = this.midiToFreq(lowestMidi - 3);
+            maxFreq = this.midiToFreq(highestMidi + 3);
+        }
+
+        const minTau = Math.floor(sampleRate / maxFreq);
+        const maxTau = Math.min(Math.floor(SIZE / 2), Math.ceil(sampleRate / minFreq));
+
+        const diff = new Float32Array(maxTau + 1);
+        let runningSum = 0;
+        diff[0] = 1;
+
+        for (let tau = 1; tau <= maxTau; tau++) {
+            let sum = 0;
+            for (let i = 0; i < maxTau; i++) {
+                const delta = buf[i] - buf[i + tau];
+                sum += delta * delta;
+            }
+            runningSum += sum;
+            diff[tau] = sum * tau / (runningSum || 1);
+        }
+
+        let bestTau = -1;
+        let minVal = 0.22;
+
+        for (let tau = minTau; tau <= maxTau; tau++) {
+            if (diff[tau] < minVal) {
+                while (tau + 1 <= maxTau && diff[tau + 1] < diff[tau]) {
+                    tau++;
+                }
+                bestTau = tau;
+                break;
+            }
+        }
+
+        if (bestTau === -1) return -1;
+
+        const s0 = diff[bestTau - 1] || diff[bestTau];
+        const s1 = diff[bestTau];
+        const s2 = diff[bestTau + 1] || diff[bestTau];
+        const adjustment = (s2 - s0) / (2 * (2 * s1 - s2 - s0));
+        const exactTau = bestTau + (isFinite(adjustment) ? adjustment : 0);
+
+        return sampleRate / exactTau;
+    }
+
+    evaluateIntonation(detectedFreq) {
+        const candidates = (this.mode === 'melody' && this.targetMidiNote !== null)
+            ? Array.of(this.targetMidiNote)
+            : this.allowedMidiNotes;
+
+        let closestMidi = candidates[0] || 36;
+        let smallestCentDiff = Infinity;
+
+        for (const midi of candidates) {
+            const targetFreq = this.midiToFreq(midi);
+            const cents = 1200 * Math.log2(detectedFreq / targetFreq);
+            if (Math.abs(cents) < Math.abs(smallestCentDiff)) {
+                smallestCentDiff = cents;
+                closestMidi = midi;
+            }
+        }
+
+        return {
+            frequency: detectedFreq,
+            midi: closestMidi,
+            cents: Math.round(smallestCentDiff)
+        };
+    }
+
+    getMedian(arr) {
+        const sorted = Array.from(arr).sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+}

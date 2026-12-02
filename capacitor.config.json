@@ -1,0 +1,8 @@
+{
+  "appId": "de.cellocoach.app",
+  "appName": "CelloCoach",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  }
+}

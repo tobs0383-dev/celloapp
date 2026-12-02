@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CelloCoach">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <title>Cello Intonation Coach</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="top-bar">
+        <div class="controls-left">
+            <button id="btnStartAudio" class="btn-primary">🎤 Mikrofon starten</button>
+            <select id="selectAudioInput" title="Audio-Eingang wählen" style="max-width: 160px;">
+                <option value="">Standard-Mikrofon</option>
+            </select>
+            <div class="level-meter" title="Eingangspegel">
+                <div class="level-bar" id="levelBar"></div>
+            </div>
+            <select id="selectRefFreq" title="Kammerton">
+                <option value="440">440 Hz</option>
+                <option value="442" selected>442 Hz</option>
+            </select>
+            <button id="btnToggleBeep" class="btn-secondary active" title="Bestätigungston bei Treffer">🔔 Piep: AN</button>
+        </div>
+
+        <div class="mode-switch">
+            <input type="radio" id="modePosition" name="playMode" value="position" checked>
+            <label for="modePosition">Lage</label>
+            <input type="radio" id="modeMelody" name="playMode" value="melody">
+            <label for="modeMelody">Melodie</label>
+            <input type="radio" id="modeRecord" name="playMode" value="record">
+            <label for="modeRecord">⏺ Aufnahme</label>
+        </div>
+
+        <div class="metronome-box">
+            <button id="btnMetronome" class="btn-secondary" title="Metronom Start/Stop">⏱ Metronom</button>
+            <input type="number" id="inputBpm" value="80" min="30" max="240" title="Tempo (BPM)">
+            <select id="selectTimeSig" title="Taktart">
+                <option value="4" selected>4/4</option>
+                <option value="3">3/4</option>
+                <option value="2">2/4</option>
+            </select>
+            <div class="beat-dots" id="beatDots">
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+            </div>
+        </div>
+
+        <div class="controls-right">
+            <div class="slider-box" title="Erkennungsgeschwindigkeit vs. Sicherheit gegen Fehlauslösungen">
+                <span>⚡</span>
+                <input type="range" id="sliderStability" min="2" max="18" value="6">
+                <span>🛡️</span>
+            </div>
+            <select id="selectExercise"></select>
+            <label for="midiUpload" class="btn-secondary">📂 .mid</label>
+            <input type="file" id="midiUpload" accept=".mid,.midi" hidden>
+        </div>
+    </header>
+
+    <main class="app-container">
+        <section class="tuner-display" id="tunerDisplay">
+            <div class="arrow-box left" id="arrowLeft">◀</div>
+            <div class="note-center">
+                <div class="note-name" id="noteName">--</div>
+                <div class="cents-display" id="centsDisplay">Bereit</div>
+                <div class="target-hint" id="targetHint"></div>
+            </div>
+            <div class="arrow-box right" id="arrowRight">▶</div>
+        </section>
+
+        <section class="record-bar hidden" id="recordBar">
+            <button id="btnRecToggle" class="btn-record">⏺ Aufnahme starten</button>
+            <span id="recStatusText">Bereit zur Aufnahme (Metronom läuft automatisch mit)</span>
+            <div class="record-actions">
+                <button id="btnRecPlay" class="btn-secondary">▶ Abspielen</button>
+                <button id="btnRecClear" class="btn-secondary">🗑 Leeren</button>
+                <button id="btnRecSaveLibrary" class="btn-primary">💾 In App speichern</button>
+                <button id="btnRecDownload" class="btn-secondary" title="Als .mid herunterladen">⬇ .mid</button>
+            </div>
+        </section>
+
+        <section class="fretboard-container" id="fretboardContainer">
+            <canvas id="fretboardCanvas" width="800" height="290"></canvas>
+        </section>
+
+        <section class="sheet-music-container hidden" id="sheetContainer">
+            <canvas id="sheetCanvas" width="800" height="160"></canvas>
+        </section>
+    </main>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW Fehler:', err));
+            });
+        }
+    </script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>

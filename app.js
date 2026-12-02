@@ -1,8 +1,8 @@
-import { CelloAudioEngine } from './audioengine.js';
+import { CelloAudioEngine } from './audioEngine.js';
 import { MidiHandler } from './midihandler.js';
-import { FretboardUI } from './fretboardui.js';
+import { FretboardUI } from './fretboardUI.js';
 import { Metronome } from './metronome.js';
-import { MidiRecorder } from './midirecorder.js';
+import { MidiRecorder } from './midiRecorder.js';
 import { UIController } from './uicontroller.js';
 
 class CelloApp {

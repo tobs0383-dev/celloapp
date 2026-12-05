@@ -93,6 +93,7 @@ export class UIController {
             btnToggleAudioRecPanel.addEventListener('click', () => {
                 const isOpen = !audioRecBar.classList.toggle('hidden');
                 btnToggleAudioRecPanel.classList.toggle('active', isOpen);
+                if (isOpen) this.setModalOpen('settingsModal', false);
             });
         }
 
@@ -177,8 +178,50 @@ export class UIController {
         });
 
         document.getElementById('midiUpload').addEventListener('change', (e) => {
-            if (e.target.files[0]) this.cb.onUploadMidi(e.target.files[0]);
+            if (e.target.files[0]) {
+                this.cb.onUploadMidi(e.target.files[0]);
+                this.setModalOpen('settingsModal', false);
+            }
         });
+
+        const btnOpenSettings = document.getElementById('btnOpenSettings');
+        const btnCloseSettings = document.getElementById('btnCloseSettings');
+        const settingsModal = document.getElementById('settingsModal');
+        if (btnOpenSettings) {
+            btnOpenSettings.addEventListener('click', () => this.setModalOpen('settingsModal', true));
+        }
+        if (btnCloseSettings) {
+            btnCloseSettings.addEventListener('click', () => this.setModalOpen('settingsModal', false));
+        }
+        if (settingsModal) {
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) this.setModalOpen('settingsModal', false);
+            });
+        }
+
+        const btnToggleHistoryView = document.getElementById('btnToggleHistoryView');
+        if (btnToggleHistoryView) {
+            btnToggleHistoryView.addEventListener('click', () => this.cb.onToggleHistoryView());
+        }
+
+        document.querySelectorAll('.btn-window').forEach(btn => {
+            btn.addEventListener('click', () => this.cb.onChangeHistoryWindow(Number(btn.dataset.window)));
+        });
+
+        const btnHistoryToRecord = document.getElementById('btnHistoryToRecord');
+        if (btnHistoryToRecord) {
+            btnHistoryToRecord.addEventListener('click', () => this.cb.onTransferHistoryToRecord(false));
+        }
+
+        const btnHistorySave = document.getElementById('btnHistorySave');
+        if (btnHistorySave) {
+            btnHistorySave.addEventListener('click', () => this.cb.onTransferHistoryToRecord(true));
+        }
+
+        const btnHistoryClear = document.getElementById('btnHistoryClear');
+        if (btnHistoryClear) {
+            btnHistoryClear.addEventListener('click', () => this.cb.onClearHistory());
+        }
     }
 
     setAudioButtonState(isRunning) {
@@ -261,9 +304,38 @@ export class UIController {
         if (statusEl && statusText) statusEl.textContent = statusText;
     }
 
-    setFeedbackModalOpen(isOpen) {
-        const modal = document.getElementById('feedbackModal');
+    setModalOpen(modalId, isOpen) {
+        const modal = document.getElementById(modalId);
         if (modal) modal.classList.toggle('hidden', !isOpen);
+    }
+
+    setFeedbackModalOpen(isOpen) {
+        this.setModalOpen('feedbackModal', isOpen);
+    }
+
+    setHistoryViewState(mode, showHistory, windowSec) {
+        const toolbar = document.getElementById('fretboardToolbar');
+        const historyControls = document.getElementById('historyControls');
+        const container = document.getElementById('fretboardContainer');
+        const historyPanel = document.getElementById('liveHistoryPanel');
+        const btnToggle = document.getElementById('btnToggleHistoryView');
+
+        const isPositionMode = (mode === 'position');
+        const splitActive = isPositionMode && showHistory;
+
+        if (toolbar) toolbar.classList.toggle('hidden', !isPositionMode);
+        if (historyControls) historyControls.classList.toggle('hidden', !splitActive);
+        if (historyPanel) historyPanel.classList.toggle('hidden', !splitActive);
+        if (container) container.classList.toggle('split-view', splitActive);
+
+        if (btnToggle) {
+            btnToggle.textContent = showHistory ? '🎼 Notenverlauf: AN' : '🎼 Notenverlauf: AUS';
+            btnToggle.classList.toggle('active', showHistory);
+        }
+
+        document.querySelectorAll('.btn-window').forEach(btn => {
+            btn.classList.toggle('active', Number(btn.dataset.window) === windowSec);
+        });
     }
 
     setFeedbackUnlocked(unlocked) {

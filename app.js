@@ -2,7 +2,7 @@ import { CelloAudioEngine } from './audioEngine.js';
 import { MidiHandler } from './midihandler.js';
 import { FretboardUI } from './fretboardUI.js';
 import { Metronome } from './metronome.js';
-import { MidiRecorder } from './midiRecorder.js';
+import { MidiRecorder, LiveNoteHistory } from './midiRecorder.js';
 import { RawAudioRecorder } from './audioRecorder.js';
 import { FeedbackService } from './feedbackService.js';
 import { UIController } from './uicontroller.js';
@@ -13,7 +13,8 @@ class CelloApp {
         this.fretUI = new FretboardUI(
             document.getElementById('fretboardCanvas'),
             document.getElementById('sheetCanvas'),
-            this.midiHandler
+            this.midiHandler,
+            document.getElementById('liveHistoryCanvas')
         );
         this.audioEngine = new CelloAudioEngine(
             (res) => this.handlePitchResult(res),
@@ -21,6 +22,9 @@ class CelloApp {
         );
         this.metronome = new Metronome((beat) => this.ui.updateBeatDots(beat));
         this.recorder = new MidiRecorder();
+        this.liveHistory = new LiveNoteHistory(35);
+        this.showLiveHistory = true;
+        this.historyWindowSec = 10;
         this.audioRecorder = new RawAudioRecorder((status) => this.ui.setAudioRecordStatus(status));
         this.feedbackRecorder = new RawAudioRecorder((status) => this.ui.setFeedbackAudioStatus(status));
         this.feedbackService = new FeedbackService();
@@ -57,7 +61,7 @@ class CelloApp {
             onChangeStability: (val) => { this.requiredHoldFrames = val; this.audioEngine.setStabilityLevel(val); },
             onToggleMetronome: (bpm, beats) => this.toggleMetronome(bpm, beats),
             onChangeBpm: (bpm) => this.metronome.setBpm(bpm),
-            onChangeTimeSig: (beats) => this.metronome.setBeatsPerBar(beats),
+            onChangeTimeSig: (beats) => { this.metronome.setBeatsPerBar(beats); this.renderVisuals(); },
             onToggleRecord: (bpm) => this.toggleRecord(bpm),
             onTogglePlayRecord: (bpm) => this.togglePlayRecord(bpm),
             onClearRecord: () => {
@@ -87,7 +91,14 @@ class CelloApp {
             onChangeRefFreq: (freq) => this.audioEngine.setReferenceFrequency(freq),
             onChangeMode: (mode) => this.setMode(mode),
             onSelectExercise: (idx) => { if (this.midiHandler.manifest[idx]) this.loadManifestEntry(this.midiHandler.manifest[idx]); },
-            onUploadMidi: (file) => this.handleMidiUpload(file)
+            onUploadMidi: (file) => this.handleMidiUpload(file),
+            onToggleHistoryView: () => this.toggleHistoryView(),
+            onChangeHistoryWindow: (sec) => this.setHistoryWindow(sec),
+            onTransferHistoryToRecord: (saveDirectly) => this.transferHistoryToRecorder(saveDirectly),
+            onClearHistory: () => {
+                this.liveHistory.clear();
+                this.renderVisuals();
+            }
         });
 
         this.init();
@@ -270,9 +281,11 @@ class CelloApp {
             this.metronome.setBpm(bpm);
             this.metronome.setBeatsPerBar(beats);
             this.metronome.start(this.audioEngine.audioCtx);
+            this.renderVisuals();
             return true;
         }
         this.metronome.stop();
+        this.renderVisuals();
         return false;
     }
 
@@ -387,8 +400,43 @@ class CelloApp {
         this.mode = newMode;
         this.resetPlayState();
         this.ui.updateModeLayout(newMode);
+        this.ui.setHistoryViewState(newMode, this.showLiveHistory, this.historyWindowSec);
         this.updateEngineContext();
         this.renderVisuals();
+    }
+
+    toggleHistoryView() {
+        this.showLiveHistory = !this.showLiveHistory;
+        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyWindowSec);
+        this.renderVisuals();
+    }
+
+    setHistoryWindow(sec) {
+        this.historyWindowSec = (sec === 30) ? 30 : 10;
+        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyWindowSec);
+        this.renderVisuals();
+    }
+
+    async transferHistoryToRecorder(saveDirectly = false) {
+        const historyNotes = this.liveHistory.getNotesInWindow(
+            this.historyWindowSec,
+            performance.now(),
+            this.metronome.getCurrentTime()
+        );
+        if (historyNotes.length === 0) {
+            alert('Noch keine gespielten Töne im Verlauf zum Übernehmen vorhanden.');
+            return;
+        }
+        this.recorder.loadFromNotes(historyNotes, this.metronome.bpm);
+        this.playingRecordIndex = -1;
+        this.setMode('record');
+        this.ui.setPlayRecordState(false);
+        this.ui.setRecordState(false, `✅ ${historyNotes.length} Noten aus Verlauf übernommen (${this.metronome.bpm} BPM)`);
+        this.renderVisuals();
+
+        if (saveDirectly) {
+            await this.saveRecordToLibrary();
+        }
     }
 
     triggerHitFeedback(midi) {
@@ -420,6 +468,15 @@ class CelloApp {
 
             if (this.mode === 'record' && this.recorder.isRecording) {
                 this.recorder.processNote(null, this.metronome.getCurrentTime());
+            } else if (this.mode === 'position') {
+                this.liveHistory.processSample(
+                    null,
+                    0,
+                    performance.now(),
+                    this.metronome.getCurrentTime(),
+                    this.metronome.isRunning,
+                    this.metronome.bpm
+                );
             }
             if (this.mode === 'melody' && this.waitingForRetrigger && ++this.silenceFrames >= this.requiredSilenceFrames) {
                 this.waitingForRetrigger = false;
@@ -472,9 +529,19 @@ class CelloApp {
                     this.silenceFrames = 0;
                 }
                 this.updateEngineContext();
-            } else if (this.mode === 'position' && isGood && this.lastCelebratedMidi !== midi) {
-                this.lastCelebratedMidi = midi;
-                this.triggerHitFeedback(midi);
+            } else if (this.mode === 'position') {
+                this.liveHistory.processSample(
+                    midi,
+                    cents,
+                    performance.now(),
+                    this.metronome.getCurrentTime(),
+                    this.metronome.isRunning,
+                    this.metronome.bpm
+                );
+                if (isGood && this.lastCelebratedMidi !== midi) {
+                    this.lastCelebratedMidi = midi;
+                    this.triggerHitFeedback(midi);
+                }
             }
         }
 
@@ -484,6 +551,8 @@ class CelloApp {
     renderVisuals(detectedMidi = null, cents = 0) {
         const hitProgress = Math.max(0, this.hitAnimUntil - performance.now()) / 350;
         const targetMidi = (this.mode === 'melody') ? this.currentNotes[this.melodyIndex] : null;
+        const splitActive = (this.mode === 'position' && this.showLiveHistory);
+        const visibleFrets = splitActive ? Math.min(12, Math.max(7, this.fretUI.maxFret + 1)) : 12;
 
         this.fretUI.drawFretboard({
             allowedPool: this.currentNotes,
@@ -491,10 +560,19 @@ class CelloApp {
             detectedMidi,
             cents,
             hitMidi: hitProgress > 0 ? this.hitMidi : null,
-            hitProgress
+            hitProgress,
+            visibleFrets
         });
 
-        if (this.mode === 'melody') {
+        if (splitActive) {
+            const historyNotes = this.liveHistory.getNotesInWindow(
+                this.historyWindowSec,
+                performance.now(),
+                this.metronome.getCurrentTime()
+            );
+            const beatsPerBar = Number(document.getElementById('selectTimeSig').value) || 4;
+            this.fretUI.drawLiveHistorySheet(historyNotes, this.historyWindowSec, this.metronome.isRunning, beatsPerBar);
+        } else if (this.mode === 'melody') {
             this.fretUI.drawMelodySheet(this.currentNotes, this.melodyIndex, hitProgress);
         } else if (this.mode === 'record') {
             const notesWithDur = this.recorder.getNotesWithDurations(this.metronome.getCurrentTime());

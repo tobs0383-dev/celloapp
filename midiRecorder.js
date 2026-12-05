@@ -1,3 +1,120 @@
+export function quantizeBeats(durationSec, bpm = 80) {
+    const safeDur = Math.max(0.08, durationSec);
+    const secondsPerBeat = 60.0 / (bpm || 80);
+    const rawBeats = safeDur / secondsPerBeat;
+    return Math.max(0.5, Math.round(rawBeats * 2) / 2);
+}
+
+function getMedianValue(arr) {
+    if (!arr || arr.length === 0) return 0;
+    const sorted = Array.from(arr).sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+export class LiveNoteHistory {
+    constructor(maxWindowSec = 35) {
+        this.maxWindowMs = maxWindowSec * 1000;
+        this.notes = new Array();
+        this.activeNote = null;
+        this.silenceCount = 0;
+        this.silenceGraceFrames = 4;
+    }
+
+    clear() {
+        this.notes = new Array();
+        this.activeNote = null;
+        this.silenceCount = 0;
+    }
+
+    processSample(midi, cents, nowPerfMs, audioTimeSec, metronomeRunning, bpm) {
+        if (midi === null || midi === undefined) {
+            if (this.activeNote) {
+                this.silenceCount++;
+                if (this.silenceCount >= this.silenceGraceFrames) {
+                    this.finalizeActive(audioTimeSec, nowPerfMs);
+                }
+            }
+            return;
+        }
+
+        this.silenceCount = 0;
+        if (!this.activeNote) {
+            this.activeNote = {
+                midi,
+                startPerfMs: nowPerfMs,
+                endPerfMs: nowPerfMs,
+                startAudioSec: audioTimeSec,
+                bpmAtStart: bpm || 80,
+                hasMetronomeTiming: Boolean(metronomeRunning),
+                centsList: Array.of(cents)
+            };
+        } else if (this.activeNote.midi !== midi) {
+            this.finalizeActive(audioTimeSec, nowPerfMs);
+            this.activeNote = {
+                midi,
+                startPerfMs: nowPerfMs,
+                endPerfMs: nowPerfMs,
+                startAudioSec: audioTimeSec,
+                bpmAtStart: bpm || 80,
+                hasMetronomeTiming: Boolean(metronomeRunning),
+                centsList: Array.of(cents)
+            };
+        } else {
+            this.activeNote.endPerfMs = nowPerfMs;
+            this.activeNote.centsList.push(cents);
+        }
+    }
+
+    finalizeActive(endAudioSec, nowPerfMs = performance.now()) {
+        if (!this.activeNote) return;
+        const a = this.activeNote;
+        const durationBeats = a.hasMetronomeTiming
+            ? quantizeBeats(endAudioSec - a.startAudioSec, a.bpmAtStart)
+            : 1;
+
+        this.notes.push({
+            midi: a.midi,
+            startPerfMs: a.startPerfMs,
+            endPerfMs: a.endPerfMs,
+            avgCents: getMedianValue(a.centsList),
+            durationBeats,
+            hasMetronomeTiming: a.hasMetronomeTiming
+        });
+        this.activeNote = null;
+        this.prune(nowPerfMs);
+    }
+
+    prune(nowPerfMs) {
+        const cutoff = nowPerfMs - this.maxWindowMs;
+        while (this.notes.length > 0 && this.notes[0].endPerfMs < cutoff) {
+            this.notes.shift();
+        }
+    }
+
+    getNotesInWindow(windowSec = 10, nowPerfMs = performance.now(), currentAudioSec = 0) {
+        const cutoff = nowPerfMs - windowSec * 1000;
+        const list = this.notes.filter(n => n.endPerfMs >= cutoff);
+
+        if (this.activeNote) {
+            const a = this.activeNote;
+            const liveBeats = a.hasMetronomeTiming
+                ? quantizeBeats(currentAudioSec - a.startAudioSec, a.bpmAtStart)
+                : 1;
+            list.push({
+                midi: a.midi,
+                startPerfMs: a.startPerfMs,
+                endPerfMs: a.endPerfMs,
+                avgCents: getMedianValue(a.centsList),
+                durationBeats: liveBeats,
+                hasMetronomeTiming: a.hasMetronomeTiming,
+                isLive: true
+            });
+        }
+        return list;
+    }
+}
+
 export class MidiRecorder {
     constructor() {
         this.isRecording = false;
@@ -29,6 +146,17 @@ export class MidiRecorder {
         this.activeNote = null;
     }
 
+    loadFromNotes(notes, bpm = 80) {
+        this.stopPlayback();
+        this.isRecording = false;
+        this.activeNote = null;
+        this.bpm = bpm || 80;
+        this.recordedNotes = notes.map(n => ({
+            midi: n.midi,
+            durationBeats: n.durationBeats || 1
+        }));
+    }
+
     processNote(midi, currentTime) {
         if (!this.isRecording) return;
 
@@ -47,10 +175,7 @@ export class MidiRecorder {
 
     finalizeActiveNote(endTime) {
         if (!this.activeNote) return;
-        const durationSec = Math.max(0.08, endTime - this.activeNote.startTime);
-        const secondsPerBeat = 60.0 / this.bpm;
-        const rawBeats = durationSec / secondsPerBeat;
-        const quantizedBeats = Math.max(0.5, Math.round(rawBeats * 2) / 2);
+        const quantizedBeats = quantizeBeats(endTime - this.activeNote.startTime, this.bpm);
 
         this.recordedNotes.push({
             midi: this.activeNote.midi,
@@ -62,8 +187,7 @@ export class MidiRecorder {
     getNotesWithDurations(currentTime = 0) {
         const list = Array.from(this.recordedNotes);
         if (this.activeNote) {
-            const durSec = Math.max(0.1, currentTime - this.activeNote.startTime);
-            const beats = Math.max(0.5, Math.round((durSec / (60.0 / this.bpm)) * 2) / 2);
+            const beats = quantizeBeats(currentTime - this.activeNote.startTime, this.bpm);
             list.push({ midi: this.activeNote.midi, durationBeats: beats, isLive: true });
         }
         return list;

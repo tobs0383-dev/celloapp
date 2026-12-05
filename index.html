@@ -15,23 +15,9 @@
     <header class="top-bar">
         <div class="controls-left">
             <button id="btnStartAudio" class="btn-primary">🎤 Mikrofon starten</button>
-            <select id="selectAudioInput" title="Audio-Eingang wählen" style="max-width: 160px;">
-                <option value="">Standard-Mikrofon</option>
-            </select>
             <div class="level-meter" title="Eingangspegel">
                 <div class="level-bar" id="levelBar"></div>
             </div>
-            <select id="selectRefFreq" title="Kammerton">
-                <option value="440">440 Hz</option>
-                <option value="442" selected>442 Hz</option>
-            </select>
-            <button id="btnToggleBeep" class="btn-secondary active" title="Bestätigungston bei Treffer">🔔 Piep: AN</button>
-             <select id="selectMicMode" title="Eingangs-Profil (E-Cello vs. Akustik)">
-                <option value="ecello">🎸 E-Cello (1x)</option>
-                <option value="acoustic" selected>🎻 Akustik (3x)</option>
-                <option value="acoustic_far">📏 Weit (5x)</option>
-            </select>
-
         </div>
 
         <div class="mode-switch">
@@ -60,16 +46,9 @@
         </div>
 
         <div class="controls-right">
-            <div class="slider-box" title="Erkennungsgeschwindigkeit vs. Sicherheit gegen Fehlauslösungen">
-                <span>⚡</span>
-                <input type="range" id="sliderStability" min="2" max="18" value="6">
-                <span>🛡️</span>
-            </div>
-            <select id="selectExercise"></select>
-            <label for="midiUpload" class="btn-secondary">📂 .mid</label>
-            <input type="file" id="midiUpload" accept=".mid,.midi" hidden>
-            <button id="btnToggleAudioRecPanel" class="btn-secondary" title="Roh-Audio für Tonerkennungs-Analyse aufnehmen (.wav)">🎙️ Audio-Test</button>
+            <select id="selectExercise" title="Übung oder Lage wählen"></select>
             <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
+            <button id="btnOpenSettings" class="btn-secondary" title="Audio-, Tuner- und Diagnose-Einstellungen">⚙️ Einstellungen</button>
         </div>
     </header>
 
@@ -109,14 +88,99 @@
             </div>
         </section>
 
-        <section class="fretboard-container" id="fretboardContainer">
-            <canvas id="fretboardCanvas" width="800" height="290"></canvas>
+        <section class="fretboard-wrapper" id="fretboardWrapper">
+            <div class="fretboard-toolbar" id="fretboardToolbar">
+                <button id="btnToggleHistoryView" class="btn-secondary active" title="Notenverlauf neben dem Griffbrett ein-/ausblenden">🎼 Notenverlauf: AN</button>
+                <div class="history-controls" id="historyControls">
+                    <div class="window-switch" title="Zeitfenster">
+                        <button type="button" class="btn-window active" data-window="10">10s</button>
+                        <button type="button" class="btn-window" data-window="30">30s</button>
+                    </div>
+                    <div class="history-legend">
+                        <span class="legend-item flat">● zu tief</span>
+                        <span class="legend-item good">● sauber</span>
+                        <span class="legend-item sharp">● zu hoch</span>
+                    </div>
+                    <div class="history-actions">
+                        <button id="btnHistoryToRecord" class="btn-secondary" title="Noten in die Aufnahme-Funktion übernehmen">📥 In Aufnahme</button>
+                        <button id="btnHistorySave" class="btn-primary" title="Noten direkt als eigene Übung speichern">💾 Speichern</button>
+                        <button id="btnHistoryClear" class="btn-secondary" title="Verlauf leeren">🗑</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fretboard-container split-view" id="fretboardContainer">
+                <canvas id="fretboardCanvas" width="430" height="290"></canvas>
+                <div class="live-history-panel" id="liveHistoryPanel">
+                    <canvas id="liveHistoryCanvas" width="430" height="290"></canvas>
+                </div>
+            </div>
         </section>
 
         <section class="sheet-music-container hidden" id="sheetContainer">
             <canvas id="sheetCanvas" width="800" height="160"></canvas>
         </section>
     </main>
+
+    <div class="modal-overlay hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="settingsModalTitle">⚙️ Einstellungen</h2>
+                <button id="btnCloseSettings" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div class="settings-grid">
+                <div class="setting-item">
+                    <label for="selectAudioInput">Audio-Eingang</label>
+                    <select id="selectAudioInput" title="Audio-Eingang wählen">
+                        <option value="">Standard-Mikrofon</option>
+                    </select>
+                </div>
+
+                <div class="setting-item">
+                    <label for="selectMicMode">Mikrofon-Profil</label>
+                    <select id="selectMicMode" title="Eingangs-Profil (E-Cello vs. Akustik)">
+                        <option value="ecello">🎸 E-Cello (1x)</option>
+                        <option value="acoustic" selected>🎻 Akustik (3x)</option>
+                        <option value="acoustic_far">📏 Weit (5x)</option>
+                    </select>
+                </div>
+
+                <div class="setting-item">
+                    <label for="selectRefFreq">Kammerton (A4)</label>
+                    <select id="selectRefFreq" title="Kammerton">
+                        <option value="440">440 Hz</option>
+                        <option value="442" selected>442 Hz</option>
+                    </select>
+                </div>
+
+                <div class="setting-item">
+                    <label for="sliderStability">Erkennungs-Stabilität</label>
+                    <div class="slider-box" title="Erkennungsgeschwindigkeit vs. Sicherheit gegen Fehlauslösungen">
+                        <span>⚡ Schnell</span>
+                        <input type="range" id="sliderStability" min="2" max="18" value="6">
+                        <span>🛡️ Stabil</span>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <span>Bestätigungston bei Treffer</span>
+                    <button id="btnToggleBeep" class="btn-secondary active" title="Bestätigungston bei Treffer">🔔 Piep: AN</button>
+                </div>
+
+                <div class="setting-item">
+                    <span>Eigene MIDI-Übung laden</span>
+                    <label for="midiUpload" class="btn-secondary">📂 .mid importieren</label>
+                    <input type="file" id="midiUpload" accept=".mid,.midi" hidden>
+                </div>
+
+                <div class="setting-item">
+                    <span>Roh-Audio-Diagnose (WAV)</span>
+                    <button id="btnToggleAudioRecPanel" class="btn-secondary" title="Roh-Audio für Tonerkennungs-Analyse aufnehmen (.wav)">🎙️ Audio-Test ein/aus</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div class="modal-overlay hidden" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
         <div class="modal-card">

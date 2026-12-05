@@ -183,6 +183,8 @@ class CelloApp {
         this.lastCelebratedMidi = null;
         this.autoGainRunning = false;
         this.autoGainCancelRequested = false;
+        this.autoGainAutoCloseTimer = null;
+        this.lastSilentFrameRendered = false;
 
         this.ui = new UIController({
             onToggleAudio: (devId) => this.toggleAudio(devId),
@@ -592,9 +594,9 @@ class CelloApp {
 
     getEffectiveDefaultGain(instrument = this.playedInstrument) {
         if (instrument === 'piano') {
-            return { gain: 5.5, baseRmsThreshold: 0.0055 };
+            return { gain: 5.5, baseRmsThreshold: 0.009 };
         }
-        return { gain: 3.0, baseRmsThreshold: 0.006 };
+        return { gain: 3.0, baseRmsThreshold: 0.0075 };
     }
 
     applySavedOrInstrumentGain() {
@@ -604,7 +606,7 @@ class CelloApp {
             const gain = Number(cfg.gain) || this.getEffectiveDefaultGain().gain;
             this.audioEngine.setMicGain(gain);
             if (Number.isFinite(cfg.baseRmsThreshold) && cfg.baseRmsThreshold > 0) {
-                this.audioEngine.baseRmsThreshold = cfg.baseRmsThreshold;
+                this.audioEngine.setBaseRmsThreshold(cfg.baseRmsThreshold);
             }
             this.ui.updateGainUI({
                 mode: cfg.mode === 'fixed' ? 'fixed' : 'auto',
@@ -615,11 +617,15 @@ class CelloApp {
         }
         const def = this.getEffectiveDefaultGain(this.playedInstrument);
         this.audioEngine.setMicGain(def.gain);
-        this.audioEngine.baseRmsThreshold = def.baseRmsThreshold;
+        this.audioEngine.setBaseRmsThreshold(def.baseRmsThreshold);
         this.ui.updateGainUI({ mode: 'auto', gain: def.gain, hasCalibrated: false });
     }
 
     async openAutoGainModal({ autoStart = true } = {}) {
+        if (this.autoGainAutoCloseTimer) {
+            clearTimeout(this.autoGainAutoCloseTimer);
+            this.autoGainAutoCloseTimer = null;
+        }
         const hasConfig = this.profileStore.hasGainConfig();
         const cfg = this.profileStore.getGainConfig();
         const def = this.getEffectiveDefaultGain(this.playedInstrument);
@@ -648,6 +654,10 @@ class CelloApp {
     }
 
     closeAutoGainModal() {
+        if (this.autoGainAutoCloseTimer) {
+            clearTimeout(this.autoGainAutoCloseTimer);
+            this.autoGainAutoCloseTimer = null;
+        }
         if (this.autoGainRunning) {
             this.autoGainCancelRequested = true;
         }
@@ -679,11 +689,8 @@ class CelloApp {
                     canRetry: false
                 });
                 const selectInput = document.getElementById('selectAudioInput');
-                if (selectInput && selectInput.options.length <= 1) {
-                    const devices = await this.audioEngine.getAudioInputDevices();
-                    this.ui.populateAudioDevices(devices);
-                }
                 await this.audioEngine.start(selectInput ? selectInput.value : undefined);
+                this.refreshAudioInputList();
                 this.rollingAudio.attach(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
                 this.ui.setAudioButtonState(true);
                 this.syncWakeLock();
@@ -726,7 +733,7 @@ class CelloApp {
 
             const result = this.audioEngine.computeOptimalGain(playRecords, quietRecords);
             this.audioEngine.setMicGain(result.optimalGain);
-            this.audioEngine.baseRmsThreshold = result.recommendedThreshold;
+            this.audioEngine.setBaseRmsThreshold(result.recommendedThreshold);
 
             const saved = this.profileStore.setGainConfig({
                 mode: 'auto',
@@ -748,6 +755,15 @@ class CelloApp {
                 resultText: summaryMsg,
                 canRetry: true
             });
+            this.ui.setTargetHint(`🎯 Auto-Gain gespeichert: ${fmtGain}×`);
+
+            if (this.autoGainAutoCloseTimer) clearTimeout(this.autoGainAutoCloseTimer);
+            this.autoGainAutoCloseTimer = setTimeout(() => {
+                this.autoGainAutoCloseTimer = null;
+                if (!this.autoGainRunning) {
+                    this.ui.setModalOpen('autoGainModal', false);
+                }
+            }, 1300);
         } catch (err) {
             this.ui.setAutoGainProgress({
                 busy: false,
@@ -772,7 +788,7 @@ class CelloApp {
                 const gain = Number(existing.gain) || this.getEffectiveDefaultGain().gain;
                 this.audioEngine.setMicGain(gain);
                 if (Number.isFinite(existing.baseRmsThreshold) && existing.baseRmsThreshold > 0) {
-                    this.audioEngine.baseRmsThreshold = existing.baseRmsThreshold;
+                    this.audioEngine.setBaseRmsThreshold(existing.baseRmsThreshold);
                 }
                 const saved = this.profileStore.setGainConfig({
                     ...existing,
@@ -792,7 +808,7 @@ class CelloApp {
             }
             const def = this.getEffectiveDefaultGain(this.playedInstrument);
             this.audioEngine.setMicGain(def.gain);
-            this.audioEngine.baseRmsThreshold = def.baseRmsThreshold;
+            this.audioEngine.setBaseRmsThreshold(def.baseRmsThreshold);
             this.profileStore.setGainConfig({
                 mode: 'auto',
                 gain: def.gain,
@@ -818,7 +834,7 @@ class CelloApp {
             : this.getEffectiveDefaultGain(this.playedInstrument).baseRmsThreshold;
 
         this.audioEngine.setMicGain(numericGain);
-        this.audioEngine.baseRmsThreshold = threshold;
+        this.audioEngine.setBaseRmsThreshold(threshold);
         this.profileStore.setGainConfig({
             mode: 'fixed',
             gain: numericGain,
@@ -1467,17 +1483,25 @@ class CelloApp {
         alert(`Fortschritt für "${studentName}" (${scoreData.songName || 'Abgabe'}) gespeichert!`);
     }
 
+    async refreshAudioInputList() {
+        try {
+            const selectInput = document.getElementById('selectAudioInput');
+            if (!selectInput || selectInput.options.length > 1) return;
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+            const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+            this.ui.populateAudioDevices(devices);
+        } catch (_) {}
+    }
+
     async toggleAudio(deviceId) {
         if (!this.audioEngine.isRunning) {
             try {
                 const selectInput = document.getElementById('selectAudioInput');
-                if (selectInput.options.length <= 1) {
-                    const devices = await this.audioEngine.getAudioInputDevices();
-                    this.ui.populateAudioDevices(devices);
-                }
-                await this.audioEngine.start(selectInput.value || deviceId);
+                await this.audioEngine.start(selectInput ? (selectInput.value || deviceId) : deviceId);
+                this.refreshAudioInputList();
                 this.rollingAudio.attach(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
                 this.ui.setAudioButtonState(true);
+                this.lastSilentFrameRendered = false;
                 this.syncWakeLock();
                 this.updateBeginnerGuide();
                 if (!this.profileStore.hasGainConfig()) {
@@ -3482,25 +3506,40 @@ class CelloApp {
             }
 
             this.checkMetronomeSilenceAutoStop(nowMs);
-            this.ui.updateTunerDisplay('--', 0, 'silent');
-            if (this.mode === 'tuner') {
-                this.ui.updateTunerStringsPanel({
-                    refFreq: this.audioEngine.referenceA4,
-                    detectedMidi: null,
-                    cents: 0,
-                    tunedMap: this.tunerTunedStrings
-                });
+            if (!this.lastSilentFrameRendered) {
+                this.ui.updateTunerDisplay('--', 0, 'silent');
+                if (this.mode === 'tuner') {
+                    this.ui.updateTunerStringsPanel({
+                        refFreq: this.audioEngine.referenceA4,
+                        detectedMidi: null,
+                        cents: 0,
+                        tunedMap: this.tunerTunedStrings
+                    });
+                }
             }
             if (this.mode === 'audiomidi') {
                 const active = this.midiOut.processDetectedPitch(null, 0, this.audioEngine.audioCtx);
-                if (active === null) this.ui.updateAudioMidiMonitor({ midi: null });
+                if (active === null && !this.lastSilentFrameRendered) {
+                    this.ui.updateAudioMidiMonitor({ midi: null });
+                }
             }
             if (this.mode === 'position') {
                 this.pitchCurve.pushSample(null, 0, nowMs);
             }
-            this.renderVisuals(null, 0);
+            const needsContinuousSilentRedraw = (
+                this.mode === 'position' ||
+                nowMs < this.hitAnimUntil ||
+                (this.mode === 'record' && this.recorder.isRecording) ||
+                (this.mode === 'editor' && this.editorRecorder.isRecording)
+            );
+            if (!this.lastSilentFrameRendered || needsContinuousSilentRedraw) {
+                this.renderVisuals(null, 0);
+            }
+            this.lastSilentFrameRendered = true;
             return;
         }
+
+        this.lastSilentFrameRendered = false;
 
         const { midi, cents } = result;
         const shownCents = result.displayCents !== undefined ? result.displayCents : cents;
@@ -3781,7 +3820,6 @@ class CelloApp {
                     container.scrollTop = container.scrollHeight;
                 }
             } else if (this.mode === 'editor') {
-                this.syncEditorTracksUI();
                 const beatsPerBar = Number(document.getElementById('selectTimeSig').value) || 4;
                 const liveAppended = this.editorRecorder.isRecording
                     ? this.editorRecorder.getNotesWithDurations(this.metronome.getCurrentTime())

@@ -208,6 +208,8 @@ export class CelloAudioEngine {
         this.isCapturingGainSamples = false;
         this.gainSampleRecords = new Array();
         this.gradualToneNodes = null;
+        this.lastDetectRunMs = 0;
+        this.detectIntervalMs = 32; // ~30 Hz verhindert Hauptthread-Überlastung auf 60/120-Hz-Displays
     }
 
     setReferenceFrequency(freq) {
@@ -221,22 +223,29 @@ export class CelloAudioEngine {
         }
     }
 
+    setBaseRmsThreshold(val) {
+        const clean = Math.max(0.003, Math.min(0.1, Number(val) || 0.0075));
+        this.baseRmsThreshold = clean;
+        this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
+    }
+
     captureAudioSampleWindow(durationMs = 2500, onTick = null) {
         return new Promise((resolve) => {
             this.gainSampleRecords = new Array();
             this.isCapturingGainSamples = true;
             const started = performance.now();
+            if (onTick) onTick(0, durationMs);
             const tickId = onTick ? setInterval(() => {
-                const frac = Math.min(1, (performance.now() - started) / Math.max(1, durationMs));
-                onTick(Math.round(frac * 100));
-            }, 100) : null;
+                const elapsed = Math.min(durationMs, performance.now() - started);
+                onTick(elapsed, durationMs);
+            }, 150) : null;
 
             setTimeout(() => {
                 if (tickId) clearInterval(tickId);
                 this.isCapturingGainSamples = false;
                 const records = this.gainSampleRecords.slice();
                 this.gainSampleRecords = new Array();
-                if (onTick) onTick(100);
+                if (onTick) onTick(durationMs, durationMs);
                 resolve(records);
             }, durationMs);
         });
@@ -615,36 +624,50 @@ export class CelloAudioEngine {
 
     detectLoop() {
         if (!this.isRunning) return;
-        this.analyser.getFloatTimeDomainData(this.buffer);
-
-        if (this.onsetAnalyser && this.onOnsetBuffer) {
-            this.onsetAnalyser.getFloatTimeDomainData(this.onsetBuffer);
-            this.onOnsetBuffer(this.onsetBuffer, this.audioCtx.currentTime);
+        const now = performance.now();
+        if ((now - this.lastDetectRunMs) < this.detectIntervalMs) {
+            requestAnimationFrame(() => this.detectLoop());
+            return;
         }
+        this.lastDetectRunMs = now;
 
-        const freq = this.analyzePitch(this.buffer, this.audioCtx.sampleRate);
+        try {
+            if (!this.analyser || !this.audioCtx) return;
+            this.analyser.getFloatTimeDomainData(this.buffer);
 
-        if (freq > 0) {
-            this.pitchHistory.push(freq);
-            if (this.pitchHistory.length > this.historySize) {
-                this.pitchHistory.shift();
+            if (this.onsetAnalyser && this.onOnsetBuffer) {
+                this.onsetAnalyser.getFloatTimeDomainData(this.onsetBuffer);
+                this.onOnsetBuffer(this.onsetBuffer, this.audioCtx.currentTime);
             }
-            const smoothedFreq = this.getMedian(this.pitchHistory);
-            const result = this.evaluateIntonation(smoothedFreq);
-            if (Math.abs(result.cents) > this.maxCentDeviation) {
-                this.pitchHistory = new Array();
-                this.onPitchDetected(null);
+
+            const freq = this.analyzePitch(this.buffer, this.audioCtx.sampleRate);
+
+            if (freq > 0) {
+                this.pitchHistory.push(freq);
+                if (this.pitchHistory.length > this.historySize) {
+                    this.pitchHistory.shift();
+                }
+                const smoothedFreq = this.getMedian(this.pitchHistory);
+                const result = this.evaluateIntonation(smoothedFreq);
+                if (Math.abs(result.cents) > this.maxCentDeviation) {
+                    this.pitchHistory = new Array();
+                    this.onPitchDetected(null);
+                } else {
+                    this.onPitchDetected(result);
+                }
             } else {
-                this.onPitchDetected(result);
+                this.pitchHistory = new Array();
+                this.displayCentBuffer = new Array();
+                this.lastDisplayMidi = null;
+                this.onPitchDetected(null);
             }
-        } else {
-            this.pitchHistory = new Array();
-            this.displayCentBuffer = new Array();
-            this.lastDisplayMidi = null;
-            this.onPitchDetected(null);
+        } catch (err) {
+            console.warn('Audio detectLoop Fehler:', err);
         }
 
-        requestAnimationFrame(() => this.detectLoop());
+        if (this.isRunning) {
+            requestAnimationFrame(() => this.detectLoop());
+        }
     }
 
     analyzePitch(buf, sampleRate) {
@@ -699,7 +722,8 @@ export class CelloAudioEngine {
 
         const minTau = Math.max(2, Math.floor(sampleRate / maxFreq));
         const maxTau = Math.min(Math.floor(SIZE / 2), Math.ceil(sampleRate / minFreq));
-        const winSize = Math.min(2048, SIZE - maxTau);
+        const winSize = Math.min(1536, SIZE - maxTau);
+        const sampleStep = sampleRate >= 32000 ? 2 : 1;
 
         const diff = new Float32Array(maxTau + 1);
         let runningSum = 0;
@@ -707,7 +731,7 @@ export class CelloAudioEngine {
 
         for (let tau = 1; tau <= maxTau; tau++) {
             let sum = 0;
-            for (let i = 0; i < winSize; i++) {
+            for (let i = 0; i < winSize; i += sampleStep) {
                 const delta = buf[i] - buf[i + tau];
                 sum += delta * delta;
             }

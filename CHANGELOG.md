@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.21.2] – 2026-12-05
+### Behoben
+- **Reaktionsschnelle UI nach Mikrofonstart (Fix gegen Einfrieren):**
+  - Entfernt überflüssiges Neuaufbauen der Editor-Spuren-Liste (`syncEditorTracksUI`) auf jedem Audio-Frame in `renderVisuals()` sowie doppeltes `getUserMedia()` beim ersten Mikrofonstart in `toggleAudio()`.
+  - Synchronisiert geänderte Ruheschwellen sauber auf `rmsThreshold` (`setBaseRmsThreshold`), begrenzt die Tonhöhen-Analyse auf max. ~30 Hz (`detectIntervalMs`) mit halbiertem YIN-Rechenaufwand (`sampleStep = 2`) und überspringt redundante Canvas-/DOM-Updates bei anhaltender Stille.
+  - Korrigiert den Sekundenzähler im Auto-Gain-Popup (`captureAudioSampleWindow`) und schließt `#autoGainModal` nach erfolgreicher Kalibrierung automatisch nach 1,3 Sekunden, damit die Bedienelemente danach sofort wieder frei klickbar sind.
+
 ## [1.21.1] – 2026-12-05
 ### Behoben
 - **Aktuellen Modus beim Song-Laden beibehalten:** Beim Auswählen eines Stücks über das Song-Dropdown (`#selectExercise`), beim MIDI-Import oder über Tutorial-Beispiele bleibt der jeweils aktive Modus (**Stimmgerät**, **Intonation**, **Melodie**, **Aufnahme**, **Editor**, **Audio→MIDI**, **Fortschritt**, **Lehrer**) – sowohl in der Desktop-/iPad- als auch in der Handy-Ansicht – erhalten, statt automatisch in den Melodie-Modus zu springen.

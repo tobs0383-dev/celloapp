@@ -32,6 +32,23 @@ export class CelloAudioEngine {
             this.gainNode.gain.setValueAtTime(this.micGain, this.audioCtx.currentTime);
         }
     }
+    
+    setInputProfile(profile) {
+        if (profile === 'ecello') {
+            this.setMicGain(1.0);
+            this.rmsThreshold = 0.008;  // Filtert Kabel-/Bogen-Nebengeräusche sauber aus
+            this.yinThreshold = 0.22;  // Strenge Tonreinheit für direktes Line-Signal
+        } else if (profile === 'acoustic_far') {
+            this.setMicGain(5.0);
+            this.rmsThreshold = 0.0015; // Sehr empfindlich für größeren Abstand
+            this.yinThreshold = 0.34;  // Hohe Raumhall-Toleranz
+        } else {
+            // Standard: 'acoustic' (iPad/iPhone auf dem Notenständer)
+            this.setMicGain(3.0);
+            this.rmsThreshold = 0.0025;
+            this.yinThreshold = 0.30;
+        }
+    }
 
     setStabilityLevel(level) {
         const val = Number(level);

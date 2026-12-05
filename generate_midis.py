@@ -128,7 +128,7 @@ exercises = [
         "category": "Rock",
         "name": "Blues Pentatonik in A",
         "path": "midi/rock/blues_pentatonik_a.mid",
-        "mode": "melody", "pos": 1, "minFret": 0, "maxFret": 5, "bpm": 96,
+        "mode": "melody", "pos": 5, "minFret": 5, "maxFret": 8, "bpm": 96,
         "notes": [45, 48, 50, 51, 52, 55, 57, 60, 62, 63, 64, 67, 69]
     },
     {

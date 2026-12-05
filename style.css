@@ -69,6 +69,28 @@ button:disabled {
     border-color: var(--color-good);
 }
 
+#btnStartAudio:not(.active) {
+    animation: micIdlePulse 5s ease-in-out infinite;
+}
+
+@keyframes micIdlePulse {
+    0%, 76%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+        filter: brightness(1);
+    }
+    84% {
+        transform: scale(1.035);
+        box-shadow: 0 0 0 7px rgba(59, 130, 246, 0.42);
+        filter: brightness(1.16);
+    }
+    92% {
+        transform: scale(1);
+        box-shadow: 0 0 0 11px rgba(59, 130, 246, 0);
+        filter: brightness(1.04);
+    }
+}
+
 .mode-switch {
     display: flex;
     background: #121417;

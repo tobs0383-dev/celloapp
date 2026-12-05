@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.18.4] – 2026-12-05
+### Verbessert
+- **Mikrofon-Hinweis im Ruhezustand:** Solange das Mikrofon ausgeschaltet ist, pulsiert der Button **`🎤 Mikrofon starten`** alle 5 Sekunden dezent auf (`micIdlePulse`), um freundlich darauf hinzuweisen, das Mikrofon zum Üben zu aktivieren.
+
+## [1.18.3] – 2026-12-05
+### Verbessert
+- **Gitarren-Blues-Pentatonik in A (5. Lage):** `Blues Pentatonik in A` nutzt jetzt die klassische Gitarren-Box (Bünde 5–8) und startet auf der tiefen **E-Saite im 5. Bund (`A2`)**, inklusive korrekter Bünde in Griffbrett, Tabulatur und Hinweiszeile (`Saite E, Bund 5`).
+
 ## [1.18.2] – 2026-12-05
 ### Hinzugefügt
 - **Standard-Übung für Klavier:** Beethovens gemeinfreies Stück **„Für Elise (Beethoven · Public Domain)“** (`WoO 59`, rechts-Hand-Thema `E5–D#5–...`, 116 BPM) ergänzt und automatisch als Startstück gewählt, wenn **🎹 Klavier** gewählt ist.

@@ -1274,6 +1274,20 @@ export class FretboardUI {
             playableMidi += 12;
             shifted = true;
         }
+        const minBox = Number(this.minFret) || 0;
+        const maxBox = Math.max(minBox + 4, Number(this.maxFret) || 0);
+        if (minBox >= 2) {
+            let boxBest = null;
+            for (let s = 0; s < this.guitarStrings.length; s++) {
+                const fret = playableMidi - this.guitarStrings[s].openMidi;
+                if (fret >= minBox && fret <= maxBox) {
+                    if (!boxBest || fret < boxBest.fret) {
+                        boxBest = { stringIndex: s, fret, playableMidi, shifted };
+                    }
+                }
+            }
+            if (boxBest) return boxBest;
+        }
         let best = null;
         for (let s = 0; s < this.guitarStrings.length; s++) {
             const fret = playableMidi - this.guitarStrings[s].openMidi;

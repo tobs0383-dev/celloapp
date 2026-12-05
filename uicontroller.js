@@ -1,3 +1,6 @@
+import { DRUM_PATTERNS } from './metronome.js';
+import { ProfileStore } from './profileStore.js';
+
 export class UIController {
     constructor(callbacks) {
         this.cb = callbacks;
@@ -190,6 +193,21 @@ export class UIController {
         const btnMelodyOctave = document.getElementById('btnMelodyOctave');
         if (btnMelodyOctave) {
             btnMelodyOctave.addEventListener('click', () => this.cb.onToggleOctaveMatch());
+        }
+
+        const btnMelodyEarMode = document.getElementById('btnMelodyEarMode');
+        if (btnMelodyEarMode) {
+            btnMelodyEarMode.addEventListener('click', () => this.cb.onToggleEarMode());
+        }
+
+        const btnEarSkip = document.getElementById('btnEarSkip');
+        if (btnEarSkip) {
+            btnEarSkip.addEventListener('click', () => this.cb.onSkipEarRun());
+        }
+
+        const btnEarDisable = document.getElementById('btnEarDisable');
+        if (btnEarDisable) {
+            btnEarDisable.addEventListener('click', () => this.cb.onDisableEarMode());
         }
 
         document.querySelectorAll('.tuner-string-card').forEach(card => {
@@ -389,14 +407,108 @@ export class UIController {
             profileForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const name = document.getElementById('inputProfileName')?.value || '';
-                this.cb.onCreateProfile(name);
+                const role = document.querySelector('input[name="profileRole"]:checked')?.value || 'student';
+                this.cb.onCreateProfile(name, role);
             });
         }
 
         const btnContinueGuest = document.getElementById('btnContinueGuest');
         if (btnContinueGuest) {
-            btnContinueGuest.addEventListener('click', () => this.cb.onContinueGuestProfile());
+            btnContinueGuest.addEventListener('click', () => {
+                const role = document.querySelector('input[name="profileRole"]:checked')?.value || 'student';
+                this.cb.onContinueGuestProfile(role);
+            });
         }
+
+        const btnMetronomeStyle = document.getElementById('btnMetronomeStyle');
+        const selectDrumPattern = document.getElementById('selectDrumPattern');
+        if (selectDrumPattern) {
+            const byGenre = {};
+            DRUM_PATTERNS.forEach(p => {
+                if (!byGenre[p.genre]) {
+                    const og = document.createElement('optgroup');
+                    og.label = p.genre;
+                    byGenre[p.genre] = og;
+                    selectDrumPattern.appendChild(og);
+                }
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = p.name;
+                byGenre[p.genre].appendChild(opt);
+            });
+            selectDrumPattern.addEventListener('change', (e) => this.cb.onChangeDrumPattern(e.target.value));
+        }
+        if (btnMetronomeStyle) {
+            btnMetronomeStyle.addEventListener('click', () => {
+                const nextStyle = this.cb.onToggleMetronomeStyle();
+                this.setMetronomeStyleUI(nextStyle);
+            });
+        }
+
+        const bindClick = (id, fn) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('click', fn);
+        };
+
+        bindClick('btnCurriculumNextStart', () => this.cb.onStartNextCurriculumItem());
+        bindClick('btnCurriculumOpenAll', () => this.cb.onChangeMode('progress'));
+        bindClick('btnRefreshMidiPorts', () => this.cb.onRefreshMidiPorts());
+        bindClick('btnMidiPanic', () => this.cb.onMidiPanic());
+
+        const selectMidiRoute = document.getElementById('selectMidiRoute');
+        if (selectMidiRoute) selectMidiRoute.addEventListener('change', (e) => this.cb.onChangeAudioMidiSetting('route', e.target.value));
+        const selectAudioMidiInst = document.getElementById('selectAudioMidiInst');
+        if (selectAudioMidiInst) selectAudioMidiInst.addEventListener('change', (e) => this.cb.onChangeAudioMidiSetting('instrument', e.target.value));
+        const selectExternalMidiPort = document.getElementById('selectExternalMidiPort');
+        if (selectExternalMidiPort) selectExternalMidiPort.addEventListener('change', (e) => this.cb.onChangeAudioMidiSetting('port', e.target.value));
+        const selectMidiChannel = document.getElementById('selectMidiChannel');
+        if (selectMidiChannel) selectMidiChannel.addEventListener('change', (e) => this.cb.onChangeAudioMidiSetting('channel', Number(e.target.value)));
+        const selectMidiOctave = document.getElementById('selectMidiOctave');
+        if (selectMidiOctave) selectMidiOctave.addEventListener('change', (e) => this.cb.onChangeAudioMidiSetting('octave', Number(e.target.value)));
+        const sliderMidiHold = document.getElementById('sliderMidiHold');
+        if (sliderMidiHold) sliderMidiHold.addEventListener('input', (e) => this.cb.onChangeAudioMidiSetting('hold', Number(e.target.value)));
+
+        const saveLessonForm = document.getElementById('saveLessonForm');
+        const selectAssignStudent = document.getElementById('selectAssignStudent');
+        const saveGoalRow = document.getElementById('saveLessonGoalRow');
+        if (selectAssignStudent && saveGoalRow) {
+            selectAssignStudent.addEventListener('change', () => {
+                saveGoalRow.classList.toggle('hidden', !selectAssignStudent.value);
+            });
+        }
+        if (saveLessonForm) {
+            saveLessonForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.cb.onConfirmSaveLesson({
+                    title: document.getElementById('inputLessonTitle')?.value || '',
+                    targetProfileId: selectAssignStudent?.value || '',
+                    targetScore: Number(document.getElementById('inputAssignTargetScore')?.value) || 75,
+                    note: document.getElementById('inputAssignNote')?.value || ''
+                });
+            });
+        }
+        bindClick('btnCloseSaveLesson', () => this.setModalOpen('saveLessonModal', false));
+        bindClick('btnCancelSaveLesson', () => this.setModalOpen('saveLessonModal', false));
+
+        bindClick('btnSendToTeacherMelody', () => this.cb.onOpenSendToTeacher());
+        bindClick('btnCloseSendTeacher', () => this.setModalOpen('sendTeacherModal', false));
+        bindClick('btnCancelSendTeacher', () => this.setModalOpen('sendTeacherModal', false));
+        bindClick('btnConfirmShareTeacher', () => this.cb.onExportTeacherSubmission(true, document.getElementById('inputSendTeacherNote')?.value || ''));
+        bindClick('btnConfirmDownloadTeacher', () => this.cb.onExportTeacherSubmission(false, document.getElementById('inputSendTeacherNote')?.value || ''));
+
+        bindClick('btnOpenImportSubmission', () => this.cb.onOpenImportSubmissionModal());
+        bindClick('btnCloseImportSubmission', () => this.setModalOpen('importSubmissionModal', false));
+        const inputImportSub = document.getElementById('inputImportSubmission');
+        if (inputImportSub) {
+            inputImportSub.addEventListener('change', (e) => {
+                if (e.target.files[0]) {
+                    this.cb.onImportSubmissionFile(e.target.files[0]);
+                    e.target.value = '';
+                }
+            });
+        }
+        bindClick('btnImportToEditor', () => this.cb.onOpenImportedInEditor());
+        bindClick('btnSaveImportedToProgress', () => this.cb.onSaveImportedToProgress());
 
         const btnReplayTutorial = document.getElementById('btnReplayTutorial');
         if (btnReplayTutorial) {
@@ -497,21 +609,23 @@ export class UIController {
             });
         }
 
-        const bindClick = (id, fn) => {
-            const el = document.getElementById(id);
-            if (el) el.addEventListener('click', fn);
-        };
         bindClick('btnEditorPitchUp', () => this.cb.onEditorAdjustPitch(1));
         bindClick('btnEditorPitchDown', () => this.cb.onEditorAdjustPitch(-1));
         bindClick('btnEditorMoveLeft', () => this.cb.onEditorMoveNote(-1));
         bindClick('btnEditorMoveRight', () => this.cb.onEditorMoveNote(1));
         bindClick('btnEditorDuration', () => this.cb.onEditorCycleDuration());
         bindClick('btnEditorDeleteNote', () => this.cb.onEditorDeleteSelected());
+        bindClick('btnEditorCopy', () => this.cb.onEditorCopySelected());
+        bindClick('btnEditorPaste', () => this.cb.onEditorPasteNotes());
         bindClick('btnEditorCleanup', () => this.cb.onEditorCleanup());
         bindClick('btnEditorClear', () => this.cb.onEditorClear());
         bindClick('btnEditorSaveLibrary', () => this.cb.onEditorSaveLibrary());
         bindClick('btnEditorDownloadMidi', () => this.cb.onEditorDownloadMidi());
         bindClick('btnEditorExportPng', () => this.cb.onEditorExportPng());
+
+        document.querySelectorAll('.btn-editor-tool').forEach(btn => {
+            btn.addEventListener('click', () => this.cb.onChangeEditorTool(btn.dataset.editorTool));
+        });
     }
 
     setAudioButtonState(isRunning) {
@@ -587,7 +701,9 @@ export class UIController {
         loopEnd = 8,
         maxNotes = 1,
         tempoTrainer = false,
-        octaveMatch = false
+        octaveMatch = false,
+        earEnabled = false,
+        earRunCount = 0
     } = {}) {
         const btnLoop = document.getElementById('btnMelodyLoop');
         if (btnLoop) {
@@ -616,6 +732,39 @@ export class UIController {
             btnOct.textContent = octaveMatch ? '🎯 Oktav-Match: AN' : '🎯 Oktav-Match: AUS';
             btnOct.classList.toggle('active', octaveMatch);
         }
+
+        const btnEar = document.getElementById('btnMelodyEarMode');
+        if (btnEar) {
+            if (earEnabled) {
+                const stepNum = Math.min(3, earRunCount + 1);
+                btnEar.textContent = `👂 Nach Gehör: AN (${stepNum}/3)`;
+            } else {
+                btnEar.textContent = '👂 Nach Gehör: AUS';
+            }
+            btnEar.classList.toggle('active', earEnabled);
+        }
+    }
+
+    setEarModeUI(isActive, { statusText = null, cuePercent = 0, isPlayingCue = false } = {}) {
+        const appContainer = document.getElementById('appContainer');
+        const panel = document.getElementById('earModePanel');
+        if (appContainer) appContainer.classList.toggle('ear-active', Boolean(isActive));
+        if (panel) {
+            panel.classList.toggle('hidden', !isActive);
+            panel.classList.toggle('is-cue-playing', Boolean(isPlayingCue));
+        }
+        if (statusText !== null) {
+            this.setEarModeStatus(statusText, cuePercent, isPlayingCue);
+        }
+    }
+
+    setEarModeStatus(statusText, cuePercent = 0, isPlayingCue = false) {
+        const panel = document.getElementById('earModePanel');
+        const txtEl = document.getElementById('earModeStatusText');
+        const barEl = document.getElementById('earModeCueBar');
+        if (panel) panel.classList.toggle('is-cue-playing', Boolean(isPlayingCue));
+        if (txtEl && statusText) txtEl.textContent = statusText;
+        if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, cuePercent))}%`;
     }
 
     setMelodyFeedbackTrend(history = new Array()) {
@@ -943,6 +1092,7 @@ export class UIController {
         const editorSheetWrapper = document.getElementById('editorSheetWrapper');
         const editorBar = document.getElementById('editorBar');
         const progressPanel = document.getElementById('progressPanel');
+        const audioMidiPanel = document.getElementById('audioMidiPanel');
         const radio = document.querySelector(`input[name="playMode"][value="${mode}"]`);
         if (radio) radio.checked = true;
         if (appContainer) {
@@ -951,6 +1101,7 @@ export class UIController {
             appContainer.classList.toggle('mode-editor', mode === 'editor');
             appContainer.classList.toggle('mode-tuner', mode === 'tuner');
             appContainer.classList.toggle('mode-progress', mode === 'progress');
+            appContainer.classList.toggle('mode-audiomidi', mode === 'audiomidi');
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
@@ -958,6 +1109,8 @@ export class UIController {
         if (editorSheetWrapper) editorSheetWrapper.classList.toggle('hidden', mode !== 'editor');
         if (editorBar) editorBar.classList.toggle('hidden', mode !== 'editor');
         if (progressPanel) progressPanel.classList.toggle('hidden', mode !== 'progress');
+        if (audioMidiPanel) audioMidiPanel.classList.toggle('hidden', mode !== 'audiomidi');
+        if (mode !== 'melody') this.setEarModeUI(false);
 
         if (mode === 'melody') {
             sheetContainer.classList.remove('hidden', 'scrollable');
@@ -1004,25 +1157,44 @@ export class UIController {
         if (el) el.textContent = text;
     }
 
-    setEditorSelectionUI(selectedNote, selectedIndex, totalNotes) {
-        const hasSel = Boolean(selectedNote && selectedIndex >= 0 && selectedIndex < totalNotes);
+    setEditorSelectionUI(selectedNote, selectedIndex, totalNotes, selectedCount = 0, selectedIndices = new Set(), clipboardCount = 0) {
+        const effCount = selectedCount > 0 ? selectedCount : (selectedNote && selectedIndex >= 0 && selectedIndex < totalNotes ? 1 : 0);
+        const hasSel = effCount > 0;
         const ids = Array.of(
             'btnEditorPitchUp',
             'btnEditorPitchDown',
             'btnEditorMoveLeft',
             'btnEditorMoveRight',
             'btnEditorDuration',
-            'btnEditorDeleteNote'
+            'btnEditorDeleteNote',
+            'btnEditorCopy'
         );
         ids.forEach(id => {
             const btn = document.getElementById(id);
             if (btn) btn.disabled = !hasSel;
         });
 
+        const sortedSel = Array.from(selectedIndices).filter(i => i >= 0 && i < totalNotes).sort((a, b) => a - b);
+        const minSel = sortedSel.length > 0 ? sortedSel[0] : selectedIndex;
+        const maxSel = sortedSel.length > 0 ? sortedSel[sortedSel.length - 1] : selectedIndex;
         const btnLeft = document.getElementById('btnEditorMoveLeft');
         const btnRight = document.getElementById('btnEditorMoveRight');
-        if (btnLeft) btnLeft.disabled = !hasSel || selectedIndex === 0;
-        if (btnRight) btnRight.disabled = !hasSel || selectedIndex >= totalNotes - 1;
+        if (btnLeft) btnLeft.disabled = !hasSel || minSel <= 0;
+        if (btnRight) btnRight.disabled = !hasSel || maxSel >= totalNotes - 1;
+
+        const btnPaste = document.getElementById('btnEditorPaste');
+        if (btnPaste) btnPaste.disabled = clipboardCount <= 0;
+    }
+
+    setEditorToolState(tool = 'move') {
+        document.querySelectorAll('.btn-editor-tool').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.editorTool === tool);
+        });
+        const canvas = document.getElementById('editorCanvas');
+        if (canvas) {
+            canvas.classList.remove('tool-move', 'tool-pen', 'tool-eraser', 'tool-select');
+            canvas.classList.add(`tool-${tool}`);
+        }
     }
 
     setMelodyRunFeedback({
@@ -1032,17 +1204,24 @@ export class UIController {
         avgPercent = 0,
         avgAbsCents = 0,
         totalNotes = 0,
+        fluencyText = null,
+        worstLabel = 'Höchste Abweichung:',
         top3 = new Array(),
         noteFormatter = null,
         colorResolver = null
     } = {}) {
         const avgEl = document.getElementById('melodyFeedbackAvg');
+        const fluencyEl = document.getElementById('melodyFeedbackFluency');
         const worstEl = document.getElementById('melodyFeedbackWorst');
         if (!avgEl || !worstEl) return;
 
         if (!finished) {
             avgEl.textContent = 'Noch kein Durchlauf abgeschlossen – spiele die Melodie einmal komplett durch.';
             avgEl.style.color = 'var(--text-main)';
+            if (fluencyEl) {
+                fluencyEl.classList.add('hidden');
+                fluencyEl.textContent = '';
+            }
             worstEl.classList.add('hidden');
             worstEl.replaceChildren();
             return;
@@ -1056,11 +1235,21 @@ export class UIController {
         avgEl.textContent = `${scorePart}Ø Abweichung: ${pctStr} % (${centStr} Cent · ${totalNotes} Noten)`;
         avgEl.style.color = colorResolver ? colorResolver(avgAbsCents) : 'var(--color-good)';
 
+        if (fluencyEl) {
+            if (fluencyText) {
+                fluencyEl.textContent = fluencyText;
+                fluencyEl.classList.remove('hidden');
+            } else {
+                fluencyEl.classList.add('hidden');
+                fluencyEl.textContent = '';
+            }
+        }
+
         worstEl.replaceChildren();
         if (top3.length > 0) {
             const label = document.createElement('span');
             label.className = 'melody-worst-label';
-            label.textContent = 'Höchste Abweichung:';
+            label.textContent = worstLabel;
             worstEl.appendChild(label);
 
             top3.forEach((item, rank) => {
@@ -1081,7 +1270,9 @@ export class UIController {
 
                 const metaTxt = document.createElement('span');
                 metaTxt.className = 'melody-worst-meta';
-                metaTxt.textContent = `(#${item.index + 1}: ${signedCents >= 0 ? '+' : ''}${signedCents}c / ${absPct} %)`;
+                metaTxt.textContent = item.reasonText
+                    ? `(#${item.index + 1}: ${item.reasonText})`
+                    : `(#${item.index + 1}: ${signedCents >= 0 ? '+' : ''}${signedCents}c / ${absPct} %)`;
 
                 chip.appendChild(dot);
                 chip.appendChild(mainTxt);
@@ -1286,14 +1477,33 @@ export class UIController {
         if (el) el.innerHTML = htmlText;
     }
 
-    setActiveProfileBadge(name) {
+    setActiveProfileBadge(name, role = 'student') {
         const el = document.getElementById('activeProfileBadge');
-        if (el) el.textContent = name || 'Profil';
+        if (el) {
+            const badge = ProfileStore.roleBadge(role);
+            el.textContent = name ? `${badge} ${name}` : 'Profil';
+        }
+    }
+
+    setMetronomeStyleUI(style = 'click') {
+        const btn = document.getElementById('btnMetronomeStyle');
+        const sel = document.getElementById('selectDrumPattern');
+        const isDrums = (style === 'drums');
+        if (btn) {
+            btn.textContent = isDrums ? '🥁 Drums' : '⏱ Klick';
+            btn.classList.toggle('active', isDrums);
+        }
+        if (sel) sel.classList.toggle('hidden', !isDrums);
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {
         const btnClose = document.getElementById('btnCloseProfile');
         if (btnClose) btnClose.classList.toggle('hidden', !allowClose);
+
+        const activeProf = profiles.find(p => p.id === activeId);
+        const roleVal = activeProf?.role || 'student';
+        const roleRadio = document.querySelector(`input[name="profileRole"][value="${roleVal}"]`);
+        if (roleRadio) roleRadio.checked = true;
 
         const input = document.getElementById('inputProfileName');
         if (input) input.value = '';
@@ -1319,7 +1529,8 @@ export class UIController {
             selectBtn.style.border = 'none';
             selectBtn.style.background = 'transparent';
             selectBtn.style.padding = '2px 4px';
-            selectBtn.textContent = prof.id === activeId ? `✓ ${prof.name}` : prof.name;
+            const badge = ProfileStore.roleBadge(prof.role);
+            selectBtn.textContent = prof.id === activeId ? `✓ ${badge} ${prof.name}` : `${badge} ${prof.name}`;
             selectBtn.addEventListener('click', () => {
                 if (onSelectProfile) onSelectProfile(prof.id);
             });
@@ -1394,11 +1605,82 @@ export class UIController {
         this.setModalOpen('tutorialModal', true);
     }
 
-    renderProgressView({ profileName = 'Gast', summary, filterDiff = 'all', searchQuery = '', onPlaySong = null }) {
+    renderProgressView({ profileName = 'Gast', role = 'student', summary, filterDiff = 'all', searchQuery = '', onPlaySong = null, onPlayCurriculum = null, onToggleCurriculumDone = null, onDeleteCurriculum = null }) {
         const nameEl = document.getElementById('progressProfileName');
-        if (nameEl) nameEl.textContent = profileName;
+        if (nameEl) nameEl.textContent = `${ProfileStore.roleBadge(role)} ${profileName} (${ProfileStore.roleLabel(role)})`;
 
         if (!summary) return;
+        const curCard = document.getElementById('progressCurriculumCard');
+        const curList = document.getElementById('progressCurriculumList');
+        const curSum = document.getElementById('progressCurriculumSummary');
+        const curItems = summary.curriculum || new Array();
+        if (curCard && curList) {
+            curList.replaceChildren();
+            if (curItems.length === 0) {
+                curCard.classList.add('hidden');
+            } else {
+                curCard.classList.remove('hidden');
+                const openCount = curItems.filter(c => !c.done).length;
+                if (curSum) {
+                    curSum.textContent = openCount > 0
+                        ? `${openCount} offen · ${curItems.length - openCount} erledigt`
+                        : `Alle ${curItems.length} Aufgaben erledigt ✅`;
+                }
+                curItems.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = `curriculum-todo-row${item.done ? ' is-done' : ''}`;
+
+                    const chk = document.createElement('button');
+                    chk.type = 'button';
+                    chk.className = `curriculum-todo-check${item.done ? ' is-done' : ''}`;
+                    chk.textContent = item.done ? '✓' : '';
+                    chk.title = item.done ? 'Als offen markieren' : 'Als erledigt markieren';
+                    chk.addEventListener('click', () => {
+                        if (onToggleCurriculumDone) onToggleCurriculumDone(item.id);
+                    });
+
+                    const main = document.createElement('div');
+                    main.className = 'progress-song-main';
+                    const t = document.createElement('span');
+                    t.className = 'progress-song-title';
+                    t.textContent = item.name;
+                    const meta = document.createElement('span');
+                    meta.className = 'progress-song-meta';
+                    meta.textContent = `Von ${item.assignedBy || 'Lehrer'} · Ziel: ${item.targetScore || 75} Pkt · Bisher: ${item.attempts > 0 ? `${item.bestScore} Pkt` : 'noch nicht gespielt'}`;
+                    main.appendChild(t);
+                    main.appendChild(meta);
+                    if (item.note) {
+                        const nEl = document.createElement('span');
+                        nEl.className = 'curriculum-todo-note';
+                        nEl.textContent = `💬 ${item.note}`;
+                        main.appendChild(nEl);
+                    }
+
+                    const playBtn = document.createElement('button');
+                    playBtn.type = 'button';
+                    playBtn.className = 'btn-primary btn-compact';
+                    playBtn.textContent = '▶ Üben';
+                    playBtn.addEventListener('click', () => {
+                        if (onPlayCurriculum) onPlayCurriculum(item);
+                    });
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'btn-secondary btn-compact';
+                    delBtn.textContent = '🗑';
+                    delBtn.title = 'Aus Lehrplan entfernen';
+                    delBtn.addEventListener('click', () => {
+                        if (onDeleteCurriculum) onDeleteCurriculum(item.id);
+                    });
+
+                    row.appendChild(chk);
+                    row.appendChild(main);
+                    row.appendChild(playBtn);
+                    row.appendChild(delBtn);
+                    curList.appendChild(row);
+                });
+            }
+        }
         const setTxt = (id, txt) => {
             const el = document.getElementById(id);
             if (el) el.textContent = txt;
@@ -1522,5 +1804,207 @@ export class UIController {
             card.appendChild(playBtn);
             listEl.appendChild(card);
         });
+    }
+
+    renderCurriculumStartBanner(curriculum = new Array(), mode = 'position') {
+        const banner = document.getElementById('curriculumStartBanner');
+        const txt = document.getElementById('curriculumBannerText');
+        const btnStart = document.getElementById('btnCurriculumNextStart');
+        if (!banner || !txt) return;
+        const openItems = (curriculum || new Array()).filter(c => !c.done);
+        if (openItems.length === 0 || mode === 'progress') {
+            banner.classList.add('hidden');
+            return;
+        }
+        const next = openItems[0];
+        const notePart = next.note ? ` · „${next.note}“` : '';
+        txt.textContent = `${openItems.length} offene Aufgabe(n) – Nächste: „${next.name}“ (Ziel: ${next.targetScore || 75} Pkt${notePart})`;
+        if (btnStart) btnStart.textContent = `▶ ${next.name.slice(0, 22)}`;
+        banner.classList.remove('hidden');
+    }
+
+    openSaveLessonModal(defaultTitle = 'Meine Übung 1', studentProfiles = new Array(), defaultAssignToAll = false) {
+        const titleInput = document.getElementById('inputLessonTitle');
+        const selStudent = document.getElementById('selectAssignStudent');
+        const goalRow = document.getElementById('saveLessonGoalRow');
+        const noteInput = document.getElementById('inputAssignNote');
+        if (titleInput) titleInput.value = defaultTitle;
+        if (noteInput) noteInput.value = '';
+        if (selStudent) {
+            selStudent.replaceChildren();
+            const optNone = document.createElement('option');
+            optNone.value = '';
+            optNone.textContent = 'Nur in App-Bibliothek (Aufzeichnungen) speichern';
+            selStudent.appendChild(optNone);
+
+            if (studentProfiles.length > 0) {
+                const optAll = document.createElement('option');
+                optAll.value = '__all_students__';
+                optAll.textContent = `👨‍🎓 Alle Schüler (${studentProfiles.length}) · in Lehrplan`;
+                selStudent.appendChild(optAll);
+
+                studentProfiles.forEach(sp => {
+                    const opt = document.createElement('option');
+                    opt.value = sp.id;
+                    opt.textContent = `🎓 Schüler: ${sp.name} (Lehrplan)`;
+                    selStudent.appendChild(opt);
+                });
+                if (defaultAssignToAll) {
+                    selStudent.value = studentProfiles.length === 1 ? studentProfiles[0].id : '__all_students__';
+                }
+            }
+            if (goalRow) goalRow.classList.toggle('hidden', !selStudent.value);
+        }
+        this.setModalOpen('saveLessonModal', true);
+        if (titleInput) setTimeout(() => titleInput.focus(), 40);
+    }
+
+    updateAudioMidiPorts(outputs = new Array(), statusText = null) {
+        const statusEl = document.getElementById('audioMidiWebMidiStatus');
+        const sel = document.getElementById('selectExternalMidiPort');
+        if (statusEl && statusText) statusEl.textContent = statusText;
+        if (sel) {
+            const prev = sel.value;
+            sel.replaceChildren();
+            if (outputs.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'Kein externer MIDI-Port gefunden';
+                sel.appendChild(opt);
+            } else {
+                outputs.forEach(o => {
+                    const opt = document.createElement('option');
+                    opt.value = o.id;
+                    opt.textContent = o.manufacturer ? `${o.name} (${o.manufacturer})` : o.name;
+                    sel.appendChild(opt);
+                });
+                if (prev && outputs.some(o => o.id === prev)) sel.value = prev;
+            }
+        }
+    }
+
+    updateAudioMidiMonitor({ noteName = '--', midi = null, velocity = 0, hz = 0 } = {}) {
+        const noteEl = document.getElementById('audioMidiActiveNote');
+        const metaEl = document.getElementById('audioMidiActiveMeta');
+        if (noteEl) noteEl.textContent = midi !== null ? `${noteName}` : '--';
+        if (metaEl) {
+            metaEl.textContent = midi !== null
+                ? `MIDI ${midi} · Velocity ${velocity} · ${hz ? `${hz.toFixed(1)} Hz` : ''}`
+                : 'Stille – spiele einen klaren Ton auf dem Cello';
+        }
+    }
+
+    appendAudioMidiLog(text, isOn = true) {
+        const log = document.getElementById('audioMidiEventLog');
+        if (!log) return;
+        const chip = document.createElement('span');
+        chip.className = `midi-log-chip${isOn ? ' is-on' : ''}`;
+        chip.textContent = text;
+        log.prepend(chip);
+        while (log.children.length > 18) {
+            log.removeChild(log.lastChild);
+        }
+    }
+
+    openSendTeacherModal({ studentName, songName, score, stars, avgAbsCents, noteCount, hasAudio, appVersion }) {
+        const box = document.getElementById('sendTeacherSummary');
+        const noteInput = document.getElementById('inputSendTeacherNote');
+        if (noteInput) noteInput.value = '';
+        if (box) {
+            box.replaceChildren();
+            const addLine = (txt) => {
+                const div = document.createElement('div');
+                div.textContent = txt;
+                box.appendChild(div);
+            };
+            addLine(`👤 Schüler: ${studentName} (App v${appVersion})`);
+            addLine(`🎵 Stück: ${songName} (${noteCount} Noten)`);
+            addLine(score !== null && score !== undefined
+                ? `📊 Ergebnis: ${score} / 100 Pkt ${stars} · Ø ${Number(avgAbsCents || 0).toFixed(1).replace('.', ',')} Cent`
+                : '📊 Enthält alle gespielten Noten & Pitch-Daten');
+            addLine(hasAudio ? '🔊 Audio-Aufnahme (.wav): Enthalten' : '🔇 Audio-Aufnahme: Nicht vorhanden (Mikrofon war aus)');
+        }
+        this.setModalOpen('sendTeacherModal', true);
+    }
+
+    openImportSubmissionModal() {
+        const rev = document.getElementById('importedSubmissionReview');
+        const st = document.getElementById('importSubmissionStatus');
+        const aud = document.getElementById('importSubmissionAudio');
+        const wrap = document.getElementById('importedAudioWrap');
+        if (rev) rev.classList.add('hidden');
+        if (wrap) wrap.classList.add('hidden');
+        if (aud) {
+            aud.pause();
+            aud.removeAttribute('src');
+        }
+        if (st) st.textContent = 'Enthält Score, Pitch-Bewertung, Audio & Schüler-Infos';
+        this.setModalOpen('importSubmissionModal', true);
+    }
+
+    renderImportedSubmissionReview({ studentInfo, scoreData, audioUrl, noteFormatter, colorResolver }) {
+        const rev = document.getElementById('importedSubmissionReview');
+        const grid = document.getElementById('importedMetaGrid');
+        const wrap = document.getElementById('importedAudioWrap');
+        const aud = document.getElementById('importSubmissionAudio');
+        const notesList = document.getElementById('importSubmissionNotesList');
+        const statusEl = document.getElementById('importSubmissionStatus');
+        if (!rev || !grid || !notesList) return;
+
+        if (statusEl) statusEl.textContent = `✅ Abgabe von ${studentInfo.studentName || 'Schüler'} geladen`;
+
+        grid.replaceChildren();
+        const addCard = (label, val) => {
+            const c = document.createElement('div');
+            c.className = 'imported-meta-item';
+            const s = document.createElement('span');
+            s.textContent = label;
+            const st = document.createElement('strong');
+            st.textContent = String(val ?? '–');
+            c.appendChild(s);
+            c.appendChild(st);
+            grid.appendChild(c);
+        };
+
+        addCard('Schüler', `${studentInfo.studentName || 'Unbekannt'} (${studentInfo.roleLabel || 'Schüler'})`);
+        addCard('Stück', scoreData.songName || '–');
+        addCard('Punktzahl', scoreData.score !== null && scoreData.score !== undefined ? `${scoreData.score} / 100 ${scoreData.stars || ''}` : '–');
+        addCard('Ø Abweichung', scoreData.avgAbsCents !== undefined ? `${scoreData.avgAbsCents} Cent` : '–');
+        addCard('App-Version', `v${studentInfo.appVersion || '?'} · A4=${studentInfo.referenceA4 || 442} Hz`);
+        addCard('Datum / Mikrofon', `${studentInfo.exportedAtLocal || ''} · ${studentInfo.micProfile || 'acoustic'}`);
+        if (scoreData.fluencyText) addCard('Gehör-Auswertung', scoreData.fluencyText);
+        if (studentInfo.studentNote) addCard('Nachricht vom Schüler', studentInfo.studentNote);
+
+        if (wrap && aud) {
+            if (audioUrl) {
+                aud.src = audioUrl;
+                wrap.classList.remove('hidden');
+            } else {
+                aud.pause();
+                aud.removeAttribute('src');
+                wrap.classList.add('hidden');
+            }
+        }
+
+        notesList.replaceChildren();
+        const notes = Array.isArray(scoreData.notes) ? scoreData.notes : new Array();
+        if (notes.length === 0) {
+            const p = document.createElement('span');
+            p.className = 'feedback-hint';
+            p.textContent = 'Keine Einzelnoten im Score.';
+            notesList.appendChild(p);
+        } else {
+            notes.forEach((n, idx) => {
+                const chip = document.createElement('span');
+                chip.className = 'imported-note-chip';
+                const c = typeof n.avgCents === 'number' ? Math.round(n.avgCents) : 0;
+                const col = colorResolver ? colorResolver(c) : '#10b981';
+                chip.style.borderColor = col;
+                const nm = noteFormatter ? noteFormatter(n.midi) : `M${n.midi}`;
+                chip.textContent = `#${idx + 1} ${nm} (${c >= 0 ? '+' : ''}${c}c)`;
+                notesList.appendChild(chip);
+            });
+        }
+        rev.classList.remove('hidden');
     }
 }

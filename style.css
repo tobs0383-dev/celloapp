@@ -1841,5 +1841,503 @@ canvas {
     }
 }
 
+/* Nach-Gehör-Challenge im Melodie-Modus (ab 3. Durchlauf) */
+.app-container.mode-melody.ear-active #fretboardWrapper {
+    display: none !important;
+}
+
+.ear-mode-panel {
+    background: linear-gradient(145deg, #1b2028 0%, #151922 100%);
+    border: 2px solid rgba(59, 130, 246, 0.5);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    min-height: 195px;
+    box-shadow: 0 0 24px rgba(59, 130, 246, 0.14);
+}
+
+.ear-mode-panel.is-cue-playing {
+    border-color: rgba(245, 158, 11, 0.75);
+    box-shadow: 0 0 26px rgba(245, 158, 11, 0.22);
+}
+
+.ear-mode-badge {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93c5fd;
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ear-mode-title {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.ear-mode-status {
+    font-size: 13px;
+    color: #cbd5e1;
+    max-width: 480px;
+    line-height: 1.4;
+}
+
+.ear-mode-cue-meter {
+    width: 100%;
+    max-width: 340px;
+    height: 8px;
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.ear-mode-cue-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent-blue), var(--color-warn));
+    transition: width 0.25s linear;
+}
+
+.ear-mode-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.melody-feedback-fluency {
+    font-size: 13px;
+    font-weight: 600;
+    color: #93c5fd;
+}
+
+/* Editor Werkzeug-Leiste (Bearbeiten / Stift / Radierer / Mehrfachauswahl) */
+.editor-tool-switch {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 8px;
+    padding: 2px;
+    gap: 3px;
+}
+
+.btn-editor-tool {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 5px 9px;
+    font-size: 12px;
+    border-radius: 6px;
+    color: var(--text-muted);
+}
+
+.btn-editor-tool.active {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+#editorCanvas.tool-pen {
+    cursor: crosshair;
+}
+
+#editorCanvas.tool-eraser {
+    cursor: cell;
+}
+
+#editorCanvas.tool-select {
+    cursor: crosshair;
+}
+
+/* Rollen-Auswahl im Profil-Modal */
+.role-select-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.role-select-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.role-select-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.role-option-card {
+    position: relative;
+    background: #121417;
+    border: 1.5px solid #2d333b;
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.role-option-card input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.role-option-card:has(input:checked) {
+    border-color: var(--accent-blue);
+    background: rgba(59, 130, 246, 0.14);
+}
+
+.role-option-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.role-option-desc {
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--text-muted);
+}
+
+/* Lehrplan-Banner am Start + To-Do-Liste im Fortschritt */
+.curriculum-start-banner {
+    width: 100%;
+    max-width: 1040px;
+    background: rgba(245, 158, 11, 0.10);
+    border: 1px solid rgba(245, 158, 11, 0.36);
+    border-radius: 10px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.curriculum-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.curriculum-banner-pill {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fcd34d;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.curriculum-banner-text {
+    font-size: 13px;
+    color: var(--text-main);
+}
+
+.curriculum-banner-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.progress-curriculum-card {
+    background: var(--bg-panel);
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.progress-curriculum-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.curriculum-todo-row {
+    display: grid;
+    grid-template-columns: auto 1.4fr auto auto;
+    align-items: center;
+    gap: 10px;
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 9px 12px;
+}
+
+.curriculum-todo-row.is-done {
+    border-color: rgba(16, 185, 129, 0.45);
+    opacity: 0.88;
+}
+
+.curriculum-todo-check {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+}
+
+.curriculum-todo-check.is-done {
+    background: var(--color-good);
+    border-color: var(--color-good);
+    color: #fff;
+}
+
+.curriculum-todo-note {
+    font-size: 12px;
+    color: #fcd34d;
+}
+
+.save-lesson-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.save-lesson-goal-row {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 10px;
+}
+
+/* Audio -> MIDI Seite */
+.app-container.mode-audiomidi {
+    justify-content: flex-start;
+}
+
+.app-container.mode-audiomidi #stageTop,
+.app-container.mode-audiomidi #pitchCurvePanel {
+    display: none !important;
+}
+
+.audio-midi-panel {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.audio-midi-header,
+.audio-midi-controls-grid,
+.audio-midi-monitor {
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+
+.audio-midi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.audio-midi-header h2 {
+    font-size: 18px;
+}
+
+.audio-midi-header-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.audio-midi-controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 12px;
+}
+
+.audio-midi-monitor {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 14px;
+}
+
+.midi-live-box,
+.midi-log-box {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.midi-live-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.midi-live-note {
+    font-size: 40px;
+    font-weight: 800;
+    color: var(--color-good);
+    line-height: 1.1;
+}
+
+.midi-live-meta {
+    font-size: 13px;
+    color: #d1d5db;
+}
+
+.midi-event-log {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 110px;
+    overflow-y: auto;
+}
+
+.midi-log-chip {
+    background: #1e2229;
+    border: 1px solid #2d333b;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    color: var(--text-main);
+}
+
+.midi-log-chip.is-on {
+    border-color: rgba(16, 185, 129, 0.5);
+    color: #6ee7b7;
+}
+
+@media (max-width: 720px) {
+    .role-select-grid,
+    .save-lesson-goal-row,
+    .audio-midi-monitor {
+        grid-template-columns: 1fr;
+    }
+    .curriculum-todo-row {
+        grid-template-columns: auto 1fr;
+    }
+}
+
+/* An Lehrer senden & Import Review */
+.melody-feedback-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.submission-summary-box {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.security-warning-box {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #fecaca;
+}
+
+.import-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.imported-review-box {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 54vh;
+    overflow-y: auto;
+}
+
+.imported-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 8px;
+    font-size: 12px;
+    color: #d1d5db;
+}
+
+.imported-meta-item {
+    background: #1e2229;
+    border: 1px solid #2d333b;
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.imported-meta-item span {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.imported-section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: block;
+    margin-bottom: 4px;
+}
+
+.imported-audio-wrap audio {
+    width: 100%;
+    height: 36px;
+}
+
+.imported-notes-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.imported-note-chip {
+    background: #1e2229;
+    border: 1.5px solid #2d333b;
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+
+
 
 

@@ -205,6 +205,7 @@ export class CelloAudioEngine {
         this.displayCentBuffer = new Array();
         this.isCalibratingNoise = false;
         this.calibrationRmsSamples = new Array();
+        this.gradualToneNodes = null;
     }
 
     setReferenceFrequency(freq) {
@@ -334,6 +335,78 @@ export class CelloAudioEngine {
         }
     }
 
+    startGradualReferenceTone(midi, { fadeInSec = 2.4, maxGain = 0.16, holdSec = 5.0 } = {}) {
+        this.stopGradualReferenceTone();
+        try {
+            const ctx = (this.audioCtx && this.audioCtx.state !== 'closed')
+                ? this.audioCtx
+                : new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            const freq = this.midiToFreq(midi);
+            const osc = ctx.createOscillator();
+            const sub = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            sub.type = 'triangle';
+            sub.frequency.setValueAtTime(freq, now);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(Math.min(3200, freq * 3.5), now);
+
+            const totalDur = fadeInSec + holdSec;
+            gain.gain.setValueAtTime(0.0005, now);
+            gain.gain.linearRampToValueAtTime(maxGain * 0.25, now + fadeInSec * 0.45);
+            gain.gain.linearRampToValueAtTime(maxGain, now + fadeInSec);
+            gain.gain.setValueAtTime(maxGain, now + totalDur - 0.18);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + totalDur);
+
+            osc.connect(filter);
+            sub.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now);
+            sub.start(now);
+            osc.stop(now + totalDur + 0.03);
+            sub.stop(now + totalDur + 0.03);
+
+            const cleanupTimer = setTimeout(() => {
+                if (this.gradualToneNodes && this.gradualToneNodes.osc === osc) {
+                    this.gradualToneNodes = null;
+                }
+            }, (totalDur + 0.1) * 1000);
+
+            this.gradualToneNodes = { ctx, osc, sub, gain, cleanupTimer };
+        } catch (e) {
+            console.warn('Sanfter Referenzton fehlgeschlagen:', e);
+        }
+    }
+
+    stopGradualReferenceTone() {
+        const nodes = this.gradualToneNodes;
+        if (!nodes) return;
+        this.gradualToneNodes = null;
+        if (nodes.cleanupTimer) clearTimeout(nodes.cleanupTimer);
+        try {
+            const { ctx, osc, sub, gain } = nodes;
+            if (ctx && ctx.state !== 'closed') {
+                const now = ctx.currentTime;
+                gain.gain.cancelScheduledValues(now);
+                gain.gain.setValueAtTime(Math.max(0.0005, gain.gain.value), now);
+                gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
+                osc.stop(now + 0.055);
+                sub.stop(now + 0.055);
+            }
+        } catch (_) {
+            // Bereits gestoppt
+        }
+    }
+
     setFilterContext(mode, midiPool, singleTarget = null) {
         this.mode = mode;
         this.allowedMidiNotes = midiPool;
@@ -412,6 +485,7 @@ export class CelloAudioEngine {
         this.detectLoop();
     }
     stop() {
+        this.stopGradualReferenceTone();
         this.isRunning = false;
         this.inputMerger = null;
         this.onsetAnalyser = null;

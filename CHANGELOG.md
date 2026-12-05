@@ -2,6 +2,46 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.14.1] – 2026-12-05
+### Verbessert
+- **ZIP-Dateiname bei Lehrer-Abgabe:** Enthält jetzt übersichtlich Schüler-Name, Datum (`YYYY-MM-DD`) und Songname (z. B. `CelloAbgabe_Mia_2026-12-05_Alle_meine_Entchen.zip`).
+
+## [1.14.0] – 2026-12-05
+### Hinzugefügt
+- **Schüler-Abgabe an Lehrer senden (`📤 An Lehrer senden`):**
+  - Erstellt ein ZIP-Paket (`submissionBundle.js`) mit Score + Einzelnoten inkl. Pitch-Bewertung (`score_bewertung.json`), MIDI (`noten.mid`), Audio-Aufnahme (`aufnahme.wav`) und Schüler-/App-Infos (`schueler_info.json`: Name, App-Version, Kammerton, Mikrofon-Profil, Gerät).
+  - Nutzt auf iPad/iPhone/macOS automatisch das native Apple Teilen-Menü (`navigator.share`) und lädt die `.zip`-Datei am PC direkt herunter.
+  - Zeigt vor dem Abschicken einen klaren Datenschutz-Hinweis an, dass der Lehrer auch Audio-Aufnahmen erhält.
+- **Lehrer-Import & Review (`📥 Schüler-Abgabe importieren`):**
+  - Auf `📊 Fortschritt` können Lehrer empfangene `.zip`-Abgaben sicher einlesen, die Schüler-Audioaufnahme direkt abspielen, Einzelnoten farbcodiert prüfen, in den Notenblatt-Editor übernehmen oder in den Schüler-Fortschritt speichern.
+  - Weist beim Import deutlich darauf hin, dass Dateien ungeprüft sind und nur von vertrauenswürdigen Personen geöffnet werden sollten.
+- **Tutorials & Hilfe-Anleitung** für Abgabe-Export, Import und die neuen Rollen-Workflows ergänzt.
+
+## [1.13.0] – 2026-12-05
+### Hinzugefügt
+- **Rollen-Profile (`🎓 Schüler`, `👩‍🏫 Lehrer`, `🎸 Songwriter`):**
+  - Beim Öffnen der App wählt der Nutzer zusätzlich zum Namen seine Rolle – alle Modus-Tutorials passen sich gezielt darauf an (Schüler-Lernpfad, Lehrer-Lektionserstellung oder Songwriter-DAW-Workflow).
+- **Lehrer → Schüler-Lehrplan (To-Do-Liste):**
+  - Über den neuen Speichern-Dialog in *Aufnahme* und *Editor* lassen sich Übungen direkt in den Lehrplan eines Schülers (inkl. Ziel-Punktzahl und Übe-Hinweis) eintragen.
+  - Offene Aufgaben erscheinen als kompaktes **Lehrplan-Banner beim Start** sowie als interaktive **To-Do-Liste auf `📊 Fortschritt`** und haken sich automatisch ab, sobald die Ziel-Punktzahl erreicht wurde.
+- **Drumkit-Metronom (12 Grooves):** Umschalter **`⏱ Klick` / `🥁 Drums`** direkt im Metronom mit je **3 Rock-, Pop-, Jazz- und Blues-Grooves**.
+- **Neue Seite `🎛 Audio→MIDI`:** Wandelt erkannte Cello-Noten live in MIDI-Signale um und sendet sie wahlweise an interne Synths (Klavier, Cello, Orgel, Chor, Violine, Marimba) oder via Web MIDI an externe MIDI-Instrumente/DAWs.
+
+## [1.12.0] – 2026-12-05
+### Hinzugefügt
+- **Editor-Werkzeugleiste (`✏️ Stift`, `🧽 Radierer`, `⬚ Auswahl`):**
+  - **`✏️ Stift`:** Neue Noten direkt per Klick/Touch an der gewünschten Tonhöhe ins Notenblatt einzeichnen (gedrückt halten & hoch/runter ziehen feinjustiert den Halbton).
+  - **`🧽 Radierer`:** Einfaches Löschen einzelner Noten per Klick/Tap oder Überfahren.
+  - **`⬚ Auswahl` (Mehrfachauswahl):** Rahmen um mehrere Noten ziehen (oder Umschalt+Klick in *Bearbeiten*), um ganze Gruppen gemeinsam hoch-/runterzutransponieren, zu verschieben, Notenlängen zu ändern oder zu löschen.
+  - **Kopieren & Einfügen (`📋 Kopieren`, `📌 Einfügen` / `Strg+C` & `Strg+V`):** Dupliziert ausgewählte Einzelnoten oder ganze Notengruppen direkt an der Auswahl oder am Ende des Stücks.
+
+## [1.11.0] – 2026-12-05
+### Hinzugefügt
+- **Schaltbare Gehör-Challenge im Melodie-Modus (`👂 Nach Gehör`):**
+  - Nach 2 abgeschlossenen Durchläufen blendet sich ab dem 3. Durchlauf das Griffbrett automatisch aus und zeigt die Anzeige **„Spiele nach Gehör“** (inkl. Buttons **⏭ Überspringen** zum sofortigen Wiedereinblenden des Griffbretts und **✕ Abschalten**).
+  - Wartet pro Ton 1 Sekunde auf die eigene Suche und blendet anschließend den Zielton als langsam lauter werdenden Referenzton ein (`startGradualReferenceTone`), bis der Ton sauber getroffen wurde.
+  - Nach dem 3. Durchlauf erscheint eine eigene **Gehör- & Flüssigkeits-Auswertung** (Anteil ohne Hörhilfe, Ø Suchzeit pro Ton, Flüssigkeits-Bewertung in %) sowie konkrete Übe-Empfehlungen, an welchen Tönen besonders gearbeitet werden sollte.
+
 ## [1.10.0] – 2026-12-05
 ### Hinzugefügt & Verbessert
 - **Lokale Nutzer-Profile & Datenschutz-Hinweise:**

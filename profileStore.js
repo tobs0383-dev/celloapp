@@ -32,6 +32,23 @@ export class ProfileStore {
         }
     }
 
+    static normalizeRole(role) {
+        if (role === 'teacher' || role === 'songwriter' || role === 'student') return role;
+        return 'student';
+    }
+
+    static roleBadge(role) {
+        if (role === 'teacher') return '👩‍🏫';
+        if (role === 'songwriter') return '🎸';
+        return '🎓';
+    }
+
+    static roleLabel(role) {
+        if (role === 'teacher') return 'Lehrer';
+        if (role === 'songwriter') return 'Songwriter';
+        return 'Schüler';
+    }
+
     static computeScore(avgAbsCents) {
         const val = Number(avgAbsCents);
         if (!Number.isFinite(val)) return 0;
@@ -51,20 +68,37 @@ export class ProfileStore {
 
     getActiveProfile() {
         if (!this.hasActiveProfile()) return null;
-        return this.state.profiles[this.state.activeProfileId];
+        const prof = this.state.profiles[this.state.activeProfileId];
+        if (!prof.role) prof.role = 'student';
+        if (!Array.isArray(prof.curriculum)) prof.curriculum = new Array();
+        return prof;
     }
 
     listProfiles() {
-        return Object.values(this.state.profiles).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        return Object.values(this.state.profiles)
+            .map(p => {
+                if (!p.role) p.role = 'student';
+                if (!Array.isArray(p.curriculum)) p.curriculum = new Array();
+                return p;
+            })
+            .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     }
 
-    createOrSelectProfile(rawName) {
+    listStudentProfiles() {
+        return this.listProfiles().filter(p => p.role === 'student');
+    }
+
+    createOrSelectProfile(rawName, role = null) {
         const cleanName = String(rawName || '').trim().slice(0, 32) || 'Gast';
+        const normRole = role ? ProfileStore.normalizeRole(role) : null;
         const existing = Object.values(this.state.profiles).find(
             p => p.name.toLowerCase() === cleanName.toLowerCase()
         );
         if (existing) {
             this.state.activeProfileId = existing.id;
+            if (normRole) existing.role = normRole;
+            else if (!existing.role) existing.role = 'student';
+            if (!Array.isArray(existing.curriculum)) existing.curriculum = new Array();
             existing.updatedAt = Date.now();
             this.saveState();
             return existing;
@@ -75,15 +109,26 @@ export class ProfileStore {
         const profile = {
             id,
             name: cleanName,
+            role: normRole || 'student',
             createdAt: Date.now(),
             updatedAt: Date.now(),
             tutorialsSeen: {},
+            curriculum: new Array(),
             songStats: isFirstProfile ? this.migrateLegacySongStats() : {}
         };
         this.state.profiles[id] = profile;
         this.state.activeProfileId = id;
         this.saveState();
         return profile;
+    }
+
+    setActiveProfileRole(role) {
+        const prof = this.getActiveProfile();
+        if (!prof) return null;
+        prof.role = ProfileStore.normalizeRole(role);
+        prof.updatedAt = Date.now();
+        this.saveState();
+        return prof;
     }
 
     migrateLegacySongStats() {
@@ -130,7 +175,7 @@ export class ProfileStore {
         this.state.activeProfileId = profileId;
         this.state.profiles[profileId].updatedAt = Date.now();
         this.saveState();
-        return this.state.profiles[profileId];
+        return this.getActiveProfile();
     }
 
     deleteProfile(profileId) {
@@ -147,14 +192,16 @@ export class ProfileStore {
     isTutorialSeen(mode) {
         const prof = this.getActiveProfile();
         if (!prof || !prof.tutorialsSeen) return false;
-        return Boolean(prof.tutorialsSeen[mode]);
+        const roleKey = `${prof.role || 'student'}:${mode}`;
+        return Boolean(prof.tutorialsSeen[roleKey]);
     }
 
     markTutorialSeen(mode) {
         const prof = this.getActiveProfile();
         if (!prof) return;
         if (!prof.tutorialsSeen) prof.tutorialsSeen = {};
-        prof.tutorialsSeen[mode] = true;
+        const roleKey = `${prof.role || 'student'}:${mode}`;
+        prof.tutorialsSeen[roleKey] = true;
         prof.updatedAt = Date.now();
         this.saveState();
     }
@@ -167,10 +214,93 @@ export class ProfileStore {
         this.saveState();
     }
 
+    assignCurriculumItem(targetId, { key, name, category = 'Aufzeichnungen', targetScore = 75, note = '', assignedBy = 'Lehrer' }) {
+        if (!key || !name) return 0;
+        const targets = targetId === '__all_students__'
+            ? this.listStudentProfiles()
+            : (this.state.profiles[targetId] ? Array.of(this.state.profiles[targetId]) : new Array());
+
+        let count = 0;
+        const now = Date.now();
+        for (const prof of targets) {
+            if (!Array.isArray(prof.curriculum)) prof.curriculum = new Array();
+            const existing = prof.curriculum.find(item => item.key === key);
+            if (existing) {
+                existing.name = name;
+                existing.category = category;
+                existing.targetScore = Math.max(40, Math.min(100, Number(targetScore) || 75));
+                existing.note = String(note || '').trim();
+                existing.assignedBy = assignedBy;
+                existing.done = false;
+                existing.assignedAt = now;
+            } else {
+                prof.curriculum.unshift({
+                    id: `cur_${now}_${Math.random().toString(36).slice(2, 6)}`,
+                    key,
+                    name,
+                    category,
+                    targetScore: Math.max(40, Math.min(100, Number(targetScore) || 75)),
+                    note: String(note || '').trim(),
+                    assignedBy,
+                    done: false,
+                    assignedAt: now,
+                    completedAt: 0
+                });
+            }
+            prof.updatedAt = now;
+            count++;
+        }
+        if (count > 0) this.saveState();
+        return count;
+    }
+
+    getCurriculum(profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
+        if (!prof || !Array.isArray(prof.curriculum)) return new Array();
+        const stats = prof.songStats || {};
+        return prof.curriculum.map(item => {
+            const st = stats[item.key] || null;
+            const bestScore = st ? (st.bestScore || 0) : 0;
+            const target = item.targetScore || 75;
+            const done = Boolean(item.done || bestScore >= target);
+            return Object.assign({}, item, {
+                bestScore,
+                lastScore: st ? (st.lastScore || 0) : 0,
+                attempts: st ? (st.attempts || 0) : 0,
+                done
+            });
+        });
+    }
+
+    toggleCurriculumDone(itemId) {
+        const prof = this.getActiveProfile();
+        if (!prof || !Array.isArray(prof.curriculum)) return false;
+        const found = prof.curriculum.find(c => c.id === itemId);
+        if (!found) return false;
+        found.done = !found.done;
+        found.completedAt = found.done ? Date.now() : 0;
+        prof.updatedAt = Date.now();
+        this.saveState();
+        return found.done;
+    }
+
+    removeCurriculumItem(itemId) {
+        const prof = this.getActiveProfile();
+        if (!prof || !Array.isArray(prof.curriculum)) return false;
+        const before = prof.curriculum.length;
+        prof.curriculum = prof.curriculum.filter(c => c.id !== itemId);
+        if (prof.curriculum.length !== before) {
+            prof.updatedAt = Date.now();
+            this.saveState();
+            return true;
+        }
+        return false;
+    }
+
     recordRun({ key, name = '', category = '', difficulty = 1, difficultyLabel = 'Einsteiger', avgPercent = 0, avgAbsCents = 0 }) {
         if (!key) return null;
         if (!this.hasActiveProfile()) {
-            this.createOrSelectProfile('Gast');
+            this.createOrSelectProfile('Gast', 'student');
         }
         const prof = this.getActiveProfile();
         if (!prof.songStats) prof.songStats = {};
@@ -216,6 +346,14 @@ export class ProfileStore {
         };
 
         prof.songStats[key] = updated;
+        if (Array.isArray(prof.curriculum)) {
+            for (const cItem of prof.curriculum) {
+                if (cItem.key === key && score >= (cItem.targetScore || 75)) {
+                    cItem.done = true;
+                    if (!cItem.completedAt) cItem.completedAt = now;
+                }
+            }
+        }
         prof.updatedAt = now;
         this.saveState();
         return updated;
@@ -276,7 +414,6 @@ export class ProfileStore {
             ? Math.max(...playedRows.map(r => r.bestScore))
             : 0;
 
-        // 2-3 nächste Empfehlungen: zuerst ungespielte Einsteiger-Stücke, dann niedrigste Punkte
         const unplayed = rows.filter(r => !r.played).slice(0, 3);
         const needsPractice = playedRows
             .filter(r => r.bestScore < 90)
@@ -293,6 +430,7 @@ export class ProfileStore {
             avgScore: avgBest,
             bestScore: maxBest,
             recommendations,
+            curriculum: this.getCurriculum(),
             rows
         };
     }

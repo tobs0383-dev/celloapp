@@ -32,12 +32,16 @@
             <label for="modeRecord">⏺ Aufnahme</label>
             <input type="radio" id="modeEditor" name="playMode" value="editor">
             <label for="modeEditor">✏️ Editor</label>
+            <input type="radio" id="modeAudioMidi" name="playMode" value="audiomidi">
+            <label for="modeAudioMidi">🎛 Audio→MIDI</label>
             <input type="radio" id="modeProgress" name="playMode" value="progress">
             <label for="modeProgress">📊 Fortschritt</label>
         </div>
 
         <div class="metronome-box">
-            <button id="btnMetronome" class="btn-secondary" title="Metronom Start/Stop">⏱ Metronom</button>
+            <button id="btnMetronome" class="btn-secondary" title="Metronom / Drumkit Start/Stop">⏱ Metronom</button>
+            <button type="button" id="btnMetronomeStyle" class="btn-secondary btn-compact" title="Zwischen Klick-Metronom und Drumkit umschalten">⏱ Klick</button>
+            <select id="selectDrumPattern" class="hidden" title="Drumkit-Groove wählen (Rock, Pop, Jazz, Blues)"></select>
             <input type="number" id="inputBpm" value="80" min="30" max="240" title="Tempo (BPM)">
             <button id="btnTempoMode" class="btn-secondary btn-compact active" title="Tap-Tempo per Klatschen oder festen BPM-Wert verwenden">👏 Tap</button>
             <select id="selectTimeSig" title="Taktart">
@@ -69,6 +73,17 @@
                 <span id="beginnerGuideText" class="guide-text">Tippe oben links auf <strong>🎤 Mikrofon starten</strong> und spiele einen Ton.</span>
             </div>
             <button type="button" id="btnReplayTutorial" class="btn-secondary btn-compact" title="Bebilderte Anleitung und Beispiele für diesen Modus öffnen">🎓 Anleitung</button>
+        </section>
+
+        <section class="curriculum-start-banner hidden" id="curriculumStartBanner">
+            <div class="curriculum-banner-left">
+                <span class="curriculum-banner-pill">📋 Lehrplan</span>
+                <span id="curriculumBannerText" class="curriculum-banner-text"></span>
+            </div>
+            <div class="curriculum-banner-actions">
+                <button type="button" id="btnCurriculumNextStart" class="btn-primary btn-compact">▶ Aufgabe üben</button>
+                <button type="button" id="btnCurriculumOpenAll" class="btn-secondary btn-compact">Alle ansehen</button>
+            </div>
         </section>
 
         <section class="audio-rec-bar hidden" id="audioRecBar">
@@ -123,6 +138,19 @@
                     <div class="live-history-panel" id="liveHistoryPanel">
                         <canvas id="liveHistoryCanvas" width="430" height="290"></canvas>
                     </div>
+                </div>
+            </section>
+
+            <section class="ear-mode-panel hidden" id="earModePanel">
+                <div class="ear-mode-badge">👂 Gehör-Challenge · 3. Durchlauf</div>
+                <h3 class="ear-mode-title">Spiele nach Gehör</h3>
+                <p class="ear-mode-status" id="earModeStatusText">Das Griffbrett ist ausgeblendet. Spiele den Ton – nach 1 Sekunde hilft ein langsam lauter werdender Referenzton.</p>
+                <div class="ear-mode-cue-meter" title="Wartezeit / Referenzton-Hilfe">
+                    <div class="ear-mode-cue-bar" id="earModeCueBar"></div>
+                </div>
+                <div class="ear-mode-actions">
+                    <button type="button" id="btnEarSkip" class="btn-secondary btn-compact" title="Griffbrett für diesen Durchlauf wieder anzeigen">⏭ Überspringen (Griffbrett zeigen)</button>
+                    <button type="button" id="btnEarDisable" class="btn-secondary btn-compact" title="Nach-Gehör-Funktion komplett ausschalten">✕ Abschalten</button>
                 </div>
             </section>
         </div>
@@ -193,9 +221,13 @@
             <div class="melody-feedback-summary">
                 <span class="melody-feedback-title">📊 Durchlauf-Feedback</span>
                 <span class="melody-feedback-avg" id="melodyFeedbackAvg">Noch kein Durchlauf abgeschlossen – spiele die Melodie einmal komplett durch.</span>
+                <span class="melody-feedback-fluency hidden" id="melodyFeedbackFluency"></span>
                 <span class="melody-feedback-trend hidden" id="melodyFeedbackTrend"></span>
             </div>
             <div class="melody-feedback-worst hidden" id="melodyFeedbackWorst"></div>
+            <div class="melody-feedback-actions">
+                <button type="button" id="btnSendToTeacherMelody" class="btn-secondary btn-compact" title="Score, Noten mit Pitch-Bewertung, Audio &amp; Schüler-Info an Lehrer senden">📤 An Lehrer senden</button>
+            </div>
         </section>
 
         <section class="record-bar hidden" id="recordBar">
@@ -246,6 +278,7 @@
                 </div>
                 <button type="button" id="btnMelodyTempoTrainer" class="btn-secondary btn-compact" title="Tempo nach jedem Durchlauf automatisch um +5 BPM steigern">📈 +5 BPM: AUS</button>
                 <button type="button" id="btnMelodyOctave" class="btn-secondary btn-compact" title="Tonerkennung auf ±1 Oktave erweitern (ideal für Gitarre & Klavier)">🎯 Oktav-Match: AUS</button>
+                <button type="button" id="btnMelodyEarMode" class="btn-secondary btn-compact" title="Nach 2 Durchläufen Griffbrett ausblenden und ab dem 3. Durchlauf nach Gehör spielen">👂 Nach Gehör: AUS</button>
                 <span id="melodyStatusText"></span>
             </div>
         </section>
@@ -276,14 +309,23 @@
                     </select>
                 </div>
 
+                <div class="editor-group editor-tool-switch" title="Editor-Werkzeug wählen">
+                    <button type="button" id="btnToolMove" class="btn-editor-tool active" data-editor-tool="move" title="Noten antippen und verschieben">👆 Bearbeiten</button>
+                    <button type="button" id="btnToolPen" class="btn-editor-tool" data-editor-tool="pen" title="Neue Noten direkt ins Notenblatt einzeichnen">✏️ Stift</button>
+                    <button type="button" id="btnToolEraser" class="btn-editor-tool" data-editor-tool="eraser" title="Noten durch Antippen oder Überfahren löschen">🧽 Radierer</button>
+                    <button type="button" id="btnToolSelect" class="btn-editor-tool" data-editor-tool="select" title="Rahmen ziehen für Mehrfachauswahl">⬚ Auswahl</button>
+                </div>
+
                 <div class="editor-group editor-note-tools">
                     <span id="editorSelectedLabel" class="editor-status-pill">Note antippen / ziehen</span>
-                    <button id="btnEditorPitchUp" class="btn-secondary btn-compact" disabled title="Ausgewählte Note +1 Halbton">▲</button>
-                    <button id="btnEditorPitchDown" class="btn-secondary btn-compact" disabled title="Ausgewählte Note -1 Halbton">▼</button>
+                    <button id="btnEditorPitchUp" class="btn-secondary btn-compact" disabled title="Auswahl +1 Halbton">▲</button>
+                    <button id="btnEditorPitchDown" class="btn-secondary btn-compact" disabled title="Auswahl -1 Halbton">▼</button>
                     <button id="btnEditorMoveLeft" class="btn-secondary btn-compact" disabled title="Nach links verschieben">◀</button>
                     <button id="btnEditorMoveRight" class="btn-secondary btn-compact" disabled title="Nach rechts verschieben">▶</button>
                     <button id="btnEditorDuration" class="btn-secondary btn-compact" disabled title="Notenlänge umschalten">♩ Länge</button>
-                    <button id="btnEditorDeleteNote" class="btn-secondary btn-compact" disabled title="Ausgewählte Note löschen">🗑 Note</button>
+                    <button id="btnEditorDeleteNote" class="btn-secondary btn-compact" disabled title="Ausgewählte Note(n) löschen">🗑 Note</button>
+                    <button id="btnEditorCopy" class="btn-secondary btn-compact" disabled title="Ausgewählte Note(n) kopieren (Strg+C)">📋 Kopieren</button>
+                    <button id="btnEditorPaste" class="btn-secondary btn-compact" disabled title="Kopierte Note(n) einfügen (Strg+V)">📌 Einfügen</button>
                 </div>
 
                 <div class="editor-group">
@@ -303,9 +345,18 @@
                     <p class="progress-subtitle">Alle Ergebnisse werden lokal pro Profil gespeichert (ideal für Schüler &amp; Lehrer).</p>
                 </div>
                 <div class="progress-header-actions">
+                    <button type="button" id="btnOpenImportSubmission" class="btn-primary btn-compact" title="Vom Schüler gesendete Abgabe (.zip) importieren &amp; prüfen">📥 Schüler-Abgabe importieren</button>
                     <button type="button" id="btnProgressSwitchProfile" class="btn-secondary btn-compact">👤 Profil wechseln / Neu</button>
                     <button type="button" id="btnResetTutorials" class="btn-secondary btn-compact" title="Alle Modus-Tutorials beim nächsten Öffnen wieder anzeigen">🎓 Tutorials zurücksetzen</button>
                 </div>
+            </div>
+
+            <div class="progress-curriculum-card hidden" id="progressCurriculumCard">
+                <div class="progress-section-head">
+                    <h3>📋 Lehrplan (To-Do-Liste)</h3>
+                    <span class="progress-hint" id="progressCurriculumSummary">Zugewiesene Lektionen vom Lehrer</span>
+                </div>
+                <div class="progress-curriculum-list" id="progressCurriculumList"></div>
             </div>
 
             <div class="progress-kpi-grid">
@@ -349,11 +400,88 @@
                 <div class="progress-song-list" id="progressSongList"></div>
             </div>
         </section>
+
+        <section class="audio-midi-panel hidden" id="audioMidiPanel">
+            <div class="audio-midi-header">
+                <div>
+                    <h2>🎛 Audio → MIDI Live-Umwandler</h2>
+                    <p class="progress-subtitle" id="audioMidiWebMidiStatus">Initialisiere MIDI-Ausgänge …</p>
+                </div>
+                <div class="audio-midi-header-actions">
+                    <button type="button" id="btnRefreshMidiPorts" class="btn-secondary btn-compact" title="Externe MIDI-Ports neu suchen">🔄 Ports</button>
+                    <button type="button" id="btnMidiPanic" class="btn-secondary btn-compact" title="Alle hängenden MIDI-Noten sofort stoppen">🔇 Panic (Alle aus)</button>
+                </div>
+            </div>
+
+            <div class="audio-midi-controls-grid">
+                <div class="setting-item">
+                    <label for="selectMidiRoute">MIDI-Ziel</label>
+                    <select id="selectMidiRoute">
+                        <option value="internal" selected>🎹 Internes Instrument</option>
+                        <option value="external">🔌 Externer MIDI-Port (DAW/Synth)</option>
+                        <option value="both">🔀 Beide gleichzeitig</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectAudioMidiInst">Internes Instrument</label>
+                    <select id="selectAudioMidiInst">
+                        <option value="piano" selected>🎹 Klavier</option>
+                        <option value="cello">🎻 Cello</option>
+                        <option value="organ">⛪ Orgel</option>
+                        <option value="choir">🎶 Chor</option>
+                        <option value="violin">🎻 Violine</option>
+                        <option value="marimba">🪘 Marimba</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectExternalMidiPort">Externer MIDI-Port</label>
+                    <select id="selectExternalMidiPort">
+                        <option value="">Kein externer Port gefunden</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectMidiChannel">MIDI-Kanal</label>
+                    <select id="selectMidiChannel">
+                        <option value="1" selected>Kanal 1</option>
+                        <option value="2">Kanal 2</option>
+                        <option value="3">Kanal 3</option>
+                        <option value="4">Kanal 4</option>
+                        <option value="5">Kanal 5</option>
+                        <option value="10">Kanal 10 (Drums)</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectMidiOctave">Oktav-Verschiebung</label>
+                    <select id="selectMidiOctave">
+                        <option value="-1">-1 Oktave (Bass)</option>
+                        <option value="0" selected>Original (0)</option>
+                        <option value="1">+1 Oktave</option>
+                        <option value="2">+2 Oktaven</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="sliderMidiHold">Ansprache (Frames)</label>
+                    <input type="range" id="sliderMidiHold" min="1" max="8" value="3">
+                </div>
+            </div>
+
+            <div class="audio-midi-monitor">
+                <div class="midi-live-box">
+                    <span class="midi-live-label">Aktuell gesendete MIDI-Note</span>
+                    <strong class="midi-live-note" id="audioMidiActiveNote">--</strong>
+                    <span class="midi-live-meta" id="audioMidiActiveMeta">Starte oben 🎤 Mikrofon und spiele einen Ton</span>
+                </div>
+                <div class="midi-log-box">
+                    <span class="midi-live-label">Letzte MIDI-Signale (Live)</span>
+                    <div class="midi-event-log" id="audioMidiEventLog"></div>
+                </div>
+            </div>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.10.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.14.1</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -595,7 +723,7 @@
                                 <li><strong>Darstellung umschalten:</strong> Wähle direkt in der Melodie-Leiste zwischen <strong>🎻 Cello + Noten</strong> (Bassschlüssel), <strong>🎸 Gitarre + Tab</strong> (6-saitiges Griffbrett + Tabulatur) und <strong>🎹 Klavier + Noten</strong> (Tastatur + Violin-/Bass-System).</li>
                                 <li>Der aktuelle Zielton leuchtet <strong>kräftig orange</strong>, der <strong>als nächstes erwartete Ton</strong> wird als Vorschau in einem <strong>schwächeren Orange (→)</strong> markiert.</li>
                                 <li>Nach einem kompletten Durchlauf zeigt die Feedback-Box deine <strong>Punktzahl (0–100 Pkt.) + Sterne</strong>, die durchschnittliche Abweichung, die <strong>3 Noten mit der höchsten Abweichung</strong> sowie deinen <strong>Lern-Verlauf der letzten 5 Durchläufe</strong> pro Stück; alle Ergebnisse erscheinen auch unter <strong>📊 Fortschritt</strong>.</li>
-                                <li><strong>Übe-Trainer:</strong> Nutze <strong>🔊 Zielton</strong> (spielt den erwarteten Ton vor), <strong>🔁 Loop A–B</strong> (z. B. Note 1 bis 8 in Endlosschleife), <strong>📈 +5 BPM</strong> (steigert das Tempo automatisch nach jedem Durchlauf) und <strong>🎯 Oktav-Match</strong> (erkennt bei Gitarre &amp; Klavier auch ±1 Oktave).</li>
+                                <li><strong>Übe-Trainer:</strong> Nutze <strong>🔊 Zielton</strong> (spielt den erwarteten Ton vor), <strong>🔁 Loop A–B</strong> (z. B. Note 1 bis 8 in Endlosschleife), <strong>📈 +5 BPM</strong> (steigert das Tempo automatisch nach jedem Durchlauf), <strong>🎯 Oktav-Match</strong> (erkennt bei Gitarre &amp; Klavier auch ±1 Oktave) und <strong>👂 Nach Gehör</strong> (blendet nach 2 Durchläufen das Griffbrett aus und blendet ab dem 3. Lauf nach 1 Sekunde Wartezeit einen sanften Referenzton ein inkl. Flüssigkeits-Analyse).</li>
                                 <li>Alle Stücke sind nach Schwierigkeit (<strong>🟢 Einsteiger</strong>, <strong>🟡 Mittel</strong>, <strong>🔴 Fortgeschritten</strong> – nach Tempo, Ton- und Saitenanzahl) geordnet.</li>
                             </ul>
                         </div>
@@ -634,7 +762,8 @@
                             <strong>✏️ Modus „Editor“ & Notenblatt-Export</strong>
                             <ul>
                                 <li>Übernimmt automatisch die zuletzt im <em>Aufnahme</em>-Modus eingespielte Aufnahme (inkl. Abweichungs-Einfärbung in Blau / Grün / Orange / Rot); du kannst über <strong>📂 Aufnahme laden…</strong> auch jede gespeicherte Übung öffnen.</li>
-                                <li><strong>Bearbeiten per Maus / Touch:</strong> Note antippen, um sie auszuwählen, hoch/runter ziehen ändert die Tonhöhe, links/rechts ziehen verschiebt sie; Tippen auf <strong>×</strong> (oder <strong>🗑 Note</strong> / <em>Entf</em>) löscht sie. Unten gibt es zusätzlich Feinbuttons für Halbton, Position und Notenlänge.</li>
+                                <li><strong>Werkzeuge:</strong> Wähle zwischen <strong>👆 Bearbeiten</strong> (Ziehen &amp; Umschalt+Klick), <strong>✏️ Stift</strong> (neue Noten direkt ins System zeichnen), <strong>🧽 Radierer</strong> (Noten durch Antippen/Überfahren löschen) und <strong>⬚ Auswahl</strong> (Rahmen um mehrere Noten ziehen).</li>
+                                <li><strong>Kopieren &amp; Einfügen:</strong> Mit <strong>📋 Kopieren</strong> / <strong>📌 Einfügen</strong> (oder <em>Strg+C / Strg+V</em>) duplizierst du einzelne Noten oder ganze Gruppen.</li>
                                 <li><strong>⏺ Anhängen:</strong> Nimmt direkt im Editor weiter auf und hängt die neuen Töne ans Ende der bestehenden Noten an.</li>
                                 <li><strong>Exportieren:</strong> Mit <strong>💾 Speichern</strong> in die App, <strong>⬇ .mid</strong> als MIDI oder <strong>🖼 Notenblatt</strong> als saubere weiße Bilddatei (<code>.png</code>).</li>
                             </ul>
@@ -667,6 +796,23 @@
                                 <li>Passwortgeschützter Bereich zum Einsenden von Hinweisen oder Tonbeispielen. Über <strong>📥 Letzte Sekunden übernehmen</strong> kannst du die automatisch gepufferten letzten 30 Sekunden Audio direkt mitschicken.</li>
                             </ul>
                         </div>
+
+                        <div class="help-card">
+                            <strong>📤 An Lehrer senden &amp; 📥 Abgabe importieren</strong>
+                            <ul>
+                                <li><strong>Als Schüler abgeben:</strong> Nach einem Melodie-Durchlauf bündelt <strong>📤 An Lehrer senden</strong> deinen Score, alle Noten inkl. Pitch-Bewertung, die <strong>Audio-Aufnahme (.wav)</strong>, eine <code>.mid</code>-Datei und Schüler-/App-Infos als <code>.zip</code> fürs Apple Teilen-Menü (bzw. PC-Download).</li>
+                                <li><strong>Datenschutz:</strong> Beim Absenden wirst du ausdrücklich darauf hingewiesen, dass der Lehrer auch deine Audio-Aufnahme erhält.</li>
+                                <li><strong>Als Lehrer prüfen:</strong> Über <strong>📊 Fortschritt → 📥 Schüler-Abgabe importieren</strong> hörst du die Aufnahme ab und lädst alle Noten inkl. Pitch-Färbung in den Editor. Importierte Dateien werden extern <em>nicht geprüft</em> – öffne nur Abgaben von Personen, denen du vertraust!</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>🎛 Audio → MIDI &amp; 🥁 Drumkit-Metronom</strong>
+                            <ul>
+                                <li>Im Metronom wechselst du über <strong>⏱ Klick / 🥁 Drums</strong> zwischen Klick und je 3 <strong>Rock-, Pop-, Jazz- und Blues-Grooves</strong>.</li>
+                                <li>Im Modus <strong>🎛 Audio→MIDI</strong> sendet die Tonerkennung gespielte Noten live an interne WebAudio-Instrumente oder via Web MIDI an externe Synths/DAWs.</li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -690,6 +836,27 @@
                     <li>Wenn das Mikrofon aktiv ist (<strong>🎤 Mikrofon starten</strong>), hört die App fortlaufend live zu, um deine Tonhöhe zu erkennen.</li>
                     <li>Es wird dabei <strong>nichts dauerhaft gespeichert</strong> und es werden <strong>keine Audiodaten ins Internet weitergegeben</strong> (ein 30s-Puffer bleibt nur flüchtig im Arbeitsspeicher für dich selbst).</li>
                 </ul>
+            </div>
+
+            <div class="role-select-box">
+                <span class="role-select-label">Wer nutzt die App gerade? (Passt Tutorials &amp; Tipps an)</span>
+                <div class="role-select-grid" id="roleSelectGrid">
+                    <label class="role-option-card">
+                        <input type="radio" name="profileRole" value="student" checked>
+                        <span class="role-option-title">🎓 Schüler</span>
+                        <span class="role-option-desc">Schritt-für-Schritt lernen, Punkte &amp; Lehrplan</span>
+                    </label>
+                    <label class="role-option-card">
+                        <input type="radio" name="profileRole" value="teacher">
+                        <span class="role-option-title">👩‍🏫 Lehrer</span>
+                        <span class="role-option-desc">Übungen aufnehmen &amp; im Schüler-Lehrplan speichern</span>
+                    </label>
+                    <label class="role-option-card">
+                        <input type="radio" name="profileRole" value="songwriter">
+                        <span class="role-option-title">🎸 Songwriter</span>
+                        <span class="role-option-desc">Drum-Grooves, Audio→MIDI &amp; DAW-Export</span>
+                    </label>
+                </div>
             </div>
 
             <form id="profileForm" class="profile-form-row">
@@ -730,6 +897,95 @@
             <div class="tutorial-footer">
                 <button type="button" id="btnTutorialReplayLater" class="btn-secondary">Schließen</button>
                 <button type="button" id="btnTutorialDone" class="btn-primary">✅ Verstanden, los geht’s!</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="saveLessonModal" role="dialog" aria-modal="true" aria-labelledby="saveLessonModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="saveLessonModalTitle">💾 Übung / Lektion speichern</h2>
+                <button id="btnCloseSaveLesson" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <form id="saveLessonForm" class="save-lesson-form">
+                <div class="setting-item">
+                    <label for="inputLessonTitle">Name der Übung / Lektion</label>
+                    <input type="text" id="inputLessonTitle" placeholder="z. B. C-Dur Übung für Mia" maxlength="60" required>
+                </div>
+                <div class="setting-item" id="assignStudentBox">
+                    <label for="selectAssignStudent">📚 Optional direkt in Schüler-Lehrplan (To-Do) eintragen</label>
+                    <select id="selectAssignStudent">
+                        <option value="">Nur in App-Bibliothek (Aufzeichnungen) speichern</option>
+                    </select>
+                </div>
+                <div class="save-lesson-goal-row hidden" id="saveLessonGoalRow">
+                    <div class="setting-item">
+                        <label for="inputAssignTargetScore">Ziel-Punktzahl (ab wann erledigt)</label>
+                        <input type="number" id="inputAssignTargetScore" value="75" min="40" max="100">
+                    </div>
+                    <div class="setting-item">
+                        <label for="inputAssignNote">Hinweis für den Schüler</label>
+                        <input type="text" id="inputAssignNote" placeholder="z. B. Langsam mit 4. Finger üben" maxlength="80">
+                    </div>
+                </div>
+                <div class="tutorial-footer">
+                    <button type="button" id="btnCancelSaveLesson" class="btn-secondary">Abbrechen</button>
+                    <button type="submit" id="btnConfirmSaveLesson" class="btn-primary">💾 Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="sendTeacherModal" role="dialog" aria-modal="true" aria-labelledby="sendTeacherModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="sendTeacherModalTitle">📤 Abgabe an Lehrer senden</h2>
+                <button id="btnCloseSendTeacher" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <div id="sendTeacherSummary" class="submission-summary-box"></div>
+            <div class="setting-item">
+                <label for="inputSendTeacherNote">Kurze Nachricht an den Lehrer (optional)</label>
+                <input type="text" id="inputSendTeacherNote" placeholder="z. B. Takt 4 fällt mir noch schwer" maxlength="100">
+            </div>
+            <div class="privacy-notice-inline">
+                ⚠️ <strong>Datenschutz-Hinweis:</strong> Dein Lehrer erhält mit dieser Abgabe neben deinem Score, den Noten inkl. Pitch-Bewertung und deinen App-/Schülerdaten auch deine <strong>Audio-Aufnahme (.wav)</strong> – inklusive möglicher Raum-/Hintergrundgeräusche.
+            </div>
+            <div class="tutorial-footer">
+                <button type="button" id="btnCancelSendTeacher" class="btn-secondary">Abbrechen</button>
+                <button type="button" id="btnConfirmDownloadTeacher" class="btn-secondary">💾 .zip laden</button>
+                <button type="button" id="btnConfirmShareTeacher" class="btn-primary">📤 Teilen / Senden</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="importSubmissionModal" role="dialog" aria-modal="true" aria-labelledby="importSubmissionModalTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="importSubmissionModalTitle">📥 Schüler-Abgabe importieren &amp; prüfen</h2>
+                <button id="btnCloseImportSubmission" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <div class="security-warning-box">
+                ⚠️ <strong>Sicherheitshinweis:</strong> Importierte Dateien werden extern <strong>nicht geprüft</strong>. Öffne und importiere ausschließlich Abgaben (<code>.zip</code>) von Personen, denen du <strong>vertraust</strong>!
+            </div>
+            <div class="import-picker-row">
+                <label for="inputImportSubmission" class="btn-primary">📂 Vertrauenswürdige Abgabe (.zip) wählen…</label>
+                <input type="file" id="inputImportSubmission" accept=".zip,application/zip" hidden>
+                <span id="importSubmissionStatus" class="feedback-audio-status">Enthält Score, Pitch-Bewertung, Audio &amp; Schüler-Infos</span>
+            </div>
+            <div id="importedSubmissionReview" class="imported-review-box hidden">
+                <div id="importedMetaGrid" class="imported-meta-grid"></div>
+                <div id="importedAudioWrap" class="imported-audio-wrap hidden">
+                    <span class="imported-section-label">🔊 Schüler-Audioaufnahme:</span>
+                    <audio id="importSubmissionAudio" controls></audio>
+                </div>
+                <div>
+                    <span class="imported-section-label">🎼 Noten &amp; Pitch-Bewertung:</span>
+                    <div id="importSubmissionNotesList" class="imported-notes-list"></div>
+                </div>
+                <div class="tutorial-footer">
+                    <button type="button" id="btnSaveImportedToProgress" class="btn-secondary">✅ In Schüler-Fortschritt speichern</button>
+                    <button type="button" id="btnImportToEditor" class="btn-primary">✏️ Mit Pitch-Farben in Editor öffnen</button>
+                </div>
             </div>
         </div>
     </div>

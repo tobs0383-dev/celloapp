@@ -365,6 +365,17 @@ export class FretboardUI {
         };
     }
 
+    staffYToMidi(canvasY, topY, lineGap) {
+        const f3Steps = 3 * 7 + 3;
+        const stepDiff = Math.round(((topY + lineGap) - canvasY) / (lineGap / 2));
+        const totalSteps = f3Steps + stepDiff;
+        const octave = Math.floor(totalSteps / 7);
+        const stepInOctave = ((totalSteps % 7) + 7) % 7;
+        const naturalSemitones = Array.of(0, 2, 4, 5, 7, 9, 11);
+        const midi = (octave + 1) * 12 + naturalSemitones[stepInOctave];
+        return Math.max(36, Math.min(76, midi));
+    }
+
     drawLedgerLines(ctx, noteX, noteY, topY, lineGap, halfWidth = 12) {
         ctx.strokeStyle = '#9ca3af';
         ctx.lineWidth = 1.5;
@@ -907,6 +918,8 @@ export class FretboardUI {
         notes = new Array(),
         beatsPerBar = 4,
         selectedIndex = -1,
+        selectedIndices = null,
+        selectionBox = null,
         playingIndex = -1,
         isDragging = false,
         isExport = false,
@@ -1000,7 +1013,9 @@ export class FretboardUI {
                 const { noteY, accidental } = this.getNoteStaffPosition(midi, topY, lineGap);
                 const noteX = startX + col * stepX + stepX * 0.42;
 
-                const isSelected = (!isExport && idx === selectedIndex);
+                const isInMulti = Boolean(selectedIndices && (selectedIndices instanceof Set ? selectedIndices.has(idx) : selectedIndices.includes(idx)));
+                const isSelected = (!isExport && (idx === selectedIndex || isInMulti));
+                const isPrimarySelected = (!isExport && idx === selectedIndex && (!selectedIndices || selectedIndices.size <= 1 || selectedIndices.length <= 1));
                 const isPlaying = (!isExport && idx === playingIndex);
                 const hasAvgCents = (typeof item.avgCents === 'number');
                 const evalColor = hasAvgCents ? this.getIntonationColor(Math.round(item.avgCents)) : defaultNoteColor;
@@ -1058,7 +1073,7 @@ export class FretboardUI {
                 // Schwebendes Lösch-Badge (×) & Tonhöhen-Hinweis auf ausgewählter Note
                 const deleteX = noteX + 19;
                 const deleteY = noteY - 22;
-                if (isSelected && !item.isLive) {
+                if (isPrimarySelected && !item.isLive) {
                     ctx.save();
                     ctx.beginPath();
                     ctx.arc(deleteX, deleteY, 9, 0, Math.PI * 2);
@@ -1114,12 +1129,29 @@ export class FretboardUI {
             }
         }
 
+        if (!isExport && selectionBox) {
+            const bx = Math.min(selectionBox.x1, selectionBox.x2);
+            const by = Math.min(selectionBox.y1, selectionBox.y2);
+            const bw = Math.abs(selectionBox.x2 - selectionBox.x1);
+            const bh = Math.abs(selectionBox.y2 - selectionBox.y1);
+            ctx.save();
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.18)';
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.strokeStyle = '#60a5fa';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([5, 3]);
+            ctx.strokeRect(bx, by, bw, bh);
+            ctx.restore();
+        }
+
         return hitboxes;
     }
 
     drawEditorSheet(notes, {
         beatsPerBar = 4,
         selectedIndex = -1,
+        selectedIndices = null,
+        selectionBox = null,
         playingIndex = -1,
         isDragging = false
     } = {}) {
@@ -1130,10 +1162,60 @@ export class FretboardUI {
             notes,
             beatsPerBar,
             selectedIndex,
+            selectedIndices,
+            selectionBox,
             playingIndex,
             isDragging,
             isExport: false
         });
+    }
+
+    clientToEditorCanvas(clientX, clientY) {
+        if (!this.editorCanvas) return { canvasX: 0, canvasY: 0, valid: false };
+        const rect = this.editorCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return { canvasX: 0, canvasY: 0, valid: false };
+        const scaleX = this.editorCanvas.width / rect.width;
+        const scaleY = this.editorCanvas.height / rect.height;
+        return {
+            canvasX: (clientX - rect.left) * scaleX,
+            canvasY: (clientY - rect.top) * scaleY,
+            valid: true
+        };
+    }
+
+    editorCoordsToPlacement(clientX, clientY, notesCount = 0) {
+        const { canvasX, canvasY, valid } = this.clientToEditorCanvas(clientX, clientY);
+        if (!valid) return { midi: 48, insertIndex: notesCount };
+        const notesPerRow = 10;
+        const rowHeight = 152;
+        const headerHeight = 8;
+        const lineGap = 13;
+        const totalRows = Math.max(1, Math.ceil(Math.max(1, notesCount) / notesPerRow));
+        const row = Math.max(0, Math.min(totalRows - 1, Math.round((canvasY - (headerHeight + 74)) / rowHeight)));
+        const topY = headerHeight + 48 + row * rowHeight;
+        const midi = this.staffYToMidi(canvasY, topY, lineGap);
+
+        const startX = 126;
+        const stepX = (this.editorCanvas.width - startX - 48) / notesPerRow;
+        const col = Math.max(0, Math.min(notesPerRow, Math.floor((canvasX - startX) / stepX + 0.35)));
+        const slotIdx = row * notesPerRow + col;
+        const insertIndex = Math.max(0, Math.min(notesCount, slotIdx));
+        return { midi, insertIndex, canvasX, canvasY };
+    }
+
+    getEditorIndicesInRect(x1, y1, x2, y2) {
+        const minX = Math.min(x1, x2);
+        const maxX = Math.max(x1, x2);
+        const minY = Math.min(y1, y2);
+        const maxY = Math.max(y1, y2);
+        const indices = new Array();
+        for (const box of this.editorHitboxes) {
+            if (box.isLive) continue;
+            if ((box.x + 14) >= minX && (box.x - 14) <= maxX && (box.y + 14) >= minY && (box.y - 14) <= maxY) {
+                indices.push(box.index);
+            }
+        }
+        return indices.sort((a, b) => a - b);
     }
 
     hitTestEditorCanvas(clientX, clientY) {

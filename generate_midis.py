@@ -10,28 +10,33 @@ def write_varlen(val):
         val >>= 7
     return bytes(bytes_list)
 
-def create_midi_file(filepath, notes, duration_ticks=480):
+def create_midi_file(filepath, notes, bpm=100, default_beats=1.0, tpq=480):
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     track_data = bytearray()
-    
-    # Tempo: 100 BPM (600,000 Mikrosekunden pro Viertelnote)
-    track_data.extend(b'\x00\xFF\x51\x03\x09\x27\xC0')
-    
-    for note in notes:
-        # Note On (Delta 0, Channel 0, Note, Velocity 80)
+
+    us_per_quarter = max(250000, min(2000000, int(round(60_000_000 / max(30, min(240, bpm))))))
+    track_data.extend(b'\x00\xFF\x51\x03' + us_per_quarter.to_bytes(3, 'big'))
+
+    for item in notes:
+        if isinstance(item, tuple):
+            midi, beats = item
+        else:
+            midi, beats = item, default_beats
+        duration_ticks = max(60, int(round(beats * tpq)))
+        # Note On (Delta 0, Channel 0, Note, Velocity 84)
         track_data.extend(write_varlen(0))
-        track_data.extend(bytes([0x90, note, 80]))
-        # Note Off (Delta duration_ticks, Channel 0, Note, Velocity 0)
+        track_data.extend(bytes([0x90, midi, 84]))
+        # Note Off
         track_data.extend(write_varlen(duration_ticks))
-        track_data.extend(bytes([0x80, note, 0]))
-        
+        track_data.extend(bytes([0x80, midi, 0]))
+
     # End of Track
     track_data.extend(b'\x00\xFF\x2F\x00')
-    
-    # MThd Header (Format 0, 1 Track, 480 Ticks per Quarter)
-    header = b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480)
+
+    # MThd Header (Format 0, 1 Track, TPQ)
+    header = b'MThd' + struct.pack('>IHHH', 6, 0, 1, tpq)
     track = b'MTrk' + struct.pack('>I', len(track_data)) + bytes(track_data)
-    
+
     with open(filepath, 'wb') as f:
         f.write(header + track)
 
@@ -50,29 +55,378 @@ exercises = [
     {"category": "Lagen", "name": "2. Lage (inkl. Streckung)", "path": "midi/lagen/02_lage.mid", "mode": "position", "pos": 2, "minFret": 3, "maxFret": 8, "notes": build_pos_notes(3, 8)},
     {"category": "Lagen", "name": "3. Lage (inkl. Streckung)", "path": "midi/lagen/03_lage.mid", "mode": "position", "pos": 3, "minFret": 5, "maxFret": 10, "notes": build_pos_notes(5, 10)},
     {"category": "Lagen", "name": "4. Lage (inkl. Streckung)", "path": "midi/lagen/04_lage.mid", "mode": "position", "pos": 4, "minFret": 7, "maxFret": 12, "notes": build_pos_notes(7, 12)},
-    
+
     # TONLEITERN
     {"category": "Tonleitern", "name": "C-Dur (2 Oktaven, 1. Lage)", "path": "midi/tonleitern/c_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 6, "notes": [36, 38, 40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60]},
     {"category": "Tonleitern", "name": "G-Dur (2 Oktaven)", "path": "midi/tonleitern/g_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 7, "notes": [43, 45, 47, 48, 50, 52, 54, 55, 57, 59, 60, 62, 64, 66, 67]},
     {"category": "Tonleitern", "name": "A-Moll (natürlich)", "path": "midi/tonleitern/a_moll.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 7, "notes": [45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69]},
-    
+
     # ARPEGGIOS
     {"category": "Arpeggios", "name": "C-Dur Dreiklang (2 Oktaven)", "path": "midi/arpeggios/c_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 6, "notes": [36, 40, 43, 48, 52, 55, 60, 55, 52, 48, 43, 40, 36]},
     {"category": "Arpeggios", "name": "G-Dur Dreiklang (2 Oktaven)", "path": "midi/arpeggios/g_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 7, "notes": [43, 47, 50, 55, 59, 62, 67, 62, 59, 55, 50, 47, 43]},
-    
-    # MELODIEN
-    {"category": "Melodien", "name": "Alle meine Entchen", "path": "midi/melodien/alle_meine_entchen.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "notes": [48, 50, 52, 53, 55, 55, 57, 57, 57, 57, 55, 57, 57, 57, 57, 55, 53, 53, 53, 53, 52, 52, 55, 55, 55, 55, 48]},
-    {"category": "Melodien", "name": "Ode an die Freude (Beethoven)", "path": "midi/melodien/ode_an_die_freude.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "notes": list((52, 52, 53, 55, 55, 53, 52, 50, 48, 48, 50, 52, 52, 50, 50, 52, 52, 53, 55, 55, 53, 52, 50, 48, 48, 50, 52, 50, 48, 48))}
 
+    # MELODIEN (KLASSIK / TRADITIONAL)
+    {"category": "Melodien", "name": "Alle meine Entchen", "path": "midi/melodien/alle_meine_entchen.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 100, "notes": [48, 50, 52, 53, 55, 55, 57, 57, 57, 57, 55, 57, 57, 57, 57, 55, 53, 53, 53, 53, 52, 52, 55, 55, 55, 55, 48]},
+    {"category": "Melodien", "name": "Ode an die Freude (Beethoven)", "path": "midi/melodien/ode_an_die_freude.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 100, "notes": [52, 52, 53, 55, 55, 53, 52, 50, 48, 48, 50, 52, 52, 50, 50, 52, 52, 53, 55, 55, 53, 52, 50, 48, 48, 50, 52, 50, 48, 48]},
+
+    # POP (Rechtefrei / Public Domain)
+    {
+        "category": "Pop",
+        "name": "Kanon in D (Pop-Akkordfolge · Public Domain)",
+        "path": "midi/pop/kanon_in_d.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 84,
+        "notes": [
+            (54, 2), (52, 2), (50, 2), (49, 2), (47, 2), (45, 2), (47, 2), (49, 2),
+            (50, 1), (54, 1), (57, 1), (55, 1), (54, 1), (50, 1), (54, 1), (52, 1),
+            (50, 1), (47, 1), (50, 1), (57, 1), (55, 1), (59, 1), (57, 1), (55, 1), (54, 2)
+        ]
+    },
+    {
+        "category": "Pop",
+        "name": "4-Akkord Pop-Hook (C–G–Am–F · Frei)",
+        "path": "midi/pop/pop_hook_c_dur.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 108,
+        "notes": [
+            (52, 1), (55, 1), (57, 1), (55, 1),
+            (50, 1), (55, 1), (59, 1), (55, 1),
+            (48, 1), (52, 1), (57, 1), (52, 1),
+            (53, 1), (52, 1), (50, 1), (48, 2)
+        ]
+    },
+
+    # ROCK (Rechtefreie Stil-Riffs)
+    {
+        "category": "Rock",
+        "name": "Blues-Rock Riff (A-Moll Pentatonik · Frei)",
+        "path": "midi/rock/blues_rock_riff.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 112,
+        "notes": [
+            (45, 1), (45, 0.5), (48, 0.5), (50, 1), (51, 0.5), (50, 0.5), (48, 1), (45, 1),
+            (43, 0.5), (45, 0.5), (48, 1), (50, 1), (48, 1), (45, 2)
+        ]
+    },
+    {
+        "category": "Rock",
+        "name": "Power-Quint Rock-Anthem (E-Moll · Frei)",
+        "path": "midi/rock/power_rock_em.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 120,
+        "notes": [
+            (40, 1), (40, 0.5), (43, 0.5), (45, 1), (40, 1),
+            (40, 1), (43, 0.5), (45, 0.5), (47, 1.5), (45, 0.5), (43, 1), (40, 2)
+        ]
+    },
+
+    # TECHNO (Rechtefreie Basslines & Arps)
+    {
+        "category": "Techno",
+        "name": "Acid Bassline 135 BPM (A-Moll · Frei)",
+        "path": "midi/techno/acid_bassline.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 135,
+        "notes": [
+            (45, 0.5), (45, 0.5), (57, 0.5), (45, 0.5), (43, 0.5), (45, 0.5), (48, 0.5), (45, 0.5),
+            (45, 0.5), (45, 0.5), (57, 0.5), (45, 0.5), (50, 0.5), (48, 0.5), (43, 0.5), (45, 1)
+        ]
+    },
+    {
+        "category": "Techno",
+        "name": "Trance Gate Arpeggio (E-Moll · Frei)",
+        "path": "midi/techno/trance_arpeggio.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 7, "bpm": 132,
+        "notes": [
+            (52, 0.5), (55, 0.5), (59, 0.5), (64, 0.5), (59, 0.5), (55, 0.5), (52, 1),
+            (48, 0.5), (52, 0.5), (55, 0.5), (60, 0.5), (55, 0.5), (52, 0.5), (48, 1),
+            (50, 0.5), (54, 0.5), (57, 0.5), (62, 0.5), (57, 0.5), (54, 0.5), (47, 2)
+        ]
+    },
+
+    # FILMMUSIK (Public Domain Klassiker)
+    {
+        "category": "Filmmusik",
+        "name": "Also sprach Zarathustra (R. Strauss · Public Domain)",
+        "path": "midi/filmmusik/zarathustra.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 76,
+        "notes": [
+            (36, 2), (43, 2), (48, 3), (52, 0.5), (51, 3.5),
+            (36, 2), (43, 2), (48, 3), (51, 0.5), (52, 3.5)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "In der Halle des Bergkönigs (Grieg · Public Domain)",
+        "path": "midi/filmmusik/bergkoenig.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 116,
+        "notes": [
+            (45, 0.5), (47, 0.5), (48, 0.5), (50, 0.5), (52, 0.5), (48, 0.5), (52, 1),
+            (51, 0.5), (47, 0.5), (51, 1), (50, 0.5), (46, 0.5), (50, 1),
+            (45, 0.5), (47, 0.5), (48, 0.5), (50, 0.5), (52, 0.5), (48, 0.5), (52, 0.5), (57, 0.5),
+            (55, 0.5), (52, 0.5), (48, 0.5), (52, 0.5), (55, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Dies Irae (Trailer-Motiv · Public Domain)",
+        "path": "midi/filmmusik/dies_irae.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 80,
+        "notes": [
+            (53, 1), (52, 1), (53, 1), (50, 1), (52, 1), (48, 1), (50, 2),
+            (53, 1), (53, 1), (55, 1), (53, 1), (52, 1), (50, 1), (52, 1), (50, 2)
+        ]
+    },
+
+    # MEMES (Public Domain Internet-Klassiker)
+    {
+        "category": "Memes",
+        "name": "Einzug der Gladiatoren (Clown-Meme · Public Domain)",
+        "path": "midi/memes/gladiatoren_meme.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 132,
+        "notes": [
+            (52, 0.5), (51, 0.5), (50, 0.5), (49, 0.5), (48, 1), (47, 0.5), (46, 0.5),
+            (45, 1), (43, 0.5), (42, 0.5), (43, 1), (48, 1),
+            (52, 0.5), (51, 0.5), (50, 0.5), (49, 0.5), (48, 1), (45, 0.5), (43, 0.5), (48, 2)
+        ]
+    },
+    {
+        "category": "Memes",
+        "name": "Can-Can Hektik-Meme (Offenbach · Public Domain)",
+        "path": "midi/memes/cancan_meme.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 138,
+        "notes": [
+            (50, 1), (50, 1), (52, 0.5), (55, 0.5), (54, 0.5), (52, 0.5),
+            (57, 1), (57, 1), (57, 0.5), (59, 0.5), (54, 0.5), (55, 0.5),
+            (52, 1), (52, 1), (52, 0.5), (55, 0.5), (54, 0.5), (52, 0.5),
+            (50, 0.5), (57, 0.5), (55, 0.5), (54, 0.5), (52, 0.5), (50, 2)
+        ]
+    },
+    {
+        "category": "Memes",
+        "name": "Wilhelm Tell Galopp-Meme (Rossini · Public Domain)",
+        "path": "midi/memes/wilhelm_tell_meme.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 144,
+        "notes": [
+            (43, 0.5), (43, 0.5), (43, 1), (43, 0.5), (43, 0.5), (43, 1),
+            (43, 0.5), (43, 0.5), (48, 1), (50, 1), (52, 1),
+            (43, 0.5), (43, 0.5), (43, 1), (48, 0.5), (50, 0.5), (52, 1),
+            (55, 1), (52, 1), (50, 1), (48, 2)
+        ]
+    },
+    {
+        "category": "Memes",
+        "name": "Trauermarsch Fail-Meme (Chopin · Public Domain)",
+        "path": "midi/memes/trauermarsch_meme.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 68,
+        "notes": [
+            (45, 1.5), (45, 0.5), (45, 1), (45, 1.5), (48, 0.5),
+            (47, 0.5), (47, 0.5), (45, 0.5), (45, 0.5), (44, 0.5), (45, 2)
+        ]
+    },
+
+    # GEMEINFREIE GAME-MUSIK
+    {
+        "category": "Game-Musik",
+        "name": "Korobeiniki (Traditionell · Russisches Volkslied)",
+        "path": "midi/game/korobeiniki.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 132,
+        "notes": [
+            (52, 1), (47, 0.5), (48, 0.5), (50, 1), (48, 0.5), (47, 0.5),
+            (45, 1), (45, 0.5), (48, 0.5), (52, 1), (50, 0.5), (48, 0.5),
+            (47, 1.5), (48, 0.5), (50, 1), (52, 1), (48, 1), (45, 1), (45, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Tanz der Zuckerfee (Tschaikowski)",
+        "path": "midi/game/zuckerfee.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 104,
+        "notes": [
+            (55, 0.5), (52, 0.5), (55, 1), (54, 1), (51, 1), (52, 1),
+            (50, 0.5), (50, 0.5), (50, 1), (49, 0.5), (49, 0.5), (49, 1),
+            (48, 0.5), (48, 0.5), (48, 1), (47, 0.5), (52, 0.5), (48, 0.5), (52, 0.5), (47, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Toreador-Marsch (Carmen · Bizet)",
+        "path": "midi/game/toreador.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 116,
+        "notes": [
+            (55, 1.5), (57, 0.5), (53, 1), (55, 1),
+            (55, 1.5), (55, 0.5), (57, 0.5), (58, 0.5), (55, 1),
+            (57, 1.5), (53, 0.5), (50, 1), (55, 1), (52, 2), (48, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Mondscheinsonate (1. Satz · Beethoven)",
+        "path": "midi/game/mondscheinsonate.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 60,
+        "notes": [
+            (44, 0.5), (49, 0.5), (52, 0.5), (44, 0.5), (49, 0.5), (52, 0.5),
+            (44, 0.5), (49, 0.5), (52, 0.5), (44, 0.5), (49, 0.5), (52, 0.5),
+            (45, 0.5), (49, 0.5), (52, 0.5), (45, 0.5), (50, 0.5), (54, 0.5),
+            (44, 0.5), (49, 0.5), (52, 0.5), (56, 1.5), (56, 0.5), (56, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Eine Nacht auf dem kahlen Berge (Mussorgski)",
+        "path": "midi/game/kahler_berg.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 124,
+        "notes": [
+            (38, 1), (41, 1), (40, 1), (38, 1),
+            (45, 2), (46, 1), (45, 1),
+            (43, 1.5), (41, 0.5), (40, 1), (38, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Toccata und Fuge in d-Moll (J. S. Bach)",
+        "path": "midi/game/toccata_dm.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 76,
+        "notes": [
+            (57, 0.5), (55, 0.5), (57, 2), (55, 0.5), (53, 0.5), (52, 0.5), (50, 0.5), (49, 1), (50, 2),
+            (45, 0.5), (43, 0.5), (45, 1.5), (40, 0.5), (41, 0.5), (37, 0.5), (38, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Csikós Post (Hermann Necke)",
+        "path": "midi/game/csikos_post.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 140,
+        "notes": [
+            (55, 0.5), (52, 0.5), (55, 0.5), (52, 0.5), (55, 0.5), (52, 0.5), (48, 1),
+            (57, 0.5), (55, 0.5), (53, 0.5), (52, 0.5), (50, 2),
+            (53, 0.5), (50, 0.5), (53, 0.5), (50, 0.5), (53, 0.5), (50, 0.5), (47, 1),
+            (55, 0.5), (53, 0.5), (52, 0.5), (50, 0.5), (48, 2)
+        ]
+    },
+    {
+        "category": "Game-Musik",
+        "name": "Can-Can (Orpheus in der Unterwelt · Offenbach)",
+        "path": "midi/game/cancan.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 138,
+        "notes": [
+            (50, 1), (50, 1), (52, 0.5), (55, 0.5), (54, 0.5), (52, 0.5),
+            (57, 1), (57, 1), (57, 0.5), (59, 0.5), (54, 0.5), (55, 0.5),
+            (52, 1), (52, 1), (52, 0.5), (55, 0.5), (54, 0.5), (52, 0.5),
+            (50, 0.5), (57, 0.5), (55, 0.5), (54, 0.5), (52, 0.5), (50, 2)
+        ]
+    },
+
+    # GEMEINFREIE KLASSIK FÜR CELLO-ANFÄNGER
+    {
+        "category": "Klassik (Cello)",
+        "name": "Präludium (Cello-Suite Nr. 1, BWV 1007 · Bach)",
+        "path": "midi/klassik/cello_suite_1_praeludium.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 76,
+        "notes": [
+            (43, 0.5), (50, 0.5), (59, 0.5), (57, 0.5), (59, 0.5), (50, 0.5), (59, 0.5), (50, 0.5),
+            (43, 0.5), (50, 0.5), (59, 0.5), (57, 0.5), (59, 0.5), (50, 0.5), (59, 0.5), (50, 0.5),
+            (43, 0.5), (52, 0.5), (60, 0.5), (59, 0.5), (60, 0.5), (52, 0.5), (60, 0.5), (52, 0.5),
+            (43, 0.5), (54, 0.5), (60, 0.5), (59, 0.5), (60, 0.5), (54, 0.5), (60, 0.5), (55, 1)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Menuett in G (Anna Magdalena Bach / Petzold)",
+        "path": "midi/klassik/menuett_g_dur.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 108,
+        "notes": [
+            (50, 1), (43, 0.5), (45, 0.5), (47, 0.5), (48, 0.5), (50, 1), (43, 1), (43, 1),
+            (52, 1), (48, 0.5), (50, 0.5), (52, 0.5), (54, 0.5), (55, 1), (43, 1), (43, 1),
+            (48, 1), (50, 0.5), (48, 0.5), (47, 0.5), (45, 0.5), (47, 1), (48, 0.5), (47, 0.5),
+            (45, 0.5), (43, 0.5), (42, 1), (43, 0.5), (45, 0.5), (47, 0.5), (43, 0.5), (45, 2)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Der Schwan (Karneval der Tiere · Saint-Saëns)",
+        "path": "midi/klassik/der_schwan.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 64,
+        "notes": [
+            (55, 2), (54, 1), (47, 1), (52, 1), (50, 1), (43, 2),
+            (48, 1), (47, 0.5), (45, 0.5), (47, 1), (43, 1), (40, 2),
+            (43, 1), (45, 1), (47, 1), (48, 1), (50, 2)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Largo (Aus der Neuen Welt · Dvořák)",
+        "path": "midi/klassik/largo_neue_welt.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 68,
+        "notes": [
+            (52, 1.5), (55, 0.5), (55, 2), (52, 1.5), (50, 0.5), (48, 2),
+            (50, 1), (52, 1), (55, 1), (52, 1), (50, 3),
+            (52, 1.5), (55, 0.5), (55, 2), (52, 1.5), (50, 0.5), (48, 2),
+            (50, 1), (52, 1), (50, 1.5), (48, 0.5), (48, 3)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Barcarolle (Hoffmanns Erzählungen · Offenbach)",
+        "path": "midi/klassik/barcarolle.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 78,
+        "notes": [
+            (54, 1.5), (54, 0.5), (54, 1), (52, 1), (50, 1), (52, 1),
+            (54, 1.5), (54, 0.5), (54, 1), (52, 1), (50, 1), (45, 1),
+            (55, 1.5), (54, 0.5), (52, 1), (54, 1), (52, 1), (50, 2)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Bourrée (Wassermusik · Händel)",
+        "path": "midi/klassik/wassermusik_bourree.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 112,
+        "notes": [
+            (47, 0.5), (48, 0.5), (50, 1), (55, 1), (50, 1), (47, 1),
+            (48, 0.5), (50, 0.5), (52, 1), (50, 1), (48, 1),
+            (47, 0.5), (48, 0.5), (50, 1), (47, 1), (45, 1), (43, 2)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Morgen kommt der Weihnachtsmann (Traditionell)",
+        "path": "midi/klassik/morgen_kommt_weihnachtsmann.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 96,
+        "notes": [
+            (48, 1), (48, 1), (55, 1), (55, 1), (57, 1), (57, 1), (55, 2),
+            (53, 1), (53, 1), (52, 1), (52, 1), (50, 1), (50, 1), (48, 2)
+        ]
+    },
+    {
+        "category": "Klassik (Cello)",
+        "name": "Bruder Jakob (Traditionell)",
+        "path": "midi/klassik/bruder_jakob.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 104,
+        "notes": [
+            (48, 1), (50, 1), (52, 1), (48, 1),
+            (48, 1), (50, 1), (52, 1), (48, 1),
+            (52, 1), (53, 1), (55, 2),
+            (52, 1), (53, 1), (55, 2),
+            (55, 0.5), (57, 0.5), (55, 0.5), (53, 0.5), (52, 1), (48, 1),
+            (48, 1), (43, 1), (48, 2)
+        ]
+    }
 ]
+
+existing_recordings = []
+manifest_path = "midi/manifest.json"
+if os.path.exists(manifest_path):
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            old_manifest = json.load(f)
+            existing_recordings = [m for m in old_manifest if m.get("category") == "Aufzeichnungen"]
+    except Exception:
+        existing_recordings = []
 
 manifest = []
 for ex in exercises:
-    create_midi_file(ex["path"], ex["notes"])
-    entry = {k: v for k, v in ex.items() if k != "notes"}
+    create_midi_file(ex["path"], ex["notes"], bpm=ex.get("bpm", 100))
+    entry = {k: v for k, v in ex.items() if k not in ("notes", "bpm")}
     manifest.append(entry)
 
-with open("midi/manifest.json", "w", encoding="utf-8") as f:
+manifest.extend(existing_recordings)
+
+with open(manifest_path, "w", encoding="utf-8") as f:
     json.dump(manifest, f, indent=2, ensure_ascii=False)
 
-print("Fertig! Alle Unterordner, .mid-Dateien und midi/manifest.json wurden erstellt.")
+print(f"Fertig! {len(exercises)} Übungen + {len(existing_recordings)} Aufzeichnungen in {manifest_path} gespeichert.")

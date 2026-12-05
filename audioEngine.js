@@ -7,7 +7,7 @@ export class ClapDetector {
         this.isQuadClapActive = isQuadClapActive;
         this.isMaskedTime = isMaskedTime;
         this.enabled = true;
-        this.sensitivity = 1.4; // 1.0 = Mittel, 1.4 = Hoch (iPad Standard), 2.0 = Sehr hoch
+        this.sensitivity = 1.0; // 0.7 = Niedrig, 1.0 = Mittel (Standard), 1.4 = Hoch, 1.9 = Sehr hoch
 
         this.bgRms = 0.001;
         this.pendingSpike = null;
@@ -17,7 +17,7 @@ export class ClapDetector {
     }
 
     setSensitivity(val) {
-        this.sensitivity = Math.max(0.5, Math.min(2.5, Number(val) || 1.4));
+        this.sensitivity = Math.max(0.5, Math.min(2.5, Number(val) || 1.0));
     }
 
     reset() {
@@ -80,13 +80,13 @@ export class ClapDetector {
 
         // Metronom-Klick-Fenster ignorieren, damit Lautsprecher-Klicks nicht selbst auslösen
         const masked = this.isMaskedTime ? this.isMaskedTime(audioTimeSec) : false;
-        const minPeak = 0.025 / this.sensitivity;
-        const minRms = 0.0035 / this.sensitivity;
+        const minPeak = 0.036 / this.sensitivity;
+        const minRms = 0.0050 / this.sensitivity;
 
         if (!masked && !this.pendingSpike && (nowMs - this.lastConfirmedMs) > 115) {
             const jumpRatio = rms / Math.max(0.0008, this.bgRms);
             const crest = peak / Math.max(0.0005, rms);
-            if (peak > minPeak && rms > minRms && jumpRatio > 2.3 && crest > 2.0) {
+            if (peak > minPeak && rms > minRms && jumpRatio > 2.6 && crest > 2.2) {
                 this.pendingSpike = { startMs: nowMs, peakMs: nowMs, rms, peak, diffRms, zcr };
             }
         }
@@ -191,8 +191,11 @@ export class CelloAudioEngine {
 
         // Optimiert für akustisches Cello auf dem Notenständer (iPad/iPhone)
         this.micGain = 3;         // 3x Vorverstärkung für eingebaute Mikrofone
-        this.rmsThreshold = 0.002; // Deutlich empfindlicher für leise/tiefe Töne
-        this.yinThreshold = 0.30;  // Toleranter gegenüber Raumhall beim akustischen Cello
+        this.baseRmsThreshold = 0.0075; // Stille-Schwelle gegen Raumrauschen / Brummen
+        this.noiseGateScale = 1.0;
+        this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
+        this.yinThreshold = 0.28;  // Tolerant gegenüber Raumhall, blockt aber unharmonisches Rauschen
+        this.maxCentDeviation = 125; // Verwirft unplausible Rausch-Ausreißer (> 1,25 Halbtöne neben Ziel/Lage)
 
         this.pitchHistory = new Array();
         this.historySize = 4;
@@ -209,21 +212,27 @@ export class CelloAudioEngine {
         }
     }
     
+    setNoiseGate(scale) {
+        this.noiseGateScale = Math.max(0.4, Math.min(4.0, Number(scale) || 1.0));
+        this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
+    }
+
     setInputProfile(profile) {
         if (profile === 'ecello') {
             this.setMicGain(1.0);
-            this.rmsThreshold = 0.008;  // Filtert Kabel-/Bogen-Nebengeräusche sauber aus
+            this.baseRmsThreshold = 0.010;  // Filtert Kabel-/Bogen-Nebengeräusche sauber aus
             this.yinThreshold = 0.22;  // Strenge Tonreinheit für direktes Line-Signal
         } else if (profile === 'acoustic_far') {
             this.setMicGain(5.0);
-            this.rmsThreshold = 0.0015; // Sehr empfindlich für größeren Abstand
-            this.yinThreshold = 0.34;  // Hohe Raumhall-Toleranz
+            this.baseRmsThreshold = 0.005;  // Empfindlich für größeren Abstand ohne Ruhe-Brummen
+            this.yinThreshold = 0.32;  // Hohe Raumhall-Toleranz
         } else {
             // Standard: 'acoustic' (iPad/iPhone auf dem Notenständer)
             this.setMicGain(3.0);
-            this.rmsThreshold = 0.002;
-            this.yinThreshold = 0.30;
+            this.baseRmsThreshold = 0.0075;
+            this.yinThreshold = 0.28;
         }
+        this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
     }
 
     setStabilityLevel(level) {
@@ -387,7 +396,12 @@ export class CelloAudioEngine {
             }
             const smoothedFreq = this.getMedian(this.pitchHistory);
             const result = this.evaluateIntonation(smoothedFreq);
-            this.onPitchDetected(result);
+            if (Math.abs(result.cents) > this.maxCentDeviation) {
+                this.pitchHistory = new Array();
+                this.onPitchDetected(null);
+            } else {
+                this.onPitchDetected(result);
+            }
         } else {
             this.pitchHistory = new Array();
             this.onPitchDetected(null);
@@ -421,8 +435,9 @@ export class CelloAudioEngine {
         if (candidates && candidates.length > 0) {
             const lowestMidi = Math.min(...candidates);
             const highestMidi = Math.max(...candidates);
-            minFreq = this.midiToFreq(lowestMidi - 3);
-            maxFreq = this.midiToFreq(highestMidi + 3);
+            // Schmaler Toleranzbereich nach unten verhindert 50-Hz-Netzbrummen (200-300 Cent zu tief)
+            minFreq = this.midiToFreq(lowestMidi - 1.5);
+            maxFreq = this.midiToFreq(highestMidi + 2.0);
         }
 
         const minTau = Math.max(2, Math.floor(sampleRate / maxFreq));

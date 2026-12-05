@@ -12,6 +12,142 @@ function getMedianValue(arr) {
     return sorted.length % 2 !== 0 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
+function mergeNoteGroup(targetMidi, items) {
+    const first = items[0];
+    const last = items[items.length - 1];
+    let totalBeats = 0;
+    let centsWeightSum = 0;
+    let centsTotalWeight = 0;
+    let anyMetronome = false;
+
+    for (const item of items) {
+        const dur = Math.max(0.5, Number(item.durationBeats) || 1);
+        totalBeats += dur;
+        if (item.hasMetronomeTiming) anyMetronome = true;
+        if (typeof item.avgCents === 'number') {
+            const weight = (item.midi === targetMidi) ? dur * 2 : dur * 0.25;
+            centsWeightSum += item.avgCents * weight;
+            centsTotalWeight += weight;
+        }
+    }
+
+    const merged = {
+        ...first,
+        midi: targetMidi,
+        durationBeats: Math.max(0.5, Math.round(totalBeats * 2) / 2)
+    };
+    if (centsTotalWeight > 0) {
+        merged.avgCents = Math.round(centsWeightSum / centsTotalWeight);
+    }
+    if (last.endPerfMs !== undefined) {
+        merged.endPerfMs = last.endPerfMs;
+    }
+    if (anyMetronome) {
+        merged.hasMetronomeTiming = true;
+    }
+    return merged;
+}
+
+/**
+ * Bereinigt Lese- und Spielfehler in einer Notenfolge:
+ * 1. Schnelle Oktavsprünge innerhalb gehaltener Noten (untere Oktave zählt, Dauern werden summiert)
+ * 2. Kurze 1–2 Halbton-Wackler (Vibrato/Streichfehler) zwischen identischen gehaltenen Noten
+ * 3. In mehrere schnelle Einzelnoten zerfallene gehaltene Töne zu einer langen Note zusammenzählen
+ */
+export function cleanupNoteSequence(noteList) {
+    if (!Array.isArray(noteList) || noteList.length <= 1) {
+        return Array.isArray(noteList) ? noteList.map(n => ({ ...n })) : new Array();
+    }
+
+    let notes = noteList.map(n => ({
+        ...n,
+        durationBeats: Math.max(0.5, Number(n.durationBeats) || 1)
+    }));
+
+    let changed = true;
+    let guard = 0;
+    while (changed && guard++ < 25) {
+        changed = false;
+
+        // 1a. Oktav-Sandwich (z. B. C2 - C3 - C2) -> zu unterer Oktave zusammenführen
+        for (let i = 1; i < notes.length - 1; i++) {
+            const prev = notes[i - 1];
+            const curr = notes[i];
+            const next = notes[i + 1];
+            if (prev.midi === next.midi && curr.midi === prev.midi + 12 && curr.durationBeats <= 1.5) {
+                notes.splice(i - 1, 3, mergeNoteGroup(prev.midi, Array.of(prev, curr, next)));
+                changed = true;
+                break;
+            }
+        }
+        if (changed) continue;
+
+        // 1b. Benachbarter Oktavsprung (oberer Ausreißer am Anfang/Ende einer Note -> untere Oktave zählt)
+        for (let i = 0; i < notes.length - 1; i++) {
+            const a = notes[i];
+            const b = notes[i + 1];
+            if (Math.abs(a.midi - b.midi) === 12) {
+                const lower = a.midi < b.midi ? a : b;
+                const upper = a.midi > b.midi ? a : b;
+                if (upper.durationBeats <= 0.5 || (upper.durationBeats <= 1.0 && lower.durationBeats >= upper.durationBeats)) {
+                    notes.splice(i, 2, mergeNoteGroup(lower.midi, Array.of(a, b)));
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (changed) continue;
+
+        // 2. Kurzer Vibrato-/Halbton-Ausreißer innerhalb einer gehaltenen Note (A - B - A)
+        for (let i = 1; i < notes.length - 1; i++) {
+            const prev = notes[i - 1];
+            const curr = notes[i];
+            const next = notes[i + 1];
+            const semiDiff = Math.abs(curr.midi - prev.midi);
+            const currMs = (curr.endPerfMs !== undefined && curr.startPerfMs !== undefined)
+                ? (curr.endPerfMs - curr.startPerfMs)
+                : null;
+            const isShortCurr = curr.durationBeats <= 0.5 || (currMs !== null && currMs < 220);
+            if (
+                prev.midi === next.midi &&
+                semiDiff >= 1 && semiDiff <= 2 &&
+                isShortCurr &&
+                (prev.durationBeats + next.durationBeats) >= 1.5 &&
+                (semiDiff === 1 || (prev.durationBeats >= 1.0 && next.durationBeats >= 1.0))
+            ) {
+                notes.splice(i - 1, 3, mergeNoteGroup(prev.midi, Array.of(prev, curr, next)));
+                changed = true;
+                break;
+            }
+        }
+        if (changed) continue;
+
+        // 3. Viele schnelle Einzelnoten derselben Tonhöhe zu einer langen Note summieren
+        //    (Fragmentierte Achtel <= 0.5T bzw. im freien Spiel < 450ms; bewahrt echte Viertelwiederholungen)
+        for (let i = 0; i < notes.length - 1; i++) {
+            const a = notes[i];
+            const b = notes[i + 1];
+            if (a.midi !== b.midi) continue;
+
+            const isQuickFragment = (n) => {
+                if (n.durationBeats <= 0.5) return true;
+                if (n.hasMetronomeTiming === false && n.endPerfMs !== undefined && n.startPerfMs !== undefined) {
+                    return (n.endPerfMs - n.startPerfMs) < 450;
+                }
+                return false;
+            };
+
+            if (isQuickFragment(a) || isQuickFragment(b)) {
+                notes.splice(i, 2, mergeNoteGroup(a.midi, Array.of(a, b)));
+                changed = true;
+                break;
+            }
+        }
+    }
+
+    return notes;
+}
+
 export class LiveNoteHistory {
     constructor(maxNotes = 32) {
         this.maxNotes = maxNotes;
@@ -108,6 +244,20 @@ export class LiveNoteHistory {
         }
         return list.slice(-maxVisible);
     }
+
+    cleanup(endAudioSec = 0, nowPerfMs = performance.now()) {
+        if (this.activeNote) {
+            this.finalizeActive(endAudioSec, nowPerfMs);
+        }
+        const beforeCount = this.notes.length;
+        this.notes = cleanupNoteSequence(this.notes);
+        const afterCount = this.notes.length;
+        return {
+            beforeCount,
+            afterCount,
+            removedCount: Math.max(0, beforeCount - afterCount)
+        };
+    }
 }
 
 export class MidiRecorder {
@@ -146,13 +296,17 @@ export class MidiRecorder {
         this.isRecording = false;
         this.activeNote = null;
         this.bpm = bpm || 80;
-        this.recordedNotes = notes.map(n => ({
-            midi: n.midi,
-            durationBeats: n.durationBeats || 1
-        }));
+        this.recordedNotes = notes.map(n => {
+            const item = {
+                midi: n.midi,
+                durationBeats: n.durationBeats || 1
+            };
+            if (typeof n.avgCents === 'number') item.avgCents = n.avgCents;
+            return item;
+        });
     }
 
-    processNote(midi, currentTime) {
+    processNote(midi, currentTime, cents = null) {
         if (!this.isRecording) return;
 
         if (midi === null) {
@@ -161,10 +315,20 @@ export class MidiRecorder {
         }
 
         if (!this.activeNote) {
-            this.activeNote = { midi, startTime: currentTime };
+            this.activeNote = {
+                midi,
+                startTime: currentTime,
+                centsList: typeof cents === 'number' ? Array.of(cents) : new Array()
+            };
         } else if (this.activeNote.midi !== midi) {
             this.finalizeActiveNote(currentTime);
-            this.activeNote = { midi, startTime: currentTime };
+            this.activeNote = {
+                midi,
+                startTime: currentTime,
+                centsList: typeof cents === 'number' ? Array.of(cents) : new Array()
+            };
+        } else if (typeof cents === 'number') {
+            this.activeNote.centsList.push(cents);
         }
     }
 
@@ -172,10 +336,14 @@ export class MidiRecorder {
         if (!this.activeNote) return;
         const quantizedBeats = quantizeBeats(endTime - this.activeNote.startTime, this.bpm);
 
-        this.recordedNotes.push({
+        const item = {
             midi: this.activeNote.midi,
             durationBeats: quantizedBeats
-        });
+        };
+        if (this.activeNote.centsList && this.activeNote.centsList.length > 0) {
+            item.avgCents = getMedianValue(this.activeNote.centsList);
+        }
+        this.recordedNotes.push(item);
         this.activeNote = null;
     }
 
@@ -183,9 +351,27 @@ export class MidiRecorder {
         const list = Array.from(this.recordedNotes);
         if (this.activeNote) {
             const beats = quantizeBeats(currentTime - this.activeNote.startTime, this.bpm);
-            list.push({ midi: this.activeNote.midi, durationBeats: beats, isLive: true });
+            const liveItem = { midi: this.activeNote.midi, durationBeats: beats, isLive: true };
+            if (this.activeNote.centsList && this.activeNote.centsList.length > 0) {
+                liveItem.avgCents = getMedianValue(this.activeNote.centsList);
+            }
+            list.push(liveItem);
         }
         return list;
+    }
+
+    cleanup(currentTime = 0) {
+        if (this.activeNote) {
+            this.finalizeActiveNote(currentTime);
+        }
+        const beforeCount = this.recordedNotes.length;
+        this.recordedNotes = cleanupNoteSequence(this.recordedNotes);
+        const afterCount = this.recordedNotes.length;
+        return {
+            beforeCount,
+            afterCount,
+            removedCount: Math.max(0, beforeCount - afterCount)
+        };
     }
 
     play(bpm, referenceA4 = 442, onNoteHighlight = null, onFinished = null, instrument = 'cello') {

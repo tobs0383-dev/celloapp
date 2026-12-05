@@ -22,6 +22,10 @@ def get_feedback_password():
     return ''
 
 class CelloServerHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-cache, must-revalidate')
+        super().end_headers()
+
     def send_json(self, status, payload):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')

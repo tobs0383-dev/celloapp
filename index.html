@@ -28,6 +28,8 @@
             <label for="modeMelody">Melodie</label>
             <input type="radio" id="modeRecord" name="playMode" value="record">
             <label for="modeRecord">⏺ Aufnahme</label>
+            <input type="radio" id="modeEditor" name="playMode" value="editor">
+            <label for="modeEditor">✏️ Editor</label>
         </div>
 
         <div class="metronome-box">
@@ -95,6 +97,7 @@
                             <span class="legend-item sharp">● zu hoch</span>
                         </div>
                         <div class="history-actions">
+                            <button id="btnHistoryCleanup" class="btn-secondary" title="Oktavsprünge und zerstückelte gehaltene Noten automatisch zusammenfassen">🧹 Auto-Bereinigen</button>
                             <button id="btnHistoryToRecord" class="btn-secondary" title="Noten in die Aufnahme-Funktion übernehmen">📥 In Aufnahme</button>
                             <button id="btnHistorySave" class="btn-primary" title="Noten direkt als eigene Übung speichern">💾 Speichern</button>
                             <button id="btnHistoryClear" class="btn-secondary" title="Verlauf leeren">🗑</button>
@@ -111,6 +114,14 @@
             </section>
         </div>
 
+        <section class="melody-feedback-box hidden" id="melodyFeedbackBox">
+            <div class="melody-feedback-summary">
+                <span class="melody-feedback-title">📊 Durchlauf-Feedback</span>
+                <span class="melody-feedback-avg" id="melodyFeedbackAvg">Noch kein Durchlauf abgeschlossen – spiele die Melodie einmal komplett durch.</span>
+            </div>
+            <div class="melody-feedback-worst hidden" id="melodyFeedbackWorst"></div>
+        </section>
+
         <section class="record-bar hidden" id="recordBar">
             <button id="btnRecToggle" class="btn-record">⏺ Aufnahme starten</button>
             <span id="recStatusText">Bereit (4× Klatschen = Tempo + Einzählen + Start)</span>
@@ -125,6 +136,7 @@
                     <option value="organ">⛪ Orgel</option>
                     <option value="marimba">🪘 Marimba</option>
                 </select>
+                <button id="btnRecCleanup" class="btn-secondary" title="Oktavsprünge und zerstückelte gehaltene Noten automatisch zusammenfassen">🧹 Auto-Bereinigen</button>
                 <button id="btnRecClear" class="btn-secondary">🗑 Leeren</button>
                 <button id="btnRecSaveLibrary" class="btn-primary">💾 In App speichern</button>
                 <button id="btnRecDownload" class="btn-secondary" title="Als .mid herunterladen">⬇ .mid</button>
@@ -143,6 +155,11 @@
                     <option value="marimba">🪘 Marimba</option>
                 </select>
                 <button id="btnMelodyRestart" class="btn-secondary" title="Melodie von vorn beginnen">↺ Neustart</button>
+                <div class="melody-view-switch" id="melodyViewSwitch" title="Darstellung im Melodie-Modus wählen">
+                    <button type="button" class="btn-melody-view active" data-melody-view="cello">🎻 Cello + Noten</button>
+                    <button type="button" class="btn-melody-view" data-melody-view="guitar">🎸 Gitarre + Tab</button>
+                    <button type="button" class="btn-melody-view" data-melody-view="piano">🎹 Klavier + Noten</button>
+                </div>
             </div>
             <span id="melodyStatusText"></span>
         </section>
@@ -150,11 +167,53 @@
         <section class="sheet-music-container hidden" id="sheetContainer">
             <canvas id="sheetCanvas" width="800" height="160"></canvas>
         </section>
+
+        <section class="editor-sheet-wrapper hidden" id="editorSheetWrapper">
+            <canvas id="editorCanvas" width="1000" height="340"></canvas>
+        </section>
+
+        <section class="editor-bar hidden" id="editorBar">
+            <div class="editor-bar-row">
+                <div class="editor-group">
+                    <button id="btnEditorPlay" class="btn-primary btn-compact">▶ Abspielen</button>
+                    <select id="selectEditorInstrument" title="Wiedergabe-Instrument wählen">
+                        <option value="cello" selected>🎻 Cello</option>
+                        <option value="piano">🎹 Klavier</option>
+                        <option value="choir">🎶 Chor</option>
+                        <option value="violin">🎻 Violine</option>
+                        <option value="organ">⛪ Orgel</option>
+                        <option value="marimba">🪘 Marimba</option>
+                    </select>
+                    <button id="btnEditorRecord" class="btn-record btn-compact" title="Neue Aufnahme ans Ende anfügen">⏺ Anhängen</button>
+                    <select id="selectEditorLoad" title="Bestehende Aufnahme oder Übung in den Editor laden">
+                        <option value="">📂 Aufnahme laden…</option>
+                    </select>
+                </div>
+
+                <div class="editor-group editor-note-tools">
+                    <span id="editorSelectedLabel" class="editor-status-pill">Note antippen / ziehen</span>
+                    <button id="btnEditorPitchUp" class="btn-secondary btn-compact" disabled title="Ausgewählte Note +1 Halbton">▲</button>
+                    <button id="btnEditorPitchDown" class="btn-secondary btn-compact" disabled title="Ausgewählte Note -1 Halbton">▼</button>
+                    <button id="btnEditorMoveLeft" class="btn-secondary btn-compact" disabled title="Nach links verschieben">◀</button>
+                    <button id="btnEditorMoveRight" class="btn-secondary btn-compact" disabled title="Nach rechts verschieben">▶</button>
+                    <button id="btnEditorDuration" class="btn-secondary btn-compact" disabled title="Notenlänge umschalten">♩ Länge</button>
+                    <button id="btnEditorDeleteNote" class="btn-secondary btn-compact" disabled title="Ausgewählte Note löschen">🗑 Note</button>
+                </div>
+
+                <div class="editor-group">
+                    <button id="btnEditorCleanup" class="btn-secondary btn-compact" title="Lese- und Spielfehler automatisch bereinigen">🧹</button>
+                    <button id="btnEditorClear" class="btn-secondary btn-compact" title="Notenblatt leeren">✕</button>
+                    <button id="btnEditorSaveLibrary" class="btn-primary btn-compact" title="Unter Aufzeichnungen in der App speichern">💾 Speichern</button>
+                    <button id="btnEditorDownloadMidi" class="btn-secondary btn-compact" title="Als .mid herunterladen">⬇ .mid</button>
+                    <button id="btnEditorExportPng" class="btn-secondary btn-compact" title="Als Notenblatt (.png) exportieren">🖼 Notenblatt</button>
+                </div>
+            </div>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.6.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.8.1</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -189,6 +248,16 @@
                 </div>
 
                 <div class="setting-item">
+                    <label for="selectNoiseGate">Stille-Schwellenwert (Rauschfilter)</label>
+                    <select id="selectNoiseGate" title="Ab welcher Lautstärke Töne bei Stille ignoriert werden">
+                        <option value="0.6">Leise / empfindlich</option>
+                        <option value="1.0" selected>Standard</option>
+                        <option value="1.8">Hoch (lauter Raum)</option>
+                        <option value="2.8">Sehr hoch</option>
+                    </select>
+                </div>
+
+                <div class="setting-item">
                     <label for="selectRefFreq">Kammerton (A4)</label>
                     <select id="selectRefFreq" title="Kammerton">
                         <option value="440">440 Hz</option>
@@ -214,9 +283,10 @@
                     <span>Klatsch- / Klopf-Steuerung (Metronom)</span>
                     <div class="clap-setting-controls">
                         <select id="selectClapSensitivity" title="Empfindlichkeit für Klatschen & Klopfen">
-                            <option value="1.0">Mittel</option>
-                            <option value="1.4" selected>Hoch (Standard)</option>
-                            <option value="2.0">Sehr hoch</option>
+                            <option value="0.7">Niedrig</option>
+                            <option value="1.0" selected>Mittel (Standard)</option>
+                            <option value="1.4">Hoch</option>
+                            <option value="1.9">Sehr hoch</option>
                         </select>
                         <button id="btnToggleClapControl" class="btn-secondary active" title="Doppel-Klatsch = Start/Stopp, mehrmals Klatschen = Tempo">👏 Klatschen: AN</button>
                     </div>
@@ -353,7 +423,7 @@
                             <ul>
                                 <li>Auf dem Griffbrett siehst du alle Töne der gewählten Lage als blaue Punkte.</li>
                                 <li><strong>Abgeschwächte, gestrichelte Punkte</strong> markieren Töne, die nur gestreckt erreichbar sind (4+ Finger).</li>
-                                <li>Der aktuell gespielte Ton erscheint farbig (Grün = sauber, Gelb/Rot = Abweichung) und wandert leicht nach links/rechts entsprechend deiner Intonation.</li>
+                                <li>Der erkannte Ton erscheint als grüner Leuchtring (sauber) bzw. als <strong>&lt;</strong> (zu tief) oder <strong>&gt;</strong> (zu hoch) – bei nur leichter Abweichung optisch abgeschwächt.</li>
                             </ul>
                         </div>
 
@@ -363,17 +433,18 @@
                                 <li>Rechts neben dem Griffbrett erscheinen die gespielten Töne im Bassschlüssel (über <strong>🎼 Notenverlauf: AN/AUS</strong> umschaltbar).</li>
                                 <li>Wähle zwischen <strong>1 Zeile</strong> (bis 8 Töne) und <strong>4 Zeilen</strong> (bis 32 Töne). Sind die Zeilen voll, werden die ältesten Töne ersetzt – bei Stille bleiben die Noten erhalten.</li>
                                 <li><strong>Farben:</strong> <span class="legend-item flat">● Blau</span> = zu tief, <span class="legend-item good">● Grün</span> = sauber, <span class="legend-item sharp">● Rot/Orange</span> = zu hoch.</li>
-                                <li>Läuft das Metronom mit, werden Notenwerte und Taktstriche erkannt. Mit <strong>📥 In Aufnahme</strong> oder <strong>💾 Speichern</strong> übernimmst du den Verlauf direkt.</li>
+                                <li>Läuft das Metronom mit, werden Notenwerte und Taktstriche erkannt. Mit <strong>🧹 Auto-Bereinigen</strong> fasst du Oktavsprünge und zerhackte gehaltene Noten zusammen, mit <strong>📥 In Aufnahme</strong> oder <strong>💾 Speichern</strong> übernimmst du den Verlauf direkt.</li>
                             </ul>
                         </div>
 
                         <div class="help-card">
-                            <strong>🎵 Modus „Melodie“</strong>
+                            <strong>🎵 Modus „Melodie“ (Cello, Gitarre & Klavier)</strong>
                             <ul>
-                                <li>Oben siehst du breit die Notenansicht, darunter Griffbrett und Tuner.</li>
-                                <li>Der aktuelle Zielton leuchtet <strong>blau</strong>, der <strong>als nächstes erwartete Ton</strong> wird als Vorschau in <strong>Amber/Orange (→)</strong> auf Notenblatt und Griffbrett markiert.</li>
-                                <li>Über <strong>🎹 Melodie anhören</strong> kannst du dir das Stück vorab mit einem der 6 Instrumente vorspielen lassen.</li>
-                                <li>Wird der Zielton sauber getroffen, rückt die Melodie automatisch weiter (bei identischen Folgetönen kurz absetzen / neu anstreichen).</li>
+                                <li>Oben siehst du breit die Notation (oder Tabulatur), darunter das Instrument und den Tuner sowie ganz unten die <strong>📊 Durchlauf-Feedback</strong>-Box.</li>
+                                <li><strong>Darstellung umschalten:</strong> Wähle direkt in der Melodie-Leiste zwischen <strong>🎻 Cello + Noten</strong> (Bassschlüssel), <strong>🎸 Gitarre + Tab</strong> (6-saitiges Griffbrett + Tabulatur) und <strong>🎹 Klavier + Noten</strong> (Tastatur + Violin-/Bass-System).</li>
+                                <li>Der aktuelle Zielton leuchtet <strong>kräftig orange</strong>, der <strong>als nächstes erwartete Ton</strong> wird als Vorschau in einem <strong>schwächeren Orange (→)</strong> markiert.</li>
+                                <li>Nach einem kompletten Durchlauf zeigt die Feedback-Box die durchschnittliche Abweichung in <strong>%</strong> sowie die <strong>3 Noten mit der höchsten Abweichung</strong>; sobald Stille herrscht, färben sich alle Punkte/Tasten und Noten nach der Lage-Farblogik (Blau / Grün / Orange / Rot).</li>
+                                <li>In der Übungsauswahl stehen neben Klassik auch rechtefreie Beispiele aus <strong>Pop, Rock, Techno, Filmmusik</strong> und <strong>Memes</strong> bereit; über <strong>🎹 Melodie anhören</strong> spielst du sie mit einem der 6 Instrumente ab.</li>
                             </ul>
                         </div>
                     </div>
@@ -394,7 +465,7 @@
                             <ul>
                                 <li><strong>Per Knopf:</strong> <strong>⏺ Aufnahme starten</strong> startet Mikrofon, Metronom und parallele MIDI- + Audio-Aufnahme sofort.</li>
                                 <li><strong>Freihändig per 4× Klatschen:</strong> 4× gleichmäßig klatschen (im <em>👏 Tap</em>-Modus wird direkt dein Tempo übernommen) → kurzer Bestätigungs-Piep → 1 Takt Einzählen → Aufnahme startet auf der „1“.</li>
-                                <li><strong>Stoppen:</strong> Per <strong>⏹ Aufnahme stoppen</strong>, per <strong>Doppel-Klatsch</strong> oder automatisch nach <strong>2 Takten Stille</strong>. Beim Stoppen der Aufnahme hält das Metronom ebenfalls an.</li>
+                                <li><strong>Stoppen:</strong> Per <strong>⏹ Aufnahme stoppen</strong> oder automatisch nach <strong>2 Takten Stille</strong> (Klatsch-Erkennung und Tap-Tempo sind während aktiver Aufnahme pausiert, um sie nicht versehentlich zu unterbrechen). Beim Stoppen hält das Metronom ebenfalls an.</li>
                             </ul>
                         </div>
 
@@ -403,7 +474,17 @@
                             <ul>
                                 <li><strong>🔊 Audio abspielen:</strong> Spielt deine aufgenommene Original-Mikrofonspur ab.</li>
                                 <li><strong>🎹 MIDI abspielen:</strong> Spielt die erkannten Noten über das gewählte Instrument (<em>Cello, Klavier, Chor, Violine, Orgel, Marimba</em>).</li>
+                                <li><strong>🧹 Auto-Bereinigen:</strong> Entfernt schnelle Oktavsprünge innerhalb gehaltener Töne (untere Oktave bleibt) und zählt zerstückelte Einzelnoten wieder zu einer langen Note zusammen.</li>
                                 <li><strong>💾 In App speichern:</strong> Speichert das Stück unter <em>Aufzeichnungen</em> für den Melodie-Modus; <strong>⬇ .mid</strong> lädt es als MIDI-Datei herunter.</li>
+                            </ul>
+                        </div>
+                        <div class="help-card">
+                            <strong>✏️ Modus „Editor“ & Notenblatt-Export</strong>
+                            <ul>
+                                <li>Übernimmt automatisch die zuletzt im <em>Aufnahme</em>-Modus eingespielte Aufnahme (inkl. Abweichungs-Einfärbung in Blau / Grün / Orange / Rot); du kannst über <strong>📂 Aufnahme laden…</strong> auch jede gespeicherte Übung öffnen.</li>
+                                <li><strong>Bearbeiten per Maus / Touch:</strong> Note antippen, um sie auszuwählen, hoch/runter ziehen ändert die Tonhöhe, links/rechts ziehen verschiebt sie; Tippen auf <strong>×</strong> (oder <strong>🗑 Note</strong> / <em>Entf</em>) löscht sie. Unten gibt es zusätzlich Feinbuttons für Halbton, Position und Notenlänge.</li>
+                                <li><strong>⏺ Anhängen:</strong> Nimmt direkt im Editor weiter auf und hängt die neuen Töne ans Ende der bestehenden Noten an.</li>
+                                <li><strong>Exportieren:</strong> Mit <strong>💾 Speichern</strong> in die App, <strong>⬇ .mid</strong> als MIDI oder <strong>🖼 Notenblatt</strong> als saubere weiße Bilddatei (<code>.png</code>).</li>
                             </ul>
                         </div>
                     </div>
@@ -424,7 +505,7 @@
                         <div class="help-card">
                             <strong>⚙️ Einstellungen & Audio-Diagnose</strong>
                             <ul>
-                                <li>Enthält Audio-Eingang, Mikrofon-Profil (<em>E-Cello / Akustik / Weit</em>), Kammerton (<em>440 / 442 Hz</em>), Erkennungs-Stabilität, Bestätigungston, Klatsch-Empfindlichkeit, <em>.mid</em>-Import sowie <strong>🎙️ Audio-Test</strong> für unkomprimierte WAV-Aufnahmen.</li>
+                                <li>Enthält Audio-Eingang, Mikrofon-Profil (<em>E-Cello / Akustik / Weit</em>), <strong>Stille-Schwellenwert (Rauschfilter)</strong> gegen tiefe Geistertöne bei Stille, Kammerton (<em>440 / 442 Hz</em>), Erkennungs-Stabilität, Bestätigungston, Klatsch-Empfindlichkeit, <em>.mid</em>-Import sowie <strong>🎙️ Audio-Test</strong> für unkomprimierte WAV-Aufnahmen.</li>
                             </ul>
                         </div>
 

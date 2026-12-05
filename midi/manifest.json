@@ -99,6 +99,267 @@
     "maxFret": 6
   },
   {
+    "category": "Pop",
+    "name": "Kanon in D (Pop-Akkordfolge · Public Domain)",
+    "path": "midi/pop/kanon_in_d.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Pop",
+    "name": "4-Akkord Pop-Hook (C–G–Am–F · Frei)",
+    "path": "midi/pop/pop_hook_c_dur.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Rock",
+    "name": "Blues-Rock Riff (A-Moll Pentatonik · Frei)",
+    "path": "midi/rock/blues_rock_riff.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Rock",
+    "name": "Power-Quint Rock-Anthem (E-Moll · Frei)",
+    "path": "midi/rock/power_rock_em.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Techno",
+    "name": "Acid Bassline 135 BPM (A-Moll · Frei)",
+    "path": "midi/techno/acid_bassline.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Techno",
+    "name": "Trance Gate Arpeggio (E-Moll · Frei)",
+    "path": "midi/techno/trance_arpeggio.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 7
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Also sprach Zarathustra (R. Strauss · Public Domain)",
+    "path": "midi/filmmusik/zarathustra.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "In der Halle des Bergkönigs (Grieg · Public Domain)",
+    "path": "midi/filmmusik/bergkoenig.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Dies Irae (Trailer-Motiv · Public Domain)",
+    "path": "midi/filmmusik/dies_irae.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Memes",
+    "name": "Einzug der Gladiatoren (Clown-Meme · Public Domain)",
+    "path": "midi/memes/gladiatoren_meme.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Memes",
+    "name": "Can-Can Hektik-Meme (Offenbach · Public Domain)",
+    "path": "midi/memes/cancan_meme.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Memes",
+    "name": "Wilhelm Tell Galopp-Meme (Rossini · Public Domain)",
+    "path": "midi/memes/wilhelm_tell_meme.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Memes",
+    "name": "Trauermarsch Fail-Meme (Chopin · Public Domain)",
+    "path": "midi/memes/trauermarsch_meme.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Korobeiniki (Traditionell · Russisches Volkslied)",
+    "path": "midi/game/korobeiniki.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Tanz der Zuckerfee (Tschaikowski)",
+    "path": "midi/game/zuckerfee.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Toreador-Marsch (Carmen · Bizet)",
+    "path": "midi/game/toreador.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Mondscheinsonate (1. Satz · Beethoven)",
+    "path": "midi/game/mondscheinsonate.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Eine Nacht auf dem kahlen Berge (Mussorgski)",
+    "path": "midi/game/kahler_berg.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Toccata und Fuge in d-Moll (J. S. Bach)",
+    "path": "midi/game/toccata_dm.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Csikós Post (Hermann Necke)",
+    "path": "midi/game/csikos_post.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Game-Musik",
+    "name": "Can-Can (Orpheus in der Unterwelt · Offenbach)",
+    "path": "midi/game/cancan.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Präludium (Cello-Suite Nr. 1, BWV 1007 · Bach)",
+    "path": "midi/klassik/cello_suite_1_praeludium.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Menuett in G (Anna Magdalena Bach / Petzold)",
+    "path": "midi/klassik/menuett_g_dur.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Der Schwan (Karneval der Tiere · Saint-Saëns)",
+    "path": "midi/klassik/der_schwan.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Largo (Aus der Neuen Welt · Dvořák)",
+    "path": "midi/klassik/largo_neue_welt.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Barcarolle (Hoffmanns Erzählungen · Offenbach)",
+    "path": "midi/klassik/barcarolle.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Bourrée (Wassermusik · Händel)",
+    "path": "midi/klassik/wassermusik_bourree.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Morgen kommt der Weihnachtsmann (Traditionell)",
+    "path": "midi/klassik/morgen_kommt_weihnachtsmann.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Klassik (Cello)",
+    "name": "Bruder Jakob (Traditionell)",
+    "path": "midi/klassik/bruder_jakob.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
     "category": "Aufzeichnungen",
     "name": "Meine Übung 1",
     "path": "midi/aufzeichnungen/meine_übung_1.mid",

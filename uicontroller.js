@@ -11,6 +11,13 @@ export class UIController {
         btnStart.addEventListener('click', () => this.cb.onToggleAudio(selectInput.value));
         selectInput.addEventListener('change', () => this.cb.onChangeAudioInput(selectInput.value));
 
+        const selectMicMode = document.getElementById('selectMicMode');
+        if (selectMicMode) {
+            selectMicMode.addEventListener('change', (e) => {
+                this.cb.onChangeMicProfile(e.target.value);
+            });
+        }
+        
         const btnBeep = document.getElementById('btnToggleBeep');
         if (btnBeep) {
             btnBeep.addEventListener('click', () => {

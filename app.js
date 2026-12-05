@@ -86,6 +86,8 @@ class CelloApp {
         this.teacherQuickAssignStudentId = null;
         this.deviceMode = 'desktop';
         this.playedInstrument = 'cello';
+        this.keepAwakeEnabled = true;
+        this.wakeLockSentinel = null;
         this.awaitingInitialDeviceChoice = false;
         this.editorBpm = 80;
         this.editorTitle = 'Meine Aufnahme';
@@ -312,7 +314,8 @@ class CelloApp {
             onSelectDeviceMode: (mode) => this.selectDeviceMode(mode),
             onToggleDeviceMode: () => this.selectDeviceMode(this.deviceMode === 'mobile' ? 'desktop' : 'mobile'),
             onSelectPlayedInstrument: (inst) => this.selectPlayedInstrument(inst),
-            onConfirmStartupSetup: (dev, inst) => this.confirmStartupSetup(dev, inst),
+            onConfirmStartupSetup: (dev, inst, keepAwake) => this.confirmStartupSetup(dev, inst, keepAwake),
+            onToggleKeepAwake: () => this.toggleKeepAwake(),
             onOpenMobileMenu: () => this.openMobileMenu(),
             onOpenProfileModal: () => this.openProfileModal(true),
             onCloseProfileModal: () => {
@@ -386,8 +389,48 @@ class CelloApp {
                     this.ui.resetDisplay();
                     this.ui.setTargetHint('Mikrofon nach Hintergrundpause getrennt – bitte neu starten');
                 }
+                this.syncWakeLock();
             }
         });
+    }
+
+    async syncWakeLock() {
+        const shouldHold = Boolean(this.audioEngine.isRunning && this.keepAwakeEnabled);
+        if (!shouldHold) {
+            if (this.wakeLockSentinel) {
+                try { await this.wakeLockSentinel.release(); } catch (_) {}
+                this.wakeLockSentinel = null;
+            }
+            const msg = this.keepAwakeEnabled
+                ? 'Bereit – aktiv, sobald Mikrofon läuft'
+                : 'Normale Display-Sperre des Geräts aktiv';
+            this.ui.updateKeepAwakeUI(this.keepAwakeEnabled, msg);
+            return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+            try {
+                if (!this.wakeLockSentinel) {
+                    this.wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    this.wakeLockSentinel.addEventListener('release', () => {
+                        this.wakeLockSentinel = null;
+                        if (!this.audioEngine.isRunning || !this.keepAwakeEnabled) {
+                            this.ui.updateKeepAwakeUI(this.keepAwakeEnabled, 'Display-Sperre wieder freigegeben');
+                        }
+                    });
+                }
+                this.ui.updateKeepAwakeUI(true, '🔆 Display-Sperre bei aktivem Mikro deaktiviert');
+            } catch (err) {
+                this.wakeLockSentinel = null;
+                this.ui.updateKeepAwakeUI(true, 'Hinweis: Wake Lock vom System blockiert (z. B. Stromsparmodus)');
+            }
+        } else {
+            this.ui.updateKeepAwakeUI(true, 'Hinweis: Screen Wake Lock benötigt Safari 16.4+ / Chrome');
+        }
+    }
+
+    async toggleKeepAwake() {
+        this.keepAwakeEnabled = this.profileStore.setKeepAwake(!this.keepAwakeEnabled);
+        await this.syncWakeLock();
     }
 
     ensureAllAudioResumed() {
@@ -426,6 +469,8 @@ class CelloApp {
         this.syncClapSuppression();
         this.deviceMode = this.profileStore.getDeviceMode();
         this.playedInstrument = this.profileStore.getPlayedInstrument();
+        this.keepAwakeEnabled = this.profileStore.getKeepAwake();
+        await this.syncWakeLock();
         this.applyInstrumentSetup(this.playedInstrument, { skipRoute: true });
         this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
         this.syncProfileUI();
@@ -437,11 +482,13 @@ class CelloApp {
             alert('Hinweis: Bitte zuerst "python generate_midis.py" im Projektordner ausführen.');
         }
 
-        if (!this.profileStore.hasDeviceMode() || !this.profileStore.hasPlayedInstrument()) {
+        if (!this.profileStore.hasDeviceMode() || !this.profileStore.hasPlayedInstrument() || !this.profileStore.hasKeepAwakePref()) {
             const devRadio = document.querySelector(`input[name="startupDevice"][value="${this.deviceMode}"]`);
             if (devRadio) devRadio.checked = true;
             const instRadio = document.querySelector(`input[name="startupInstrument"][value="${this.playedInstrument}"]`);
             if (instRadio) instRadio.checked = true;
+            const awakeRadio = document.querySelector(`input[name="startupKeepAwake"][value="${this.keepAwakeEnabled ? 'yes' : 'no'}"]`);
+            if (awakeRadio) awakeRadio.checked = true;
             this.awaitingInitialDeviceChoice = true;
             this.ui.setModalOpen('deviceModal', true);
             return;
@@ -454,9 +501,11 @@ class CelloApp {
         }
     }
 
-    async confirmStartupSetup(deviceMode = 'desktop', playedInstrument = 'cello') {
+    async confirmStartupSetup(deviceMode = 'desktop', playedInstrument = 'cello', keepAwake = true) {
         this.deviceMode = this.profileStore.setDeviceMode(deviceMode);
         this.playedInstrument = this.profileStore.setPlayedInstrument(playedInstrument);
+        this.keepAwakeEnabled = this.profileStore.setKeepAwake(keepAwake);
+        await this.syncWakeLock();
         this.ui.setModalOpen('deviceModal', false);
         await this.selectDefaultExerciseForInstrument(this.playedInstrument, { preserveMode: true });
         this.applyInstrumentSetup(this.playedInstrument, { skipRoute: true });
@@ -1153,6 +1202,7 @@ class CelloApp {
                 await this.audioEngine.start(selectInput.value || deviceId);
                 this.rollingAudio.attach(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
                 this.ui.setAudioButtonState(true);
+                this.syncWakeLock();
                 this.updateBeginnerGuide();
                 if (this.mode === 'melody' && !this.melodyRunFinished) {
                     this.armEarNoteWaitTimer();
@@ -1176,6 +1226,7 @@ class CelloApp {
             this.midiOut.panic();
             this.audioEngine.stop();
             this.ui.setAudioButtonState(false);
+            this.syncWakeLock();
             this.ui.resetDisplay();
             this.updateBeginnerGuide();
             this.renderVisuals();

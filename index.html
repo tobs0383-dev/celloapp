@@ -606,7 +606,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.18.5</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.19.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -715,6 +715,12 @@
                         <option value="guitar">🎸 Gitarre (Standard-Tuning)</option>
                         <option value="piano">🎹 Klavier</option>
                     </select>
+                </div>
+
+                <div class="setting-item">
+                    <span>Display bei aktivem Mikro anlassen (iPad/iPhone)</span>
+                    <button type="button" id="btnToggleKeepAwake" class="btn-secondary active" title="Deaktiviert die automatische Display-Sperre, solange das Mikrofon läuft">🔆 Display an: AN</button>
+                    <span id="wakeLockStatusText" class="feedback-audio-status">Bereit – aktiv bei laufendem Mikrofon</span>
                 </div>
 
                 <div class="setting-item">
@@ -1012,6 +1018,25 @@
                 </label>
             </div>
 
+            <p class="profile-intro-text" style="margin-top: 4px;">
+                <strong>3. Soll das Display beim Üben (iPad / iPhone / Handy) anbleiben?</strong>
+            </p>
+            <div class="device-choice-grid">
+                <label class="device-choice-card" id="cardStartupAwakeYes">
+                    <input type="radio" name="startupKeepAwake" value="yes" checked>
+                    <div class="instrument-choice-head">
+                        <strong class="device-choice-title">🔆 Display anlassen</strong>
+                        <span class="recommended-pill">Empfohlen</span>
+                    </div>
+                    <span class="device-choice-desc">Verhindert Display-Sperre bei aktivem Mikrofon.</span>
+                </label>
+                <label class="device-choice-card" id="cardStartupAwakeNo">
+                    <input type="radio" name="startupKeepAwake" value="no">
+                    <strong class="device-choice-title">🔒 Normale Sperre</strong>
+                    <span class="device-choice-desc">Display schaltet gemäß Geräte-Timer aus.</span>
+                </label>
+            </div>
+
             <div class="tutorial-footer">
                 <button type="button" id="btnConfirmStartupSetup" class="btn-primary">✅ Weiter</button>
             </div>
@@ -1056,6 +1081,7 @@
                 <span class="mobile-menu-label">⚙️ Display, Profil &amp; Einstellungen</span>
                 <div class="mobile-menu-actions-grid">
                     <button type="button" id="btnMenuSwitchDesktop" class="btn-secondary btn-compact">💻 Zu iPad/PC wechseln</button>
+                    <button type="button" id="btnMenuKeepAwake" class="btn-secondary btn-compact active">🔆 Display an: AN</button>
                     <button type="button" id="btnMenuOpenProfile" class="btn-secondary btn-compact">👤 Profil / Rolle</button>
                     <button type="button" id="btnMenuOpenSettings" class="btn-secondary btn-compact">⚙️ Einstellungen</button>
                     <button type="button" id="btnMenuShowTutorial" class="btn-secondary btn-compact">🎓 Modus-Anleitung</button>

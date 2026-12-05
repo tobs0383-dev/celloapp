@@ -705,8 +705,11 @@ export class UIController {
         bindClick('btnConfirmStartupSetup', () => {
             const dev = document.querySelector('input[name="startupDevice"]:checked')?.value || 'desktop';
             const inst = document.querySelector('input[name="startupInstrument"]:checked')?.value || 'cello';
-            this.cb.onConfirmStartupSetup(dev, inst);
+            const keepAwake = (document.querySelector('input[name="startupKeepAwake"]:checked')?.value || 'yes') === 'yes';
+            this.cb.onConfirmStartupSetup(dev, inst, keepAwake);
         });
+        bindClick('btnToggleKeepAwake', () => this.cb.onToggleKeepAwake());
+        bindClick('btnMenuKeepAwake', () => this.cb.onToggleKeepAwake());
 
         bindClick('btnMobileMenu', () => this.cb.onOpenMobileMenu());
         bindClick('btnCloseMobileMenu', () => this.setModalOpen('mobileMenuModal', false));
@@ -962,6 +965,24 @@ export class UIController {
         if (!btn) return;
         btn.textContent = enabled ? '〰️ Vibrato-Glättung: AN' : '〰️ Vibrato-Glättung: AUS';
         btn.classList.toggle('active', enabled);
+    }
+
+    updateKeepAwakeUI(enabled, statusText = null) {
+        const btnSet = document.getElementById('btnToggleKeepAwake');
+        const btnMenu = document.getElementById('btnMenuKeepAwake');
+        const stEl = document.getElementById('wakeLockStatusText');
+        const label = enabled ? '🔆 Display an: AN' : '🔒 Display an: AUS';
+        if (btnSet) {
+            btnSet.textContent = label;
+            btnSet.classList.toggle('active', Boolean(enabled));
+        }
+        if (btnMenu) {
+            btnMenu.textContent = label;
+            btnMenu.classList.toggle('active', Boolean(enabled));
+        }
+        if (stEl && statusText !== null) {
+            stEl.textContent = statusText;
+        }
     }
 
     renderTunerStrings(playedInstrument = 'cello', refFreq = 442) {

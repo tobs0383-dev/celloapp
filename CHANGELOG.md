@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.19.0] – 2026-12-05
+### Hinzugefügt
+- **Display dauerhaft anlassen bei aktivem Mikrofon (Screen Wake Lock für iPad / iPhone / Handy):**
+  - Fragt beim App-Start im Setup-Dialog ab, ob das Display während des Übens aktiv bleiben soll (**`🔆 Display anlassen [Empfohlen]`** vs. **`🔒 Normale Sperre`**).
+  - Aktiviert `navigator.wakeLock.request('screen')` automatisch, sobald das Mikrofon läuft (inkl. Re-Aktivierung bei Rückkehr in den Tab), und gibt die Display-Sperre beim Stoppen des Mikrofons wieder frei.
+  - Jederzeit umschaltbar unter **`⚙️ Einstellungen`** (`#btnToggleKeepAwake`) und im **`☰ Menü`** (`#btnMenuKeepAwake`).
+
 ## [1.18.5] – 2026-12-05
 ### Verbessert
 - **Handy-Kopfzeile im Melodie- & Stimmgerät-Modus:** Das blau hinterlegte Modus-Badge neben dem Mikrofon-Button wurde entfernt und **`☰ Menü`** fest rechts gegenüber von **`🎤 Mikrofon starten`** positioniert, sodass er auch auf schmalen Handy-Displays (`390 px`) im Melodie-Modus jederzeit direkt erreichbar bleibt.

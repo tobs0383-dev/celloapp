@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cello-coach-v52';
+const CACHE_NAME = 'cello-coach-v53';
 
 const CORE_ASSETS = Array.of(
     './index.html',

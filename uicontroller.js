@@ -210,12 +210,15 @@ export class UIController {
             btnEarDisable.addEventListener('click', () => this.cb.onDisableEarMode());
         }
 
-        document.querySelectorAll('.tuner-string-card').forEach(card => {
-            card.addEventListener('click', () => {
+        const tunerPanel = document.getElementById('tunerStringsPanel');
+        if (tunerPanel) {
+            tunerPanel.addEventListener('click', (e) => {
+                const card = e.target.closest('.tuner-string-card');
+                if (!card) return;
                 const midi = Number(card.dataset.stringMidi);
                 if (midi) this.cb.onPlayReferenceString(midi);
             });
-        });
+        }
 
         const selectMidiInst = document.getElementById('selectMidiInstrument');
         const selectMelodyInst = document.getElementById('selectMelodyInstrument');
@@ -691,6 +694,78 @@ export class UIController {
         if (selectDeviceMode) {
             selectDeviceMode.addEventListener('change', (e) => this.cb.onSelectDeviceMode(e.target.value));
         }
+
+        const bindInstSelect = (id) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', (e) => this.cb.onSelectPlayedInstrument(e.target.value));
+        };
+        bindInstSelect('selectPlayedInstrumentTop');
+        bindInstSelect('selectPlayedInstrument');
+
+        bindClick('btnConfirmStartupSetup', () => {
+            const dev = document.querySelector('input[name="startupDevice"]:checked')?.value || 'desktop';
+            const inst = document.querySelector('input[name="startupInstrument"]:checked')?.value || 'cello';
+            this.cb.onConfirmStartupSetup(dev, inst);
+        });
+
+        bindClick('btnMobileMenu', () => this.cb.onOpenMobileMenu());
+        bindClick('btnCloseMobileMenu', () => this.setModalOpen('mobileMenuModal', false));
+        const mobileMenuModal = document.getElementById('mobileMenuModal');
+        if (mobileMenuModal) {
+            mobileMenuModal.addEventListener('click', (e) => {
+                if (e.target === mobileMenuModal) this.setModalOpen('mobileMenuModal', false);
+            });
+        }
+
+        document.querySelectorAll('.btn-menu-inst').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (this.cb.onSelectPlayedInstrument) this.cb.onSelectPlayedInstrument(btn.dataset.inst);
+            });
+        });
+
+        bindClick('btnMenuMetronome', () => {
+            const btnM = document.getElementById('btnMetronome');
+            if (btnM) btnM.click();
+        });
+        bindClick('btnMenuMetronomeStyle', () => {
+            const btnS = document.getElementById('btnMetronomeStyle');
+            if (btnS) btnS.click();
+        });
+        const inputMenuBpm = document.getElementById('inputMenuBpm');
+        if (inputMenuBpm) {
+            inputMenuBpm.addEventListener('change', (e) => {
+                const val = Math.max(30, Math.min(240, Number(e.target.value) || 80));
+                const inputBpm = document.getElementById('inputBpm');
+                if (inputBpm) inputBpm.value = val;
+                this.cb.onChangeBpm(val);
+            });
+        }
+        bindClick('btnMenuPlayBuffer', () => this.cb.onToggleBufferedAudio());
+        bindClick('btnMenuSwitchDesktop', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.cb.onSelectDeviceMode('desktop');
+        });
+        bindClick('btnMenuOpenProfile', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.cb.onOpenProfileModal();
+        });
+        bindClick('btnMenuOpenSettings', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.setModalOpen('settingsModal', true);
+        });
+        bindClick('btnMenuShowTutorial', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.cb.onOpenModeTutorial();
+        });
+        bindClick('btnMenuOpenFeedback', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.cb.onOpenFeedback();
+        });
+        bindClick('btnMenuOpenHelp', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.setHelpTab('first-steps');
+            this.setModalOpen('helpModal', true);
+        });
     }
 
     setAudioButtonState(isRunning) {
@@ -701,9 +776,15 @@ export class UIController {
 
     setMetronomeButtonState(isRunning) {
         const btnMetronome = document.getElementById('btnMetronome');
-        if (!btnMetronome) return;
-        btnMetronome.textContent = isRunning ? '⏹ Stop' : '⏱ Metronom';
-        btnMetronome.classList.toggle('active', isRunning);
+        if (btnMetronome) {
+            btnMetronome.textContent = isRunning ? '⏹ Stop' : '⏱ Metronom';
+            btnMetronome.classList.toggle('active', isRunning);
+        }
+        const btnMenuM = document.getElementById('btnMenuMetronome');
+        if (btnMenuM) {
+            btnMenuM.textContent = isRunning ? '⏹ Stopp' : '⏱ Metronom';
+            btnMenuM.classList.toggle('active', isRunning);
+        }
     }
 
     setTempoModeSuppressed(suppressed, tempoMode = 'tap') {
@@ -723,6 +804,8 @@ export class UIController {
     setBpmValue(bpm) {
         const inputBpm = document.getElementById('inputBpm');
         if (inputBpm) inputBpm.value = bpm;
+        const inputMenuBpm = document.getElementById('inputMenuBpm');
+        if (inputMenuBpm) inputMenuBpm.value = bpm;
     }
 
     setRecordState(isRecording, statusText) {
@@ -881,8 +964,77 @@ export class UIController {
         btn.classList.toggle('active', enabled);
     }
 
+    renderTunerStrings(playedInstrument = 'cello', refFreq = 442) {
+        const panel = document.getElementById('tunerStringsPanel');
+        if (!panel) return;
+        const specs = playedInstrument === 'guitar'
+            ? Array.of(
+                { name: 'E2 · Tiefe E', midi: 40 },
+                { name: 'A2 · A-Saite', midi: 45 },
+                { name: 'D3 · D-Saite', midi: 50 },
+                { name: 'G3 · G-Saite', midi: 55 },
+                { name: 'H3 · H-Saite', midi: 59 },
+                { name: 'E4 · Hohe e', midi: 64 }
+            )
+            : (playedInstrument === 'piano'
+                ? new Array()
+                : Array.of(
+                    { name: 'C-Saite · C2', midi: 36 },
+                    { name: 'G-Saite · G2', midi: 43 },
+                    { name: 'D-Saite · D3', midi: 50 },
+                    { name: 'A-Saite · A3', midi: 57 }
+                ));
+
+        this.activeTunerMidis = specs.map(s => s.midi);
+        panel.classList.toggle('is-guitar-tuner', playedInstrument === 'guitar');
+        panel.replaceChildren();
+
+        specs.forEach(sp => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tuner-string-card';
+            btn.dataset.stringMidi = String(sp.midi);
+            btn.title = `Klicken für Referenzton ${sp.name}`;
+
+            const head = document.createElement('div');
+            head.className = 'tuner-string-head';
+            const nm = document.createElement('span');
+            nm.className = 'tuner-string-name';
+            nm.textContent = sp.name;
+            const hz = document.createElement('span');
+            hz.className = 'tuner-string-hz';
+            hz.dataset.stringHz = String(sp.midi);
+            const freqVal = (refFreq * Math.pow(2, (sp.midi - 69) / 12)).toFixed(1).replace('.', ',');
+            hz.textContent = `${freqVal} Hz`;
+            head.appendChild(nm);
+            head.appendChild(hz);
+
+            const meter = document.createElement('div');
+            meter.className = 'tuner-string-meter';
+            const mark = document.createElement('div');
+            mark.className = 'tuner-string-center-mark';
+            const ind = document.createElement('div');
+            ind.className = 'tuner-string-indicator';
+            ind.dataset.stringIndicator = String(sp.midi);
+            meter.appendChild(mark);
+            meter.appendChild(ind);
+
+            const st = document.createElement('div');
+            st.className = 'tuner-string-status';
+            st.dataset.stringStatus = String(sp.midi);
+            st.textContent = 'Tippen = Referenzton';
+
+            btn.appendChild(head);
+            btn.appendChild(meter);
+            btn.appendChild(st);
+            panel.appendChild(btn);
+        });
+    }
+
     updateTunerStringsPanel({ refFreq = 442, detectedMidi = null, cents = 0, tunedMap = {} } = {}) {
-        const stringMidis = Array.of(36, 43, 50, 57);
+        const stringMidis = this.activeTunerMidis && this.activeTunerMidis.length > 0
+            ? this.activeTunerMidis
+            : Array.of(36, 43, 50, 57);
         for (const m of stringMidis) {
             const hzEl = document.querySelector(`[data-string-hz="${m}"]`);
             if (hzEl) {
@@ -934,10 +1086,17 @@ export class UIController {
 
     setBufferedAudioState(hasAudio, isPlaying) {
         const btn = document.getElementById('btnPlayBufferedAudio');
-        if (!btn) return;
-        btn.disabled = !hasAudio && !isPlaying;
-        btn.textContent = isPlaying ? '⏹ Stopp' : '🔊 Anhören';
-        btn.classList.toggle('active', isPlaying);
+        if (btn) {
+            btn.disabled = !hasAudio && !isPlaying;
+            btn.textContent = isPlaying ? '⏹ Stopp' : '🔊 Anhören';
+            btn.classList.toggle('active', isPlaying);
+        }
+        const btnMenu = document.getElementById('btnMenuPlayBuffer');
+        if (btnMenu) {
+            btnMenu.disabled = !hasAudio && !isPlaying;
+            btnMenu.textContent = isPlaying ? '⏹ Stopp' : '🔊 Anhören';
+            btnMenu.classList.toggle('active', isPlaying);
+        }
     }
 
     setFeedbackBufferAvailable(hasAudio) {
@@ -1694,6 +1853,78 @@ export class UIController {
             btn.classList.toggle('active', isDrums);
         }
         if (sel) sel.classList.toggle('hidden', !isDrums);
+        const btnMenu = document.getElementById('btnMenuMetronomeStyle');
+        if (btnMenu) {
+            btnMenu.textContent = isDrums ? '🥁 Drums' : '⏱ Klick';
+            btnMenu.classList.toggle('active', isDrums);
+        }
+    }
+
+    updateInstrumentAndModeVisibility({ playedInstrument = 'cello', role = 'student', mode = 'tuner', profileName = 'Profil', onSelectMode = null } = {}) {
+        const selTop = document.getElementById('selectPlayedInstrumentTop');
+        const selSet = document.getElementById('selectPlayedInstrument');
+        if (selTop) selTop.value = playedInstrument;
+        if (selSet) selSet.value = playedInstrument;
+
+        const isTeacher = (role === 'teacher');
+        const toggleTab = (id, visible) => {
+            const inp = document.getElementById(id);
+            const lbl = document.querySelector(`label[for="${id}"]`);
+            if (inp) inp.classList.toggle('hidden', !visible);
+            if (lbl) lbl.classList.toggle('hidden', !visible);
+        };
+        toggleTab('modeTuner', playedInstrument !== 'piano');
+        toggleTab('modePosition', playedInstrument === 'cello');
+        toggleTab('modeTeacher', isTeacher);
+
+        document.querySelectorAll('.btn-menu-inst').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.inst === playedInstrument);
+        });
+
+        const modeDefs = Array.of(
+            { id: 'tuner', label: playedInstrument === 'guitar' ? '🎸 Gitarren-Tuner' : '🎚 Stimmgerät', show: playedInstrument !== 'piano', tag: '' },
+            { id: 'position', label: '🎯 Intonation', show: playedInstrument === 'cello', tag: '' },
+            { id: 'melody', label: '🎵 Melodie', show: true, tag: '' },
+            { id: 'record', label: '⏺ Aufnahme', show: true, tag: 'iPad/PC' },
+            { id: 'editor', label: '✏️ Editor', show: true, tag: 'iPad/PC' },
+            { id: 'audiomidi', label: '🎛 Audio→MIDI', show: true, tag: 'iPad/PC' },
+            { id: 'progress', label: '📊 Fortschritt', show: true, tag: 'iPad/PC' },
+            { id: 'teacher', label: '👩‍🏫 Lehrer', show: isTeacher, tag: 'iPad/PC' }
+        );
+
+        const activeDef = modeDefs.find(m => m.id === mode);
+        const pill = document.getElementById('mobileActiveModeBadge');
+        if (pill && activeDef) pill.textContent = activeDef.label;
+
+        const sub = document.getElementById('mobileMenuSubtitle');
+        if (sub) {
+            const instLabel = playedInstrument === 'guitar' ? '🎸 Gitarre' : (playedInstrument === 'piano' ? '🎹 Klavier' : '🎻 Cello');
+            sub.textContent = `👤 ${profileName} · ${instLabel}`;
+        }
+
+        const list = document.getElementById('mobileMenuModesList');
+        if (!list) return;
+        list.replaceChildren();
+        modeDefs.filter(m => m.show).forEach(m => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `btn-secondary btn-compact btn-menu-mode${m.id === mode ? ' active' : ''}`;
+            btn.dataset.mobileMode = m.id;
+            const spanLbl = document.createElement('span');
+            spanLbl.textContent = m.label;
+            btn.appendChild(spanLbl);
+            if (m.tag) {
+                const tagEl = document.createElement('span');
+                tagEl.className = 'menu-mode-tag';
+                tagEl.textContent = m.tag;
+                btn.appendChild(tagEl);
+            }
+            btn.addEventListener('click', () => {
+                this.setModalOpen('mobileMenuModal', false);
+                if (onSelectMode) onSelectMode(m.id);
+            });
+            list.appendChild(btn);
+        });
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {

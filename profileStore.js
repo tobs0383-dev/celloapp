@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'cello_profiles_v1';
 const LEGACY_PROGRESS_KEY = 'cello_melody_progress_v1';
 const DEVICE_MODE_KEY = 'cello_device_mode_v1';
+const INSTRUMENT_KEY = 'cello_played_instrument_v1';
 
 export class ProfileStore {
     constructor() {
@@ -28,6 +29,31 @@ export class ProfileStore {
         const clean = mode === 'mobile' ? 'mobile' : 'desktop';
         try {
             localStorage.setItem(DEVICE_MODE_KEY, clean);
+        } catch (_) {}
+        return clean;
+    }
+
+    hasPlayedInstrument() {
+        try {
+            const val = localStorage.getItem(INSTRUMENT_KEY);
+            return val === 'cello' || val === 'guitar' || val === 'piano';
+        } catch (_) {
+            return false;
+        }
+    }
+
+    getPlayedInstrument() {
+        try {
+            const val = localStorage.getItem(INSTRUMENT_KEY);
+            if (val === 'cello' || val === 'guitar' || val === 'piano') return val;
+        } catch (_) {}
+        return 'cello';
+    }
+
+    setPlayedInstrument(inst) {
+        const clean = (inst === 'guitar' || inst === 'piano') ? inst : 'cello';
+        try {
+            localStorage.setItem(INSTRUMENT_KEY, clean);
         } catch (_) {}
         return clean;
     }

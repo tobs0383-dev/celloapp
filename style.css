@@ -961,6 +961,18 @@ canvas {
     z-index: 1000;
 }
 
+#tutorialModal {
+    z-index: 1200;
+}
+
+#settingsModal,
+#feedbackModal,
+#helpModal,
+#profileModal,
+#changelogModal {
+    z-index: 1100;
+}
+
 .modal-card {
     width: 100%;
     max-width: 560px;
@@ -2673,6 +2685,197 @@ canvas {
     border-color: #3b82f6;
     background: rgba(59, 130, 246, 0.12);
     transform: translateY(-1px);
+}
+
+.device-choice-card input[type="radio"],
+.instrument-choice-card input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.device-choice-card:has(input:checked),
+.instrument-choice-card:has(input:checked) {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.16);
+}
+
+.instrument-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.instrument-choice-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    background: #121417;
+    border: 2px solid #2d333b;
+    border-radius: 12px;
+    padding: 11px;
+    cursor: pointer;
+    color: var(--text-main);
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.instrument-choice-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.recommended-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+}
+
+.mobile-active-mode-badge,
+.btn-mobile-menu {
+    display: none;
+}
+
+.mobile-active-mode-badge {
+    font-size: 12px;
+    font-weight: 700;
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 8px;
+    padding: 4px 8px;
+    white-space: nowrap;
+}
+
+/* Handy Topbar: Modus-Reiter und Nebenkontrollen ins ☰ Menü verlegen */
+body.device-mobile .mode-switch,
+body.device-mobile .metronome-box,
+body.device-mobile #btnPlayBufferedAudio,
+body.device-mobile #selectPlayedInstrumentTop,
+body.device-mobile #btnToggleDeviceMode,
+body.device-mobile #btnOpenProfile,
+body.device-mobile #btnOpenFeedback,
+body.device-mobile #btnOpenSettings,
+body.device-mobile #btnOpenHelp {
+    display: none !important;
+}
+
+body.device-mobile .mobile-active-mode-badge,
+body.device-mobile .btn-mobile-menu {
+    display: inline-flex;
+    align-items: center;
+}
+
+body.device-mobile.mode-tuner-active #selectExercise {
+    display: none !important;
+}
+
+body.device-mobile .top-bar {
+    padding: 8px 10px;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+/* Gitarren-Tuner 6 Saiten sauber anordnen */
+.tuner-strings-panel.is-guitar-tuner {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body.device-mobile .app-container.mode-tuner .tuner-strings-panel.is-guitar-tuner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Handy-Menü Struktur */
+.mobile-menu-card {
+    max-width: 520px;
+    gap: 14px;
+}
+
+.mobile-menu-section {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.mobile-menu-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.mobile-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.btn-menu-mode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    text-align: left;
+}
+
+.menu-mode-tag {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.mobile-menu-inst-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.mobile-menu-tools-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.menu-bpm-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 7px;
+    padding: 3px 7px;
+}
+
+.menu-bpm-label input {
+    width: 52px;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.mobile-menu-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+
+@media (max-width: 600px) {
+    .instrument-choice-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .device-choice-icon {

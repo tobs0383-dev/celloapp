@@ -416,6 +416,22 @@
     "noteCount": 27
   },
   {
+    "category": "Melodien",
+    "name": "Für Elise (Beethoven · Public Domain)",
+    "path": "midi/melodien/fuer_elise.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6,
+    "bpm": 116,
+    "difficulty": 2,
+    "difficultyLabel": "Mittel",
+    "difficultyScore": 55,
+    "uniqueNotes": 9,
+    "stringsUsed": 1,
+    "noteCount": 35
+  },
+  {
     "category": "Pop",
     "name": "Kanon in D (Pop-Akkordfolge · Public Domain)",
     "path": "midi/pop/kanon_in_d.mid",
@@ -478,6 +494,22 @@
     "uniqueNotes": 4,
     "stringsUsed": 2,
     "noteCount": 12
+  },
+  {
+    "category": "Rock",
+    "name": "Blues Pentatonik in A",
+    "path": "midi/rock/blues_pentatonik_a.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 0,
+    "maxFret": 5,
+    "bpm": 96,
+    "difficulty": 3,
+    "difficultyLabel": "Fortgeschritten",
+    "difficultyScore": 69,
+    "uniqueNotes": 13,
+    "stringsUsed": 3,
+    "noteCount": 13
   },
   {
     "category": "Techno",

@@ -83,6 +83,20 @@ exercises = [
     # MELODIEN (KLASSIK / TRADITIONAL)
     {"category": "Melodien", "name": "Alle meine Entchen", "path": "midi/melodien/alle_meine_entchen.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 100, "notes": [48, 50, 52, 53, 55, 55, 57, 57, 57, 57, 55, 57, 57, 57, 57, 55, 53, 53, 53, 53, 52, 52, 55, 55, 55, 55, 48]},
     {"category": "Melodien", "name": "Ode an die Freude (Beethoven)", "path": "midi/melodien/ode_an_die_freude.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 100, "notes": [52, 52, 53, 55, 55, 53, 52, 50, 48, 48, 50, 52, 52, 50, 50, 52, 52, 53, 55, 55, 53, 52, 50, 48, 48, 50, 52, 50, 48, 48]},
+    {
+        "category": "Melodien",
+        "name": "Für Elise (Beethoven · Public Domain)",
+        "path": "midi/melodien/fuer_elise.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 116,
+        "notes": [
+            (76, 0.5), (75, 0.5), (76, 0.5), (75, 0.5), (76, 0.5), (71, 0.5), (74, 0.5), (72, 0.5), (69, 1.5),
+            (60, 0.5), (64, 0.5), (69, 0.5), (71, 1.5),
+            (64, 0.5), (68, 0.5), (71, 0.5), (72, 1.5),
+            (64, 0.5), (76, 0.5), (75, 0.5), (76, 0.5), (75, 0.5), (76, 0.5), (71, 0.5), (74, 0.5), (72, 0.5), (69, 1.5),
+            (60, 0.5), (64, 0.5), (69, 0.5), (71, 1.5),
+            (64, 0.5), (72, 0.5), (71, 0.5), (69, 2.0)
+        ]
+    },
 
     # POP (Rechtefrei / Public Domain)
     {
@@ -110,6 +124,13 @@ exercises = [
     },
 
     # ROCK (Rechtefreie Stil-Riffs)
+    {
+        "category": "Rock",
+        "name": "Blues Pentatonik in A",
+        "path": "midi/rock/blues_pentatonik_a.mid",
+        "mode": "melody", "pos": 1, "minFret": 0, "maxFret": 5, "bpm": 96,
+        "notes": [45, 48, 50, 51, 52, 55, 57, 60, 62, 63, 64, 67, 69]
+    },
     {
         "category": "Rock",
         "name": "Blues-Rock Riff (A-Moll Pentatonik · Frei)",

@@ -85,6 +85,7 @@ class CelloApp {
         this.viewingProgressProfileId = null;
         this.teacherQuickAssignStudentId = null;
         this.deviceMode = 'desktop';
+        this.playedInstrument = 'cello';
         this.awaitingInitialDeviceChoice = false;
         this.editorBpm = 80;
         this.editorTitle = 'Meine Aufnahme';
@@ -310,6 +311,9 @@ class CelloApp {
             onTeacherAddStudent: () => this.teacherAddStudentPrompt(),
             onSelectDeviceMode: (mode) => this.selectDeviceMode(mode),
             onToggleDeviceMode: () => this.selectDeviceMode(this.deviceMode === 'mobile' ? 'desktop' : 'mobile'),
+            onSelectPlayedInstrument: (inst) => this.selectPlayedInstrument(inst),
+            onConfirmStartupSetup: (dev, inst) => this.confirmStartupSetup(dev, inst),
+            onOpenMobileMenu: () => this.openMobileMenu(),
             onOpenProfileModal: () => this.openProfileModal(true),
             onCloseProfileModal: () => {
                 if (this.profileStore.hasActiveProfile()) {
@@ -421,17 +425,23 @@ class CelloApp {
         this.versionChecker.start();
         this.syncClapSuppression();
         this.deviceMode = this.profileStore.getDeviceMode();
+        this.playedInstrument = this.profileStore.getPlayedInstrument();
+        this.applyInstrumentSetup(this.playedInstrument, { skipRoute: true });
         this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
         this.syncProfileUI();
         try {
             const manifest = await this.midiHandler.loadManifest();
             this.ui.populateExercises(manifest);
-            if (manifest.length > 0) await this.loadManifestEntry(manifest[0], { preserveMode: true });
+            await this.selectDefaultExerciseForInstrument(this.playedInstrument, { preserveMode: true });
         } catch (err) {
             alert('Hinweis: Bitte zuerst "python generate_midis.py" im Projektordner ausführen.');
         }
 
-        if (!this.profileStore.hasDeviceMode()) {
+        if (!this.profileStore.hasDeviceMode() || !this.profileStore.hasPlayedInstrument()) {
+            const devRadio = document.querySelector(`input[name="startupDevice"][value="${this.deviceMode}"]`);
+            if (devRadio) devRadio.checked = true;
+            const instRadio = document.querySelector(`input[name="startupInstrument"][value="${this.playedInstrument}"]`);
+            if (instRadio) instRadio.checked = true;
             this.awaitingInitialDeviceChoice = true;
             this.ui.setModalOpen('deviceModal', true);
             return;
@@ -444,10 +454,12 @@ class CelloApp {
         }
     }
 
-    selectDeviceMode(mode = 'desktop') {
-        const next = this.profileStore.setDeviceMode(mode);
-        this.deviceMode = next;
+    async confirmStartupSetup(deviceMode = 'desktop', playedInstrument = 'cello') {
+        this.deviceMode = this.profileStore.setDeviceMode(deviceMode);
+        this.playedInstrument = this.profileStore.setPlayedInstrument(playedInstrument);
         this.ui.setModalOpen('deviceModal', false);
+        await this.selectDefaultExerciseForInstrument(this.playedInstrument, { preserveMode: true });
+        this.applyInstrumentSetup(this.playedInstrument, { skipRoute: true });
         this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
         this.updateBeginnerGuide();
         this.renderVisuals();
@@ -465,9 +477,102 @@ class CelloApp {
         this.maybeShowTutorialForMode(this.mode);
     }
 
+    selectDeviceMode(mode = 'desktop') {
+        const next = this.profileStore.setDeviceMode(mode);
+        this.deviceMode = next;
+        this.ui.setModalOpen('deviceModal', false);
+        this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
+        this.syncInstrumentAndMenuUI();
+        this.updateBeginnerGuide();
+        this.renderVisuals();
+
+        if (this.awaitingInitialDeviceChoice) {
+            this.awaitingInitialDeviceChoice = false;
+            if (!this.profileStore.hasActiveProfile()) {
+                this.openProfileModal(false);
+            } else {
+                const active = this.profileStore.getActiveProfile();
+                this.applyRoleRouting(active ? active.role : 'student');
+            }
+            return;
+        }
+        this.maybeShowTutorialForMode(this.mode);
+    }
+
+    async selectDefaultExerciseForInstrument(instrument = 'cello', { preserveMode = true } = {}) {
+        const manifest = this.midiHandler.manifest || new Array();
+        if (manifest.length === 0) return;
+
+        let targetIdx = -1;
+        if (instrument === 'guitar') {
+            targetIdx = manifest.findIndex(m => m.path === 'midi/rock/blues_pentatonik_a.mid' || m.name.toLowerCase().includes('blues pentatonik'));
+        } else if (instrument === 'piano') {
+            targetIdx = manifest.findIndex(m => m.path === 'midi/melodien/fuer_elise.mid' || m.name.toLowerCase().includes('für elise'));
+        } else if (!this.currentExerciseMeta || this.currentExerciseKey === 'midi/rock/blues_pentatonik_a.mid' || this.currentExerciseKey === 'midi/melodien/fuer_elise.mid') {
+            targetIdx = 0;
+        }
+        if (targetIdx < 0) {
+            if (!this.currentExerciseMeta) targetIdx = 0;
+            else return;
+        }
+        const sel = document.getElementById('selectExercise');
+        if (sel) sel.value = String(targetIdx);
+        await this.loadManifestEntry(manifest[targetIdx], { preserveMode });
+    }
+
+    async selectPlayedInstrument(instrument = 'cello') {
+        const clean = this.profileStore.setPlayedInstrument(instrument);
+        await this.selectDefaultExerciseForInstrument(clean, { preserveMode: true });
+        this.applyInstrumentSetup(clean, { skipRoute: false });
+    }
+
+    applyInstrumentSetup(instrument = 'cello', { skipRoute = false } = {}) {
+        this.playedInstrument = instrument;
+        this.tunerTunedStrings = {};
+        this.ui.renderTunerStrings(instrument, this.audioEngine.referenceA4);
+        this.melodyViewMode = instrument;
+        this.ui.setMelodyViewState(instrument);
+        this.syncInstrumentAndMenuUI();
+
+        if (!skipRoute) {
+            if (instrument === 'piano' && (this.mode === 'tuner' || this.mode === 'position')) {
+                this.setMode('melody');
+                return;
+            }
+            if (instrument === 'guitar' && this.mode === 'position') {
+                this.setMode('tuner');
+                return;
+            }
+            this.updateEngineContext();
+            this.updateBeginnerGuide();
+            this.renderVisuals();
+        }
+    }
+
+    syncInstrumentAndMenuUI() {
+        const prof = this.profileStore.getActiveProfile();
+        this.ui.updateInstrumentAndModeVisibility({
+            playedInstrument: this.playedInstrument,
+            role: prof ? prof.role : 'student',
+            mode: this.mode,
+            profileName: prof ? prof.name : 'Profil',
+            onSelectMode: (m) => {
+                if (m === 'progress') this.viewingProgressProfileId = null;
+                this.setMode(m);
+            }
+        });
+    }
+
+    openMobileMenu() {
+        this.syncInstrumentAndMenuUI();
+        this.ui.setModalOpen('mobileMenuModal', true);
+        this.maybeShowTutorialForMode('mobilemenu');
+    }
+
     getLandingModeForRole(role = 'student') {
         if (role === 'teacher') return 'teacher';
         if (role === 'songwriter') return 'editor';
+        if (this.playedInstrument === 'piano') return 'melody';
         return 'tuner';
     }
 
@@ -491,6 +596,7 @@ class CelloApp {
         this.ui.setActiveProfileBadge(prof ? prof.name : 'Profil', prof ? prof.role : 'student');
         this.ui.setMelodyFeedbackTrend(this.loadMelodyProgress(this.currentExerciseKey));
         this.ui.renderCurriculumStartBanner(this.profileStore.getCurriculum(), this.mode);
+        this.syncInstrumentAndMenuUI();
         this.refreshProgressView();
         this.refreshTeacherDashboard();
         this.updateBeginnerGuide();
@@ -546,9 +652,9 @@ class CelloApp {
 
     openTutorialForMode(mode) {
         const role = this.profileStore.getActiveProfile()?.role || 'student';
-        const tutorial = getTutorialForMode(mode, role, this.deviceMode);
+        const tutorial = getTutorialForMode(mode, role, this.deviceMode, this.playedInstrument);
         this.pendingTutorialMode = mode;
-        const examples = pickTutorialExamples(mode, this.midiHandler.manifest);
+        const examples = mode === 'mobilemenu' ? new Array() : pickTutorialExamples(mode, this.midiHandler.manifest);
         this.ui.renderTutorialModal({
             tutorial,
             examples,
@@ -2149,6 +2255,7 @@ class CelloApp {
         this.syncClapSuppression();
         this.ui.updateModeLayout(newMode);
         this.ui.updateDeviceModeUI(this.deviceMode, newMode);
+        this.syncInstrumentAndMenuUI();
         this.ui.setEditorAudioState(Boolean(this.editorAudioBlob), false);
         this.syncEditorTracksUI();
         this.ui.setHistoryViewState(newMode, this.showLiveHistory, this.historyRows);
@@ -2935,8 +3042,14 @@ class CelloApp {
             return;
         }
         if (this.mode === 'tuner') {
-            this.audioEngine.setFilterContext('position', Array.of(36, 43, 50, 57), null);
-            this.ui.setTargetHint(`Stimmgerät: C2 · G2 · D3 · A3 (Kammerton ${this.audioEngine.referenceA4} Hz)`);
+            const tunerPool = this.playedInstrument === 'guitar'
+                ? Array.of(40, 45, 50, 55, 59, 64)
+                : Array.of(36, 43, 50, 57);
+            const tunerLabel = this.playedInstrument === 'guitar'
+                ? `Gitarren-Tuner: E2 · A2 · D3 · G3 · H3 · E4 (${this.audioEngine.referenceA4} Hz)`
+                : `Stimmgerät: C2 · G2 · D3 · A3 (Kammerton ${this.audioEngine.referenceA4} Hz)`;
+            this.audioEngine.setFilterContext('position', tunerPool, null);
+            this.ui.setTargetHint(tunerLabel);
             this.ui.updateTunerStringsPanel({
                 refFreq: this.audioEngine.referenceA4,
                 tunedMap: this.tunerTunedStrings

@@ -19,6 +19,7 @@
                 <div class="level-bar" id="levelBar"></div>
             </div>
             <button id="btnPlayBufferedAudio" class="btn-secondary" disabled title="Die zuletzt gepufferten Sekunden vom Mikrofon anhören">🔊 Anhören</button>
+            <span id="mobileActiveModeBadge" class="mobile-active-mode-badge">🎚 Stimmgerät</span>
         </div>
 
         <div class="mode-switch">
@@ -61,11 +62,17 @@
 
         <div class="controls-right">
             <select id="selectExercise" title="Übung oder Lage wählen (nach Schwierigkeit geordnet)"></select>
+            <select id="selectPlayedInstrumentTop" class="btn-secondary btn-compact" title="Gespieltes Instrument wählen">
+                <option value="cello" selected>🎻 Cello</option>
+                <option value="guitar">🎸 Gitarre</option>
+                <option value="piano">🎹 Klavier</option>
+            </select>
             <button id="btnToggleDeviceMode" class="btn-secondary btn-compact" title="Zwischen Handy-Ansicht und iPad/PC-Ansicht wechseln">💻 iPad/PC</button>
             <button id="btnOpenProfile" class="btn-secondary btn-profile-pill" title="Lern-Profil wechseln oder Schüler-Profil anlegen">👤 <span id="activeProfileBadge">Profil</span></button>
             <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
             <button id="btnOpenSettings" class="btn-secondary" title="Audio-, Tuner- und Diagnose-Einstellungen">⚙️ Einstellungen</button>
             <button id="btnOpenHelp" class="btn-secondary" title="Kurzanleitung, Problemhilfe und Funktionsübersicht">❓ Hilfe</button>
+            <button type="button" id="btnMobileMenu" class="btn-secondary btn-mobile-menu" title="Modi, Instrument, Metronom &amp; Einstellungen öffnen">☰ Menü</button>
         </div>
     </header>
 
@@ -181,52 +188,7 @@
             <canvas id="pitchCurveCanvas" width="850" height="165"></canvas>
         </section>
 
-        <section class="tuner-strings-panel hidden" id="tunerStringsPanel">
-            <button type="button" class="tuner-string-card" data-string-midi="36" title="Klicken für Referenzton C2">
-                <div class="tuner-string-head">
-                    <span class="tuner-string-name">C-Saite · C2</span>
-                    <span class="tuner-string-hz" data-string-hz="36">65,7 Hz</span>
-                </div>
-                <div class="tuner-string-meter">
-                    <div class="tuner-string-center-mark"></div>
-                    <div class="tuner-string-indicator" data-string-indicator="36"></div>
-                </div>
-                <div class="tuner-string-status" data-string-status="36">Tippen = Referenzton</div>
-            </button>
-            <button type="button" class="tuner-string-card" data-string-midi="43" title="Klicken für Referenzton G2">
-                <div class="tuner-string-head">
-                    <span class="tuner-string-name">G-Saite · G2</span>
-                    <span class="tuner-string-hz" data-string-hz="43">98,4 Hz</span>
-                </div>
-                <div class="tuner-string-meter">
-                    <div class="tuner-string-center-mark"></div>
-                    <div class="tuner-string-indicator" data-string-indicator="43"></div>
-                </div>
-                <div class="tuner-string-status" data-string-status="43">Tippen = Referenzton</div>
-            </button>
-            <button type="button" class="tuner-string-card" data-string-midi="50" title="Klicken für Referenzton D3">
-                <div class="tuner-string-head">
-                    <span class="tuner-string-name">D-Saite · D3</span>
-                    <span class="tuner-string-hz" data-string-hz="50">147,5 Hz</span>
-                </div>
-                <div class="tuner-string-meter">
-                    <div class="tuner-string-center-mark"></div>
-                    <div class="tuner-string-indicator" data-string-indicator="50"></div>
-                </div>
-                <div class="tuner-string-status" data-string-status="50">Tippen = Referenzton</div>
-            </button>
-            <button type="button" class="tuner-string-card" data-string-midi="57" title="Klicken für Referenzton A3">
-                <div class="tuner-string-head">
-                    <span class="tuner-string-name">A-Saite · A3</span>
-                    <span class="tuner-string-hz" data-string-hz="57">221,0 Hz</span>
-                </div>
-                <div class="tuner-string-meter">
-                    <div class="tuner-string-center-mark"></div>
-                    <div class="tuner-string-indicator" data-string-indicator="57"></div>
-                </div>
-                <div class="tuner-string-status" data-string-status="57">Tippen = Referenzton</div>
-            </button>
-        </section>
+        <section class="tuner-strings-panel hidden" id="tunerStringsPanel"></section>
 
         <section class="melody-feedback-box hidden" id="melodyFeedbackBox">
             <div class="melody-feedback-summary">
@@ -645,7 +607,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.17.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.18.2</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -744,6 +706,15 @@
                     <select id="selectDeviceMode" title="Auf das Wesentliche reduzierte Handy-UI oder vollständige iPad/PC-UI">
                         <option value="desktop" selected>💻 iPad / PC (Vollansicht)</option>
                         <option value="mobile">📱 Handy (Reduzierte UI)</option>
+                    </select>
+                </div>
+
+                <div class="setting-item">
+                    <label for="selectPlayedInstrument">Gespieltes Instrument</label>
+                    <select id="selectPlayedInstrument" title="Passend zum Instrument (Cello empfohlen)">
+                        <option value="cello" selected>🎻 Cello (Empfohlen)</option>
+                        <option value="guitar">🎸 Gitarre (Standard-Tuning)</option>
+                        <option value="piano">🎹 Klavier</option>
                     </select>
                 </div>
 
@@ -994,22 +965,104 @@
     <div class="modal-overlay hidden" id="deviceModal" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
         <div class="modal-card">
             <div class="modal-header">
-                <h2 id="deviceModalTitle">📱💻 Gerät wählen</h2>
+                <h2 id="deviceModalTitle">📱💻 Gerät &amp; Instrument wählen</h2>
             </div>
             <p class="profile-intro-text">
-                Läuft die App gerade auf einem <strong>Handy</strong> oder auf einem <strong>iPad / PC</strong>? Im Handy-Modus wird die Oberfläche für Stimmgerät, Intonation und Melodie auf das Wesentliche reduziert.
+                <strong>1. Auf welchem Gerät übst du?</strong> Im Handy-Modus wird die Oberfläche auf das Wesentliche reduziert und alle weiteren Werkzeuge ins <strong>☰ Menü</strong> verlegt.
             </p>
             <div class="device-choice-grid">
-                <button type="button" id="btnChooseDeviceMobile" class="device-choice-card">
+                <label class="device-choice-card" id="cardStartupMobile">
+                    <input type="radio" name="startupDevice" value="mobile">
                     <span class="device-choice-icon">📱</span>
                     <strong class="device-choice-title">Handy</strong>
-                    <span class="device-choice-desc">Kompakte, auf das Wesentliche reduzierte UI für Stimmgerät, Intonation &amp; Melodie.</span>
-                </button>
-                <button type="button" id="btnChooseDeviceDesktop" class="device-choice-card">
+                    <span class="device-choice-desc">Reduzierte UI + aufgeräumtes Menü.</span>
+                </label>
+                <label class="device-choice-card" id="cardStartupDesktop">
+                    <input type="radio" name="startupDevice" value="desktop" checked>
                     <span class="device-choice-icon">💻</span>
                     <strong class="device-choice-title">iPad / PC</strong>
-                    <span class="device-choice-desc">Vollansicht inkl. Tonhöhen-Kurve, Notenverlauf, Editor, Audio→MIDI &amp; Lehrer-Dashboard.</span>
-                </button>
+                    <span class="device-choice-desc">Vollansicht für größere Displays.</span>
+                </label>
+            </div>
+
+            <p class="profile-intro-text" style="margin-top: 4px;">
+                <strong>2. Welches Instrument spielst du?</strong> (Passt Stimmgerät, verfügbare Modi und Melodie-Ansicht an)
+            </p>
+            <div class="instrument-choice-grid">
+                <label class="instrument-choice-card" id="cardStartupCello">
+                    <input type="radio" name="startupInstrument" value="cello" checked>
+                    <div class="instrument-choice-head">
+                        <strong>🎻 Cello</strong>
+                        <span class="recommended-pill">Empfohlen</span>
+                    </div>
+                    <span class="device-choice-desc">Cello-Tuner, Intonation &amp; alle Modi.</span>
+                </label>
+                <label class="instrument-choice-card" id="cardStartupGuitar">
+                    <input type="radio" name="startupInstrument" value="guitar">
+                    <div class="instrument-choice-head">
+                        <strong>🎸 Gitarre</strong>
+                    </div>
+                    <span class="device-choice-desc">Eigener Tuner (Standard-Tuning) &amp; Tabs (ohne Intonation).</span>
+                </label>
+                <label class="instrument-choice-card" id="cardStartupPiano">
+                    <input type="radio" name="startupInstrument" value="piano">
+                    <div class="instrument-choice-head">
+                        <strong>🎹 Klavier</strong>
+                    </div>
+                    <span class="device-choice-desc">Klaviatur &amp; Melodie (ohne Tuner &amp; Intonation).</span>
+                </label>
+            </div>
+
+            <div class="tutorial-footer">
+                <button type="button" id="btnConfirmStartupSetup" class="btn-primary">✅ Weiter</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="mobileMenuModal" role="dialog" aria-modal="true" aria-labelledby="mobileMenuTitle">
+        <div class="modal-card mobile-menu-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="mobileMenuTitle">☰ Menü</h2>
+                    <p class="progress-subtitle" id="mobileMenuSubtitle">Modi, Instrument, Metronom &amp; Einstellungen</p>
+                </div>
+                <button type="button" id="btnCloseMobileMenu" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div class="mobile-menu-section">
+                <span class="mobile-menu-label">🎵 Modus wählen</span>
+                <div class="mobile-menu-grid" id="mobileMenuModesList"></div>
+            </div>
+
+            <div class="mobile-menu-section">
+                <span class="mobile-menu-label">🎻 Gespieltes Instrument</span>
+                <div class="mobile-menu-inst-grid" id="mobileMenuInstList">
+                    <button type="button" class="btn-secondary btn-compact btn-menu-inst active" data-inst="cello">🎻 Cello (Empf.)</button>
+                    <button type="button" class="btn-secondary btn-compact btn-menu-inst" data-inst="guitar">🎸 Gitarre</button>
+                    <button type="button" class="btn-secondary btn-compact btn-menu-inst" data-inst="piano">🎹 Klavier</button>
+                </div>
+            </div>
+
+            <div class="mobile-menu-section">
+                <span class="mobile-menu-label">⏱ Üben &amp; Schnellzugriff</span>
+                <div class="mobile-menu-tools-row">
+                    <button type="button" id="btnMenuMetronome" class="btn-secondary btn-compact">⏱ Metronom</button>
+                    <button type="button" id="btnMenuMetronomeStyle" class="btn-secondary btn-compact">⏱ Klick</button>
+                    <label class="menu-bpm-label">BPM <input type="number" id="inputMenuBpm" min="30" max="240" value="80"></label>
+                    <button type="button" id="btnMenuPlayBuffer" class="btn-secondary btn-compact" disabled>🔊 Anhören</button>
+                </div>
+            </div>
+
+            <div class="mobile-menu-section">
+                <span class="mobile-menu-label">⚙️ Display, Profil &amp; Einstellungen</span>
+                <div class="mobile-menu-actions-grid">
+                    <button type="button" id="btnMenuSwitchDesktop" class="btn-secondary btn-compact">💻 Zu iPad/PC wechseln</button>
+                    <button type="button" id="btnMenuOpenProfile" class="btn-secondary btn-compact">👤 Profil / Rolle</button>
+                    <button type="button" id="btnMenuOpenSettings" class="btn-secondary btn-compact">⚙️ Einstellungen</button>
+                    <button type="button" id="btnMenuShowTutorial" class="btn-secondary btn-compact">🎓 Modus-Anleitung</button>
+                    <button type="button" id="btnMenuOpenFeedback" class="btn-secondary btn-compact">💬 Feedback</button>
+                    <button type="button" id="btnMenuOpenHelp" class="btn-secondary btn-compact">❓ Hilfe</button>
+                </div>
             </div>
         </div>
     </div>

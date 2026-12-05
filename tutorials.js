@@ -121,30 +121,48 @@ const SVG_BY_MODE = {
     </svg>`
 };
 
-export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop') {
-    const tut = resolveTutorial(mode, role, deviceMode);
+export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop', playedInstrument = 'cello') {
+    if (mode === 'mobilemenu') {
+        return {
+            title: '☰ Handy-Menü: Alles klar sortiert',
+            subtitle: 'Hier findest du Modi, Instrumenten-Wahl, Metronom und Einstellungen kompakt an einem Ort.',
+            svg: SVG_BY_MODE.tuner,
+            steps: [
+                '<strong>1. Modus wählen:</strong> Wechsle zwischen den Modi – je nach gewähltem Instrument blendet das Menü unnötige Modi automatisch aus.',
+                '<strong>2. Instrument wechseln:</strong> Wähle jederzeit zwischen <strong>🎻 Cello (Empfohlen)</strong>, <strong>🎸 Gitarre</strong> und <strong>🎹 Klavier</strong> – Melodie-Ansicht &amp; Tuner passen sich sofort an.',
+                '<strong>3. Üben &amp; Setup:</strong> Unten findest du <strong>Metronom / Drums</strong>, die gepufferte Aufnahme, Profil-Wechsel, <strong>iPad/PC-Ansicht</strong> sowie Audio-Einstellungen &amp; Hilfe.'
+            ]
+        };
+    }
+
+    const tut = resolveTutorial(mode, role, deviceMode, playedInstrument);
     if (deviceMode === 'mobile' && !Array.of('tuner', 'position', 'melody').includes(mode)) {
         return {
             title: tut.title,
             subtitle: `📱 Hinweis: Dieser Modus ist für größere Displays (iPad / PC) optimiert – du kannst ihn aber auch auf dem Handy voll nutzen. (${tut.subtitle})`,
             svg: tut.svg,
-            steps: tut.steps
+            steps: tut.steps.concat('Über <strong>☰ Menü</strong> oben rechts wechselst du jederzeit Modus, Instrument, Metronom oder Display-Ansicht.')
         };
     }
     return tut;
 }
 
-function resolveTutorial(mode, role = 'student', deviceMode = 'desktop') {
+function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedInstrument = 'cello') {
     if (deviceMode === 'mobile') {
         if (mode === 'tuner') {
+            const isGuitar = playedInstrument === 'guitar';
             return {
-                title: '📱 Stimmgerät (Handy-Ansicht)',
-                subtitle: 'Auf das Wesentliche reduziert: Mikrofon an & alle 4 Saiten direkt ablesen.',
+                title: isGuitar ? '📱 Gitarren-Tuner (Handy-Ansicht)' : '📱 Cello-Stimmgerät (Handy-Ansicht)',
+                subtitle: isGuitar
+                    ? 'Standard-Tuning E2 · A2 · D3 · G3 · H3 · E4 direkt auf einen Blick.'
+                    : 'Auf das Wesentliche reduziert: Mikrofon an & alle 4 Saiten direkt ablesen.',
                 svg: SVG_BY_MODE.tuner,
                 steps: [
-                    'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> für den Referenzton an.',
-                    'Starte oben <strong>🎤 Mikrofon starten</strong> und streiche jede Saite ruhig an.',
-                    'Stimme, bis der Balken mittig <strong>grün</strong> wird und den <strong>✓ Haken</strong> zeigt.'
+                    isGuitar
+                        ? 'Tippe eine der <strong>6 Gitarrensaiten (E, A, D, G, H, e)</strong> für den Referenzton an.'
+                        : 'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> für den Referenzton an.',
+                    'Starte oben <strong>🎤 Mikrofon starten</strong> und schlage/streiche jede Saite ruhig an, bis der Balken <strong>grün (✓)</strong> leuchtet.',
+                    'Über <strong>☰ Menü</strong> oben rechts wechselst du zu Melodie, Instrumenten-Wahl oder Einstellungen.'
                 ]
             };
         }
@@ -155,20 +173,21 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop') {
                 svg: SVG_BY_MODE.position,
                 steps: [
                     'Tippe auf <strong>🎤 Mikrofon starten</strong> und wähle oben eine <strong>Lage oder Tonleiter</strong>.',
-                    'Die große Anzeige zeigt dir <strong>Note + Cent</strong> und mit <strong>◀ / ▶</strong> die Richtung.',
-                    'Auf dem Griffbrett siehst du sofort deinen genauen <strong>Fingerplatz</strong> (für Zeitlinie &amp; Notenverlauf kannst du jederzeit in den <strong>💻 iPad/PC-Modus</strong> wechseln).'
+                    'Die große Anzeige zeigt dir <strong>Note + Cent</strong>, das Griffbrett deinen <strong>Fingerplatz</strong>.',
+                    'Über <strong>☰ Menü</strong> oben rechts wechselst du Modus, Instrument, Metronom oder zur <strong>💻 iPad/PC-Ansicht</strong> (mit Zeitlinie &amp; Notenverlauf).'
                 ]
             };
         }
         if (mode === 'melody') {
+            const instHint = playedInstrument === 'guitar' ? 'Gitarre + Tab' : (playedInstrument === 'piano' ? 'Klavier + Noten' : 'Cello-Griffbrett');
             return {
                 title: '📱 Melodie (Handy-Ansicht)',
-                subtitle: 'Fokus auf Zielton, Griffbrett & Score – alle Profi-Regler bleiben im iPad/PC-Modus.',
+                subtitle: `Direkt passend für ${instHint} – Fokus auf Zielton & Score.`,
                 svg: SVG_BY_MODE.melody,
                 steps: [
                     'Wähle oben ein Stück und höre es bei Bedarf über <strong>🎹 Melodie anhören</strong> (oder <strong>🔊 Zielton</strong>) vor.',
-                    'Starte <strong>🎤 Mikrofon</strong> und spiele die <strong>orange markierte Note</strong> nach.',
-                    'Am Ende siehst du sofort deine <strong>Punktzahl (0–100 Pkt)</strong> und kannst sie direkt per <strong>📤 An Lehrer senden</strong>.'
+                    'Starte <strong>🎤 Mikrofon</strong> und spiele die <strong>orange markierte Note</strong> nach, bis am Ende deine Punktzahl (0–100) erscheint.',
+                    'Über <strong>☰ Menü</strong> oben rechts erreichst du Moduswechsel, Instrument-Auswahl, Metronom &amp; weitere Einstellungen.'
                 ]
             };
         }
@@ -288,13 +307,17 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop') {
             ]
         },
         tuner: {
-            title: '🎚 Stimmgerät – Alle 4 Cello-Saiten',
-            subtitle: 'Stimme C2, G2, D3 und A3 vor jeder Übung entspannt durch.',
+            title: playedInstrument === 'guitar' ? '🎸 Gitarren-Stimmgerät – Standard-Tuning' : '🎚 Stimmgerät – Alle 4 Cello-Saiten',
+            subtitle: playedInstrument === 'guitar'
+                ? 'Standardstimmung E2 · A2 · D3 · G3 · H3 · E4 entspannt durchstimmen.'
+                : 'Stimme C2, G2, D3 und A3 vor jeder Übung entspannt durch.',
             svg: SVG_BY_MODE.tuner,
             steps: [
-                'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> an, um den Referenzton vorzuhören.',
-                'Starte das Mikrofon und streiche die leere Saite gleichmäßig an.',
-                'Drehe Wirbel/Feinstimmer, bis der Balken mittig <strong>grün</strong> wird und ein grüner <strong>✓ Haken</strong> erscheint.'
+                playedInstrument === 'guitar'
+                    ? 'Tippe eine der <strong>6 Saitenkarten (E2, A2, D3, G3, H3, E4)</strong> an, um den Referenzton vorzuhören.'
+                    : 'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> an, um den Referenzton vorzuhören.',
+                'Starte das Mikrofon und streiche bzw. zupfe die leere Saite gleichmäßig an.',
+                'Stimme nach, bis der Balken mittig <strong>grün</strong> wird und ein grüner <strong>✓ Haken</strong> erscheint.'
             ]
         },
         melody: {

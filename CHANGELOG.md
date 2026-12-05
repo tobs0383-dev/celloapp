@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.18.2] – 2026-12-05
+### Hinzugefügt
+- **Standard-Übung für Klavier:** Beethovens gemeinfreies Stück **„Für Elise (Beethoven · Public Domain)“** (`WoO 59`, rechts-Hand-Thema `E5–D#5–...`, 116 BPM) ergänzt und automatisch als Startstück gewählt, wenn **🎹 Klavier** gewählt ist.
+
+## [1.18.1] – 2026-12-05
+### Verbessert
+- **Standard-Übung für Gitarre:** Wird **🎸 Gitarre** gewählt (beim Start oder im Menü/Einstellungen), startet die Übungsauswahl direkt mit **Blues Pentatonik in A** statt mit der *1. Lage (Cello)*.
+
+## [1.18.0] – 2026-12-05
+### Hinzugefügt
+- **Instrumenten-Auswahl beim Start (`🎻 Cello (Empfohlen)`, `🎸 Gitarre`, `🎹 Klavier`):**
+  - Wählt im Melodie-Modus direkt die passende Ansicht (`Cello + Noten`, `Gitarre + Tab` oder `Klavier + Noten`) vor.
+  - **🎸 Gitarre:** Bekommt einen eigenen 6-Saiter-Tuner (Standardstimmung `E2 · A2 · D3 · G3 · H3 · E4`), während *Intonation* automatisch ausgeblendet wird.
+  - **🎹 Klavier:** Blendet *Stimmgerät* und *Intonation* automatisch aus und startet Schüler direkt in *Melodie*.
+- **Handy-Einstellungs-Menü (`☰ Menü`):**
+  - Ersetzt im Handy-Modus den oberen Modus-Reiter und alle Neben-Buttons durch ein strukturiertes Menü (Modi, Instrument, Metronom/Üben, Display & Einstellungen).
+  - Zeigt beim ersten Öffnen des Menüs ein eigenes Menü-Tutorial (`mobilemenu`) und verweist in den Handy-Tutorials auf **`☰ Menü`**.
+
 ## [1.17.0] – 2026-12-05
 ### Hinzugefügt
 - **Geräte-Abfrage beim Start (`📱 Handy` vs. `💻 iPad / PC`):**

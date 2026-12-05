@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cello-coach-v11';
+const CACHE_NAME = 'cello-coach-v14';
 
 const CORE_ASSETS = Array.of(
     './index.html',
@@ -56,43 +56,40 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((keys) =>
-            Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-        )
+        (async () => {
+            const keys = await caches.keys();
+            await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+            await self.clients.claim();
+        })()
     );
-    self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
+    const url = new URL(event.request.url);
+    const isMidi = url.pathname.endsWith('.mid') || url.pathname.endsWith('.midi');
+
     event.respondWith(
         (async () => {
-            if (event.request.mode === 'navigate') {
-                const cachedIndex = await caches.match('./index.html', { ignoreSearch: true });
-                if (cachedIndex) {
-                    fetch(event.request).then(res => {
-                        if (res && res.ok) {
-                            caches.open(CACHE_NAME).then(c => c.put('./index.html', res));
-                        }
-                    }).catch(() => {});
-                    return cachedIndex;
-                }
-            }
-
-            const cached = await caches.match(event.request, { ignoreSearch: true });
-            if (cached) {
-                return cached;
+            // MIDI-Dateien bleiben unverändert -> Cache-First; App-Code (HTML/JS/CSS) -> Network-First mit Offline-Fallback
+            if (isMidi) {
+                const cachedMidi = await caches.match(event.request, { ignoreSearch: true });
+                if (cachedMidi) return cachedMidi;
             }
 
             try {
                 const netRes = await fetch(event.request);
                 if (netRes && netRes.ok) {
                     const cache = await caches.open(CACHE_NAME);
-                    cache.put(event.request, netRes.clone());
+                    const cacheKey = event.request.mode === 'navigate' ? './index.html' : event.request;
+                    cache.put(cacheKey, netRes.clone());
                 }
                 return netRes;
             } catch (err) {
+                const fallbackKey = event.request.mode === 'navigate' ? './index.html' : event.request;
+                const cached = await caches.match(fallbackKey, { ignoreSearch: true });
+                if (cached) return cached;
                 return new Response('Offline nicht verfügbar', { status: 503 });
             }
         })()

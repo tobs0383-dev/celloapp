@@ -52,6 +52,11 @@ button, select, .btn-secondary {
     cursor: pointer;
 }
 
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .btn-primary {
     background-color: var(--accent-blue);
     border-color: var(--accent-blue);
@@ -238,11 +243,13 @@ button, select, .btn-secondary {
 
 .live-history-panel {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     background: #181a1f;
     border-radius: 8px;
     border: 1px solid #2d333b;
+    max-height: 290px;
+    overflow-y: auto;
 }
 
 @media (max-width: 640px) {
@@ -381,6 +388,8 @@ canvas {
 .record-actions {
     display: flex;
     gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
 }
 
 .audio-rec-bar {

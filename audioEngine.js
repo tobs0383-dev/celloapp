@@ -1,13 +1,151 @@
+export class ClapDetector {
+    constructor({ onDoubleClap = null, onTapTempo = null, isMaskedTime = null } = {}) {
+        this.onDoubleClap = onDoubleClap;
+        this.onTapTempo = onTapTempo;
+        this.isMaskedTime = isMaskedTime;
+        this.enabled = true;
+
+        this.bgRms = 0.005;
+        this.pendingSpike = null;
+        this.lastConfirmedMs = 0;
+        this.clapTimes = new Array();
+        this.doubleClapTimer = null;
+    }
+
+    reset() {
+        this.bgRms = 0.005;
+        this.pendingSpike = null;
+        this.clapTimes = new Array();
+        if (this.doubleClapTimer) {
+            clearTimeout(this.doubleClapTimer);
+            this.doubleClapTimer = null;
+        }
+    }
+
+    processBuffer(buf, nowMs = performance.now(), audioTimeSec = 0) {
+        if (!this.enabled) return;
+
+        let sumSq = 0;
+        let peak = 0;
+        let diffSq = 0;
+        let zeroCrossings = 0;
+        let prev = buf[0] || 0;
+
+        for (let i = 0; i < buf.length; i++) {
+            const s = buf[i];
+            sumSq += s * s;
+            const abs = s < 0 ? -s : s;
+            if (abs > peak) peak = abs;
+            if (i > 0) {
+                const d = s - prev;
+                diffSq += d * d;
+                if ((s >= 0 && prev < 0) || (s < 0 && prev >= 0)) zeroCrossings++;
+            }
+            prev = s;
+        }
+
+        const rms = Math.sqrt(sumSq / buf.length);
+        const diffRms = Math.sqrt(diffSq / Math.max(1, buf.length - 1));
+        const zcr = zeroCrossings / buf.length;
+
+        // Prüfen, ob ein vorheriger Impuls wie ein echtes Klopfen/Klatschen schnell abklingt
+        if (this.pendingSpike) {
+            const elapsed = nowMs - this.pendingSpike.timeMs;
+            if (elapsed >= 75) {
+                const decayed = rms < this.pendingSpike.rms * 0.62;
+                const snappy = this.pendingSpike.zcr > 0.085 || (this.pendingSpike.diffRms / (this.pendingSpike.rms || 1)) > 0.55;
+                const spike = this.pendingSpike;
+                this.pendingSpike = null;
+
+                if (decayed || snappy) {
+                    this.registerConfirmedClap(spike.timeMs);
+                }
+            }
+        }
+
+        // Metronom-Klick-Fenster ignorieren, damit Lautsprecher-Klicks nicht selbst auslösen
+        const masked = this.isMaskedTime ? this.isMaskedTime(audioTimeSec) : false;
+
+        if (!masked && !this.pendingSpike && (nowMs - this.lastConfirmedMs) > 130) {
+            const jumpRatio = rms / Math.max(0.004, this.bgRms);
+            const crest = peak / Math.max(0.001, rms);
+            if (peak > 0.08 && rms > 0.015 && jumpRatio > 3.2 && crest > 2.4) {
+                this.pendingSpike = { timeMs: nowMs, rms, peak, diffRms, zcr };
+            }
+        }
+
+        // Hintergrund-Rauschpegel langsam nachführen (nicht durch kurze Spikes hochreißen lassen)
+        if (!this.pendingSpike) {
+            this.bgRms = this.bgRms * 0.92 + rms * 0.08;
+        }
+    }
+
+    registerConfirmedClap(tMs) {
+        this.lastConfirmedMs = tMs;
+
+        if (this.clapTimes.length > 0 && (tMs - this.clapTimes[this.clapTimes.length - 1]) > 1800) {
+            this.clapTimes = new Array();
+        }
+        this.clapTimes.push(tMs);
+        if (this.clapTimes.length > 8) this.clapTimes.shift();
+
+        if (this.doubleClapTimer) {
+            clearTimeout(this.doubleClapTimer);
+            this.doubleClapTimer = null;
+        }
+
+        if (this.clapTimes.length === 2) {
+            const gap = this.clapTimes[1] - this.clapTimes[0];
+            if (gap >= 120 && gap <= 430) {
+                this.doubleClapTimer = setTimeout(() => {
+                    this.doubleClapTimer = null;
+                    this.clapTimes = new Array();
+                    if (this.onDoubleClap) this.onDoubleClap();
+                }, 460);
+            }
+            return;
+        }
+
+        if (this.clapTimes.length >= 3) {
+            const recent = this.clapTimes.slice(-5);
+            const intervals = new Array();
+            for (let i = 1; i < recent.length; i++) {
+                intervals.push(recent[i] - recent[i - 1]);
+            }
+
+            const lastGap = intervals[intervals.length - 1];
+            const prevGap = intervals[intervals.length - 2];
+
+            // Falls nach einem schnellen Doppel-Klatsch ein neuer langsamer Puls beginnt, neu ansetzen
+            if (lastGap > 260 && prevGap > 0 && (lastGap / prevGap > 1.7 || prevGap / lastGap > 1.7)) {
+                this.clapTimes = Array.of(recent[recent.length - 2], recent[recent.length - 1]);
+                return;
+            }
+
+            const validRange = intervals.every(g => g >= 250 && g <= 1800);
+            const minGap = Math.min(...intervals);
+            const maxGap = Math.max(...intervals);
+            if (validRange && maxGap / minGap <= 1.55) {
+                const avgMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+                const bpm = Math.max(30, Math.min(240, Math.round(60000 / avgMs)));
+                if (this.onTapTempo) this.onTapTempo(bpm, recent.length);
+            }
+        }
+    }
+}
+
 export class CelloAudioEngine {
-    constructor(onPitchDetected, onLevelUpdate = null) {
+    constructor(onPitchDetected, onLevelUpdate = null, onOnsetBuffer = null) {
         this.audioCtx = null;
         this.analyser = null;
+        this.onsetAnalyser = null;
         this.gainNode = null;
         this.inputMerger = null;
         this.mediaStream = null;
         this.isRunning = false;
         this.onPitchDetected = onPitchDetected;
         this.onLevelUpdate = onLevelUpdate;
+        this.onOnsetBuffer = onOnsetBuffer;
 
         this.referenceA4 = 442;
         this.allowedMidiNotes = new Array();
@@ -115,21 +253,28 @@ export class CelloAudioEngine {
         this.analyser = this.audioCtx.createAnalyser();
         this.analyser.fftSize = 4096;
 
+        // Breitband-Analyser vor dem Tiefpass für Klatschen & Klopfen auf den Korpus
+        this.onsetAnalyser = this.audioCtx.createAnalyser();
+        this.onsetAnalyser.fftSize = 1024;
+
         const merger = this.audioCtx.createChannelMerger(1);
         this.inputMerger = merger;
         source.connect(merger);
         merger.connect(this.gainNode);
+        this.gainNode.connect(this.onsetAnalyser);
         this.gainNode.connect(highpass);
         highpass.connect(lowpass);
         lowpass.connect(this.analyser);
 
         this.isRunning = true;
         this.buffer = new Float32Array(this.analyser.fftSize);
+        this.onsetBuffer = new Float32Array(this.onsetAnalyser.fftSize);
         this.detectLoop();
     }
     stop() {
         this.isRunning = false;
         this.inputMerger = null;
+        this.onsetAnalyser = null;
         if (this.mediaStream) {
             this.mediaStream.getTracks().forEach(t => t.stop());
             this.mediaStream = null;
@@ -167,6 +312,11 @@ export class CelloAudioEngine {
     detectLoop() {
         if (!this.isRunning) return;
         this.analyser.getFloatTimeDomainData(this.buffer);
+
+        if (this.onsetAnalyser && this.onOnsetBuffer) {
+            this.onsetAnalyser.getFloatTimeDomainData(this.onsetBuffer);
+            this.onOnsetBuffer(this.onsetBuffer, this.audioCtx.currentTime);
+        }
 
         const freq = this.analyzePitch(this.buffer, this.audioCtx.sampleRate);
 

@@ -1,9 +1,9 @@
-import { CelloAudioEngine } from './audioEngine.js';
+import { CelloAudioEngine, ClapDetector } from './audioEngine.js';
 import { MidiHandler } from './midihandler.js';
 import { FretboardUI } from './fretboardUI.js';
 import { Metronome } from './metronome.js';
 import { MidiRecorder, LiveNoteHistory } from './midiRecorder.js';
-import { RawAudioRecorder } from './audioRecorder.js';
+import { RawAudioRecorder, RollingAudioBuffer, WavPlayer } from './audioRecorder.js';
 import { FeedbackService } from './feedbackService.js';
 import { UIController } from './uicontroller.js';
 
@@ -16,17 +16,35 @@ class CelloApp {
             this.midiHandler,
             document.getElementById('liveHistoryCanvas')
         );
+        this.metronome = new Metronome((beat) => this.ui.updateBeatDots(beat));
+        this.clapDetector = new ClapDetector({
+            onDoubleClap: () => this.handleClapToggleMetronome(),
+            onTapTempo: (bpm) => this.handleClapTapTempo(bpm),
+            isMaskedTime: (audioTimeSec) => this.metronome.isNearClick(audioTimeSec)
+        });
         this.audioEngine = new CelloAudioEngine(
             (res) => this.handlePitchResult(res),
-            (lvl) => this.ui.updateLevelMeter(lvl)
+            (lvl) => this.ui.updateLevelMeter(lvl),
+            (buf, audioTimeSec) => this.clapDetector.processBuffer(buf, performance.now(), audioTimeSec)
         );
-        this.metronome = new Metronome((beat) => this.ui.updateBeatDots(beat));
         this.recorder = new MidiRecorder();
-        this.liveHistory = new LiveNoteHistory(35);
+        this.liveHistory = new LiveNoteHistory(32);
         this.showLiveHistory = true;
-        this.historyWindowSec = 10;
+        this.historyRows = 1;
+        this.metronomeLastSoundMs = 0;
+        this.hasHeardSoundSinceMetronome = false;
         this.audioRecorder = new RawAudioRecorder((status) => this.ui.setAudioRecordStatus(status));
         this.feedbackRecorder = new RawAudioRecorder((status) => this.ui.setFeedbackAudioStatus(status));
+        this.recordAudioRecorder = new RawAudioRecorder();
+        this.rollingAudio = new RollingAudioBuffer(30, (hasAudio) => {
+            this.ui.setBufferedAudioState(hasAudio, this.playbackMode === 'buffer');
+            this.ui.setFeedbackBufferAvailable(hasAudio);
+        });
+        this.wavPlayer = new WavPlayer();
+        this.playbackMode = null; // null | 'buffer' | 'record'
+        this.recordAudioBlob = null;
+        this.feedbackAudioBlob = null;
+        this.feedbackAudioUrl = null;
         this.feedbackService = new FeedbackService();
         this.feedbackPassword = sessionStorage.getItem('cello_feedback_pw') || '';
         this.playingRecordIndex = -1;
@@ -49,25 +67,39 @@ class CelloApp {
 
         this.ui = new UIController({
             onToggleAudio: (devId) => this.toggleAudio(devId),
+            onToggleBufferedAudio: () => this.toggleBufferedAudioPlayback(),
             onChangeAudioInput: async (devId) => {
                 if (this.audioEngine.isRunning) {
                     if (this.audioRecorder.isRecording) this.stopAudioRecording();
                     if (this.feedbackRecorder.isRecording) this.stopFeedbackRecording();
+                    if (this.recordAudioRecorder.isRecording) this.stopSessionAudioRecording();
+                    this.rollingAudio.detach();
                     await this.audioEngine.start(devId);
+                    this.rollingAudio.attach(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
                 }
             },
             onChangeMicProfile: (profile) => this.audioEngine.setInputProfile(profile),
             onToggleBeep: () => (this.beepEnabled = !this.beepEnabled),
+            onToggleClapControl: () => {
+                this.clapDetector.enabled = !this.clapDetector.enabled;
+                this.clapDetector.reset();
+                return this.clapDetector.enabled;
+            },
             onChangeStability: (val) => { this.requiredHoldFrames = val; this.audioEngine.setStabilityLevel(val); },
             onToggleMetronome: (bpm, beats) => this.toggleMetronome(bpm, beats),
             onChangeBpm: (bpm) => this.metronome.setBpm(bpm),
             onChangeTimeSig: (beats) => { this.metronome.setBeatsPerBar(beats); this.renderVisuals(); },
             onToggleRecord: (bpm) => this.toggleRecord(bpm),
             onTogglePlayRecord: (bpm) => this.togglePlayRecord(bpm),
+            onTogglePlayRecordAudio: () => this.togglePlayRecordAudio(),
             onClearRecord: () => {
+                this.stopAllPlayback();
                 this.recorder.clear();
+                this.recordAudioRecorder.clear();
+                this.recordAudioBlob = null;
                 this.playingRecordIndex = -1;
                 this.ui.setPlayRecordState(false);
+                this.ui.setPlayRecordAudioState(false, false);
                 this.ui.setRecordState(this.recorder.isRecording, 'Notenblatt geleert');
                 this.renderVisuals();
             },
@@ -83,17 +115,15 @@ class CelloApp {
             onOpenFeedback: () => this.openFeedbackModal(),
             onUnlockFeedback: (pw) => this.unlockFeedback(pw),
             onToggleFeedbackAudio: () => this.toggleFeedbackRecording(),
-            onClearFeedbackAudio: () => {
-                this.feedbackRecorder.clear();
-                this.ui.setFeedbackAudioState(false, 'Optional: kurzes Audiobeispiel direkt anhängen', null);
-            },
+            onUseBufferedAudioInFeedback: () => this.useBufferedAudioInFeedback(),
+            onClearFeedbackAudio: () => this.clearFeedbackAudio(),
             onSubmitFeedback: (data) => this.submitFeedback(data),
             onChangeRefFreq: (freq) => this.audioEngine.setReferenceFrequency(freq),
             onChangeMode: (mode) => this.setMode(mode),
             onSelectExercise: (idx) => { if (this.midiHandler.manifest[idx]) this.loadManifestEntry(this.midiHandler.manifest[idx]); },
             onUploadMidi: (file) => this.handleMidiUpload(file),
             onToggleHistoryView: () => this.toggleHistoryView(),
-            onChangeHistoryWindow: (sec) => this.setHistoryWindow(sec),
+            onChangeHistoryRows: (rows) => this.setHistoryRows(rows),
             onTransferHistoryToRecord: (saveDirectly) => this.transferHistoryToRecorder(saveDirectly),
             onClearHistory: () => {
                 this.liveHistory.clear();
@@ -123,6 +153,7 @@ class CelloApp {
                     this.ui.populateAudioDevices(devices);
                 }
                 await this.audioEngine.start(selectInput.value || deviceId);
+                this.rollingAudio.attach(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
                 this.ui.setAudioButtonState(true);
             } catch (err) {
                 alert('Mikrofonzugriff fehlgeschlagen: ' + err.message);
@@ -134,10 +165,47 @@ class CelloApp {
             if (this.feedbackRecorder.isRecording) {
                 this.stopFeedbackRecording();
             }
+            if (this.recordAudioRecorder.isRecording) {
+                this.stopSessionAudioRecording();
+            }
+            this.rollingAudio.detach();
+            this.clapDetector.reset();
             this.audioEngine.stop();
             this.ui.setAudioButtonState(false);
             this.ui.resetDisplay();
             this.renderVisuals();
+        }
+    }
+
+    stopAllPlayback() {
+        this.recorder.stopPlayback();
+        this.playingRecordIndex = -1;
+        this.ui.setPlayRecordState(false);
+        this.wavPlayer.stop();
+        this.playbackMode = null;
+        this.ui.setBufferedAudioState(this.rollingAudio.hasAudio(), false);
+        this.ui.setPlayRecordAudioState(Boolean(this.recordAudioBlob), false);
+    }
+
+    async toggleBufferedAudioPlayback() {
+        if (this.playbackMode === 'buffer') {
+            this.stopAllPlayback();
+            return;
+        }
+        const wavBlob = this.rollingAudio.exportWavBlob(30);
+        if (!wavBlob) return;
+
+        this.stopAllPlayback();
+        this.playbackMode = 'buffer';
+        this.ui.setBufferedAudioState(true, true);
+        try {
+            await this.wavPlayer.playBlob(wavBlob, () => {
+                this.playbackMode = null;
+                this.ui.setBufferedAudioState(this.rollingAudio.hasAudio(), false);
+            });
+        } catch (err) {
+            this.stopAllPlayback();
+            alert('Audio-Wiedergabe fehlgeschlagen: ' + err.message);
         }
     }
 
@@ -193,6 +261,7 @@ class CelloApp {
         this.ui.setFeedbackUnlocked(Boolean(this.feedbackPassword));
         this.ui.setFeedbackLockStatus('');
         this.ui.setFeedbackSubmitBusy(false, '');
+        this.ui.setFeedbackBufferAvailable(this.rollingAudio.hasAudio());
         this.ui.setFeedbackModalOpen(true);
     }
 
@@ -216,6 +285,7 @@ class CelloApp {
     async toggleFeedbackRecording() {
         if (!this.feedbackRecorder.isRecording) {
             if (this.audioRecorder.isRecording) this.stopAudioRecording();
+            this.clearFeedbackAudio();
             if (!this.audioEngine.isRunning) {
                 await this.toggleAudio('');
             }
@@ -224,6 +294,7 @@ class CelloApp {
             }
             this.feedbackRecorder.start(this.audioEngine.audioCtx, this.audioEngine.inputMerger, 30, (result) => {
                 if (result) {
+                    this.feedbackAudioBlob = result.blob;
                     this.ui.setFeedbackAudioState(false, null, result.url);
                 }
             });
@@ -236,10 +307,34 @@ class CelloApp {
     stopFeedbackRecording() {
         const result = this.feedbackRecorder.stop();
         if (result) {
+            this.feedbackAudioBlob = result.blob;
             this.ui.setFeedbackAudioState(false, null, result.url);
         } else {
             this.ui.setFeedbackAudioState(false, 'Keine Audiodaten aufgezeichnet', null);
         }
+    }
+
+    useBufferedAudioInFeedback() {
+        if (this.feedbackRecorder.isRecording) this.stopFeedbackRecording();
+        const blob = this.rollingAudio.exportWavBlob(30);
+        if (!blob) return;
+
+        this.clearFeedbackAudio();
+        this.feedbackAudioBlob = blob;
+        this.feedbackAudioUrl = URL.createObjectURL(blob);
+        const durSec = Math.min(30, this.rollingAudio.getDurationSec()).toFixed(1);
+        const sizeKb = Math.round(blob.size / 1024);
+        this.ui.setFeedbackAudioState(false, `✅ Gepuffertes Audio übernommen (${durSec}s · ${sizeKb} KB)`, this.feedbackAudioUrl);
+    }
+
+    clearFeedbackAudio() {
+        this.feedbackRecorder.clear();
+        if (this.feedbackAudioUrl) {
+            URL.revokeObjectURL(this.feedbackAudioUrl);
+            this.feedbackAudioUrl = null;
+        }
+        this.feedbackAudioBlob = null;
+        this.ui.setFeedbackAudioState(false, 'Optional: kurzes Audiobeispiel direkt anhängen', null);
     }
 
     async submitFeedback({ sender, category, message }) {
@@ -258,12 +353,11 @@ class CelloApp {
                 sender,
                 category,
                 message,
-                wavBlob: this.feedbackRecorder.wavBlob,
+                wavBlob: this.feedbackAudioBlob || this.feedbackRecorder.wavBlob,
                 meta: this.collectRecordingContextMeta()
             });
 
-            this.feedbackRecorder.clear();
-            this.ui.setFeedbackAudioState(false, 'Optional: kurzes Audiobeispiel direkt anhängen', null);
+            this.clearFeedbackAudio();
             this.ui.setFeedbackSubmitBusy(false, '✅ Vielen Dank! Feedback wurde gesendet.', true);
         } catch (err) {
             if (err.message.toLowerCase().includes('passwort')) {
@@ -281,6 +375,8 @@ class CelloApp {
             this.metronome.setBpm(bpm);
             this.metronome.setBeatsPerBar(beats);
             this.metronome.start(this.audioEngine.audioCtx);
+            this.metronomeLastSoundMs = performance.now();
+            this.hasHeardSoundSinceMetronome = false;
             this.renderVisuals();
             return true;
         }
@@ -289,22 +385,75 @@ class CelloApp {
         return false;
     }
 
+    handleClapToggleMetronome() {
+        const bpm = Number(document.getElementById('inputBpm')?.value) || this.metronome.bpm || 80;
+        const beats = Number(document.getElementById('selectTimeSig')?.value) || 4;
+        const running = this.toggleMetronome(bpm, beats);
+        this.ui.setMetronomeButtonState(running);
+        this.ui.setTargetHint(running ? `👏 Doppel-Klatsch: Metronom gestartet (${bpm} BPM)` : '👏 Doppel-Klatsch: Metronom gestoppt');
+    }
+
+    handleClapTapTempo(newBpm) {
+        const beats = Number(document.getElementById('selectTimeSig')?.value) || 4;
+        this.metronome.setBpm(newBpm);
+        this.ui.setBpmValue(newBpm);
+        if (!this.metronome.isRunning) {
+            this.toggleMetronome(newBpm, beats);
+            this.ui.setMetronomeButtonState(true);
+        } else {
+            this.metronomeLastSoundMs = performance.now();
+        }
+        this.ui.setTargetHint(`👏 Tap-Tempo erkannt: ${newBpm} BPM`);
+    }
+
+    checkMetronomeSilenceAutoStop(nowMs) {
+        if (!this.metronome.isRunning) return;
+        const beatsPerBar = Number(document.getElementById('selectTimeSig')?.value) || 4;
+        const barMs = beatsPerBar * (60000 / this.metronome.bpm);
+        const timeoutMs = this.hasHeardSoundSinceMetronome ? barMs * 2 : barMs * 4;
+
+        if ((nowMs - this.metronomeLastSoundMs) < timeoutMs) return;
+
+        if (this.recorder.isRecording) {
+            this.recorder.stop(this.metronome.getCurrentTime());
+            this.stopSessionAudioRecording();
+            this.ui.setRecordState(false, `⏹ Aufnahme nach 2 Takten Stille gestoppt (${this.recorder.recordedNotes.length} Noten)`);
+        }
+        if (this.mode === 'position') {
+            this.liveHistory.finalizeActive(this.metronome.getCurrentTime(), nowMs);
+        }
+        this.metronome.stop();
+        this.ui.setMetronomeButtonState(false);
+        this.ui.setTargetHint('⏸ Metronom & Aufnahme nach Stille automatisch angehalten');
+    }
+
+    stopSessionAudioRecording() {
+        if (!this.recordAudioRecorder.isRecording) return;
+        const res = this.recordAudioRecorder.stop();
+        if (res && res.blob) {
+            this.recordAudioBlob = res.blob;
+        }
+        this.ui.setPlayRecordAudioState(Boolean(this.recordAudioBlob), false);
+    }
+
     async toggleRecord(bpm) {
         if (!this.recorder.isRecording) {
-            if (this.recorder.isPlaying) {
-                this.recorder.stopPlayback();
-                this.playingRecordIndex = -1;
-                this.ui.setPlayRecordState(false);
-            }
+            this.stopAllPlayback();
             if (!this.audioEngine.isRunning) await this.toggleAudio('');
             if (!this.metronome.isRunning) {
                 this.toggleMetronome(bpm, Number(document.getElementById('selectTimeSig').value));
                 this.ui.setMetronomeButtonState(true);
             }
+            this.recordAudioBlob = null;
+            this.ui.setPlayRecordAudioState(false, false);
+            if (this.audioEngine.audioCtx && this.audioEngine.inputMerger) {
+                this.recordAudioRecorder.start(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
+            }
             this.recorder.start(bpm);
-            this.ui.setRecordState(true, '🔴 Aufnahme läuft...');
+            this.ui.setRecordState(true, '🔴 Aufnahme läuft (MIDI + Audio)...');
         } else {
             this.recorder.stop(this.metronome.getCurrentTime());
+            this.stopSessionAudioRecording();
             this.ui.setRecordState(false, `Aufnahme pausiert (${this.recorder.recordedNotes.length} Noten)`);
             this.renderVisuals();
         }
@@ -314,6 +463,8 @@ class CelloApp {
         if (this.recorder.isRecording) return;
 
         if (!this.recorder.isPlaying) {
+            this.stopAllPlayback();
+            const instrument = document.getElementById('selectMidiInstrument')?.value || 'cello';
             this.ui.setPlayRecordState(true);
             this.recorder.play(
                 bpm,
@@ -326,18 +477,42 @@ class CelloApp {
                     this.playingRecordIndex = -1;
                     this.ui.setPlayRecordState(false);
                     this.renderVisuals();
-                }
+                },
+                instrument
             );
         } else {
-            this.recorder.stopPlayback();
-            this.playingRecordIndex = -1;
-            this.ui.setPlayRecordState(false);
+            this.stopAllPlayback();
             this.renderVisuals();
+        }
+    }
+
+    async togglePlayRecordAudio() {
+        if (this.recorder.isRecording) return;
+        if (this.playbackMode === 'record') {
+            this.stopAllPlayback();
+            return;
+        }
+        if (!this.recordAudioBlob) {
+            alert('Noch kein aufgenommenes Audio vorhanden.');
+            return;
+        }
+        this.stopAllPlayback();
+        this.playbackMode = 'record';
+        this.ui.setPlayRecordAudioState(true, true);
+        try {
+            await this.wavPlayer.playBlob(this.recordAudioBlob, () => {
+                this.playbackMode = null;
+                this.ui.setPlayRecordAudioState(Boolean(this.recordAudioBlob), false);
+            });
+        } catch (err) {
+            this.stopAllPlayback();
+            alert('Audio-Wiedergabe fehlgeschlagen: ' + err.message);
         }
     }
     async saveRecordToLibrary() {
         if (this.recorder.isRecording) {
             this.recorder.stop(this.metronome.getCurrentTime());
+            this.stopSessionAudioRecording();
             this.ui.setRecordState(false, 'Aufnahme gestoppt');
         }
         if (this.recorder.recordedNotes.length === 0) {
@@ -400,27 +575,26 @@ class CelloApp {
         this.mode = newMode;
         this.resetPlayState();
         this.ui.updateModeLayout(newMode);
-        this.ui.setHistoryViewState(newMode, this.showLiveHistory, this.historyWindowSec);
+        this.ui.setHistoryViewState(newMode, this.showLiveHistory, this.historyRows);
         this.updateEngineContext();
         this.renderVisuals();
     }
 
     toggleHistoryView() {
         this.showLiveHistory = !this.showLiveHistory;
-        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyWindowSec);
+        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyRows);
         this.renderVisuals();
     }
 
-    setHistoryWindow(sec) {
-        this.historyWindowSec = (sec === 30) ? 30 : 10;
-        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyWindowSec);
+    setHistoryRows(rows) {
+        this.historyRows = (rows === 4) ? 4 : 1;
+        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyRows);
         this.renderVisuals();
     }
 
     async transferHistoryToRecorder(saveDirectly = false) {
-        const historyNotes = this.liveHistory.getNotesInWindow(
-            this.historyWindowSec,
-            performance.now(),
+        const historyNotes = this.liveHistory.getNotesForRows(
+            this.historyRows,
             this.metronome.getCurrentTime()
         );
         if (historyNotes.length === 0) {
@@ -428,9 +602,14 @@ class CelloApp {
             return;
         }
         this.recorder.loadFromNotes(historyNotes, this.metronome.bpm);
+        const bufferedBlob = this.rollingAudio.exportWavBlob(30);
+        if (bufferedBlob) {
+            this.recordAudioBlob = bufferedBlob;
+        }
         this.playingRecordIndex = -1;
         this.setMode('record');
         this.ui.setPlayRecordState(false);
+        this.ui.setPlayRecordAudioState(Boolean(this.recordAudioBlob), false);
         this.ui.setRecordState(false, `✅ ${historyNotes.length} Noten aus Verlauf übernommen (${this.metronome.bpm} BPM)`);
         this.renderVisuals();
 
@@ -461,6 +640,7 @@ class CelloApp {
     }
 
     handlePitchResult(result) {
+        const nowMs = performance.now();
         if (!result) {
             this.holdFrames = 0;
             this.lastCelebratedMidi = null;
@@ -472,7 +652,7 @@ class CelloApp {
                 this.liveHistory.processSample(
                     null,
                     0,
-                    performance.now(),
+                    nowMs,
                     this.metronome.getCurrentTime(),
                     this.metronome.isRunning,
                     this.metronome.bpm
@@ -484,6 +664,7 @@ class CelloApp {
                 this.updateEngineContext();
             }
 
+            this.checkMetronomeSilenceAutoStop(nowMs);
             this.ui.updateTunerDisplay('--', 0, 'silent');
             this.renderVisuals(null, 0);
             return;
@@ -492,6 +673,11 @@ class CelloApp {
         const { midi, cents } = result;
         const noteStr = this.midiHandler.midiToNoteName(midi);
         const isGood = Math.abs(cents) <= 12;
+
+        if (this.metronome.isRunning) {
+            this.metronomeLastSoundMs = nowMs;
+            this.hasHeardSoundSinceMetronome = true;
+        }
 
         if (this.mode === 'melody' && this.waitingForRetrigger) {
             if (!isGood && ++this.silenceFrames >= this.requiredSilenceFrames) {
@@ -565,13 +751,16 @@ class CelloApp {
         });
 
         if (splitActive) {
-            const historyNotes = this.liveHistory.getNotesInWindow(
-                this.historyWindowSec,
-                performance.now(),
+            const historyNotes = this.liveHistory.getNotesForRows(
+                this.historyRows,
                 this.metronome.getCurrentTime()
             );
             const beatsPerBar = Number(document.getElementById('selectTimeSig').value) || 4;
-            this.fretUI.drawLiveHistorySheet(historyNotes, this.historyWindowSec, this.metronome.isRunning, beatsPerBar);
+            this.fretUI.drawLiveHistorySheet(historyNotes, this.historyRows, this.metronome.isRunning, beatsPerBar);
+            const panel = document.getElementById('liveHistoryPanel');
+            if (panel && this.historyRows === 4) {
+                panel.scrollTop = panel.scrollHeight;
+            }
         } else if (this.mode === 'melody') {
             this.fretUI.drawMelodySheet(this.currentNotes, this.melodyIndex, hitProgress);
         } else if (this.mode === 'record') {

@@ -10,6 +10,7 @@ export class Metronome {
         this.scheduleAheadTime = 0.1; // 100ms Lookahead für rock-solid Timing
         this.lookaheadInterval = 25;  // Alle 25ms prüfen
         this.timerID = null;
+        this.recentClickTimes = new Array();
 
         this.onBeatCallback = onBeatCallback;
     }
@@ -38,6 +39,7 @@ export class Metronome {
 
         this.isRunning = true;
         this.currentBeat = 0;
+        this.recentClickTimes = new Array();
         this.nextNoteTime = this.audioCtx.currentTime + 0.05;
 
         this.timerID = setInterval(() => this.scheduler(), this.lookaheadInterval);
@@ -63,6 +65,9 @@ export class Metronome {
     }
 
     scheduleNote(beatNumber, time) {
+        this.recentClickTimes.push(time);
+        if (this.recentClickTimes.length > 16) this.recentClickTimes.shift();
+
         // Akustischen Klick erzeugen
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
@@ -98,5 +103,14 @@ export class Metronome {
     // Hilfsfunktion für spätere MIDI-Aufnahme: Gibt exakte Beat-Position seit Start zurück
     getCurrentTime() {
         return this.audioCtx ? this.audioCtx.currentTime : performance.now() / 1000;
+    }
+
+    isNearClick(audioTimeSec) {
+        if (!this.isRunning) return false;
+        for (const clickTime of this.recentClickTimes) {
+            const diff = audioTimeSec - clickTime;
+            if (diff >= -0.015 && diff <= 0.085) return true;
+        }
+        return false;
     }
 }

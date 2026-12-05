@@ -11,6 +11,11 @@ export class UIController {
         btnStart.addEventListener('click', () => this.cb.onToggleAudio(selectInput.value));
         selectInput.addEventListener('change', () => this.cb.onChangeAudioInput(selectInput.value));
 
+        const btnPlayBufferedAudio = document.getElementById('btnPlayBufferedAudio');
+        if (btnPlayBufferedAudio) {
+            btnPlayBufferedAudio.addEventListener('click', () => this.cb.onToggleBufferedAudio());
+        }
+
         const selectMicMode = document.getElementById('selectMicMode');
         if (selectMicMode) {
             selectMicMode.addEventListener('change', (e) => {
@@ -24,6 +29,15 @@ export class UIController {
                 const enabled = this.cb.onToggleBeep();
                 btnBeep.textContent = enabled ? '🔔 Piep: AN' : '🔕 Piep: AUS';
                 btnBeep.classList.toggle('active', enabled);
+            });
+        }
+
+        const btnClapControl = document.getElementById('btnToggleClapControl');
+        if (btnClapControl) {
+            btnClapControl.addEventListener('click', () => {
+                const enabled = this.cb.onToggleClapControl();
+                btnClapControl.textContent = enabled ? '👏 Klatschen: AN' : '🔇 Klatschen: AUS';
+                btnClapControl.classList.toggle('active', enabled);
             });
         }
 
@@ -70,6 +84,11 @@ export class UIController {
         const btnRecPlay = document.getElementById('btnRecPlay');
         if (btnRecPlay) {
             btnRecPlay.addEventListener('click', () => this.cb.onTogglePlayRecord(Number(inputBpm.value)));
+        }
+
+        const btnRecPlayAudio = document.getElementById('btnRecPlayAudio');
+        if (btnRecPlayAudio) {
+            btnRecPlayAudio.addEventListener('click', () => this.cb.onTogglePlayRecordAudio());
         }
 
         const btnRecClear = document.getElementById('btnRecClear');
@@ -150,6 +169,11 @@ export class UIController {
             btnFeedbackAudioToggle.addEventListener('click', () => this.cb.onToggleFeedbackAudio());
         }
 
+        const btnFeedbackUseBuffer = document.getElementById('btnFeedbackUseBuffer');
+        if (btnFeedbackUseBuffer) {
+            btnFeedbackUseBuffer.addEventListener('click', () => this.cb.onUseBufferedAudioInFeedback());
+        }
+
         const btnFeedbackAudioClear = document.getElementById('btnFeedbackAudioClear');
         if (btnFeedbackAudioClear) {
             btnFeedbackAudioClear.addEventListener('click', () => this.cb.onClearFeedbackAudio());
@@ -205,7 +229,7 @@ export class UIController {
         }
 
         document.querySelectorAll('.btn-window').forEach(btn => {
-            btn.addEventListener('click', () => this.cb.onChangeHistoryWindow(Number(btn.dataset.window)));
+            btn.addEventListener('click', () => this.cb.onChangeHistoryRows(Number(btn.dataset.rows)));
         });
 
         const btnHistoryToRecord = document.getElementById('btnHistoryToRecord');
@@ -237,6 +261,11 @@ export class UIController {
         btnMetronome.classList.toggle('active', isRunning);
     }
 
+    setBpmValue(bpm) {
+        const inputBpm = document.getElementById('inputBpm');
+        if (inputBpm) inputBpm.value = bpm;
+    }
+
     setRecordState(isRecording, statusText) {
         const btnRec = document.getElementById('btnRecToggle');
         const txt = document.getElementById('recStatusText');
@@ -250,8 +279,29 @@ export class UIController {
     setPlayRecordState(isPlaying) {
         const btnPlay = document.getElementById('btnRecPlay');
         if (!btnPlay) return;
-        btnPlay.textContent = isPlaying ? '⏹ Stop' : '▶ Abspielen';
+        btnPlay.textContent = isPlaying ? '⏹ MIDI stopp' : '🎹 MIDI abspielen';
         btnPlay.classList.toggle('active', isPlaying);
+    }
+
+    setPlayRecordAudioState(hasAudio, isPlaying) {
+        const btn = document.getElementById('btnRecPlayAudio');
+        if (!btn) return;
+        btn.disabled = !hasAudio && !isPlaying;
+        btn.textContent = isPlaying ? '⏹ Audio stopp' : '🔊 Audio abspielen';
+        btn.classList.toggle('active', isPlaying);
+    }
+
+    setBufferedAudioState(hasAudio, isPlaying) {
+        const btn = document.getElementById('btnPlayBufferedAudio');
+        if (!btn) return;
+        btn.disabled = !hasAudio && !isPlaying;
+        btn.textContent = isPlaying ? '⏹ Stopp' : '🔊 Anhören';
+        btn.classList.toggle('active', isPlaying);
+    }
+
+    setFeedbackBufferAvailable(hasAudio) {
+        const btn = document.getElementById('btnFeedbackUseBuffer');
+        if (btn) btn.classList.toggle('hidden', !hasAudio);
     }
 
     setAudioRecordState(isRecording, statusText = null, wavUrl = null) {
@@ -313,7 +363,7 @@ export class UIController {
         this.setModalOpen('feedbackModal', isOpen);
     }
 
-    setHistoryViewState(mode, showHistory, windowSec) {
+    setHistoryViewState(mode, showHistory, historyRows) {
         const toolbar = document.getElementById('fretboardToolbar');
         const historyControls = document.getElementById('historyControls');
         const container = document.getElementById('fretboardContainer');
@@ -334,7 +384,7 @@ export class UIController {
         }
 
         document.querySelectorAll('.btn-window').forEach(btn => {
-            btn.classList.toggle('active', Number(btn.dataset.window) === windowSec);
+            btn.classList.toggle('active', Number(btn.dataset.rows) === historyRows);
         });
     }
 

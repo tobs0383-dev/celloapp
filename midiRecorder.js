@@ -13,8 +13,8 @@ function getMedianValue(arr) {
 }
 
 export class LiveNoteHistory {
-    constructor(maxWindowSec = 35) {
-        this.maxWindowMs = maxWindowSec * 1000;
+    constructor(maxNotes = 32) {
+        this.maxNotes = maxNotes;
         this.notes = new Array();
         this.activeNote = null;
         this.silenceCount = 0;
@@ -82,19 +82,14 @@ export class LiveNoteHistory {
             hasMetronomeTiming: a.hasMetronomeTiming
         });
         this.activeNote = null;
-        this.prune(nowPerfMs);
-    }
-
-    prune(nowPerfMs) {
-        const cutoff = nowPerfMs - this.maxWindowMs;
-        while (this.notes.length > 0 && this.notes[0].endPerfMs < cutoff) {
+        while (this.notes.length > this.maxNotes) {
             this.notes.shift();
         }
     }
 
-    getNotesInWindow(windowSec = 10, nowPerfMs = performance.now(), currentAudioSec = 0) {
-        const cutoff = nowPerfMs - windowSec * 1000;
-        const list = this.notes.filter(n => n.endPerfMs >= cutoff);
+    getNotesForRows(rows = 1, currentAudioSec = 0) {
+        const maxVisible = rows === 4 ? 32 : 8;
+        const list = Array.from(this.notes);
 
         if (this.activeNote) {
             const a = this.activeNote;
@@ -111,7 +106,7 @@ export class LiveNoteHistory {
                 isLive: true
             });
         }
-        return list;
+        return list.slice(-maxVisible);
     }
 }
 
@@ -193,7 +188,7 @@ export class MidiRecorder {
         return list;
     }
 
-    play(bpm, referenceA4 = 442, onNoteHighlight = null, onFinished = null) {
+    play(bpm, referenceA4 = 442, onNoteHighlight = null, onFinished = null, instrument = 'cello') {
         if (this.recordedNotes.length === 0) {
             alert('Noch keine Noten zum Abspielen vorhanden.');
             if (onFinished) onFinished();
@@ -206,6 +201,9 @@ export class MidiRecorder {
         const secondsPerBeat = 60.0 / playBpm;
 
         this.playAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.playAudioCtx.state === 'suspended') {
+            this.playAudioCtx.resume();
+        }
         const ctx = this.playAudioCtx;
         let currentOffsetSec = 0.05;
 
@@ -214,28 +212,7 @@ export class MidiRecorder {
             const startTime = ctx.currentTime + currentOffsetSec;
             const freq = referenceA4 * Math.pow(2, (note.midi - 69) / 12);
 
-            const osc = ctx.createOscillator();
-            const filter = ctx.createBiquadFilter();
-            const gain = ctx.createGain();
-
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(freq, startTime);
-
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(freq * 3.5, startTime);
-
-            const playDur = Math.max(0.1, durSec * 0.92);
-            gain.gain.setValueAtTime(0.001, startTime);
-            gain.gain.linearRampToValueAtTime(0.18, startTime + 0.04);
-            gain.gain.setValueAtTime(0.15, startTime + playDur - 0.04);
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + playDur);
-
-            osc.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
-
-            osc.start(startTime);
-            osc.stop(startTime + playDur + 0.01);
+            this.scheduleInstrumentNote(ctx, freq, startTime, durSec, instrument);
 
             const timer = setTimeout(() => {
                 if (this.isPlaying && onNoteHighlight) {
@@ -252,6 +229,100 @@ export class MidiRecorder {
             if (onFinished) onFinished();
         }, currentOffsetSec * 1000 + 80);
         this.playTimers.push(endTimer);
+    }
+
+    scheduleInstrumentNote(ctx, freq, startTime, durSec, instrument = 'cello') {
+        const playDur = Math.max(0.12, durSec * 0.92);
+        const endTime = startTime + playDur;
+        const masterGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+
+        const addOsc = (type, oscFreq, detuneCents, relGain, stopAt = endTime + 0.02) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(oscFreq, startTime);
+            if (detuneCents) osc.detune.setValueAtTime(detuneCents, startTime);
+            g.gain.setValueAtTime(relGain, startTime);
+            osc.connect(g);
+            g.connect(filter);
+            osc.start(startTime);
+            osc.stop(stopAt);
+            return osc;
+        };
+
+        if (instrument === 'piano') {
+            filter.frequency.setValueAtTime(Math.min(6000, freq * 6.5), startTime);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(220, freq * 1.8), endTime);
+            addOsc('triangle', freq, 0, 0.75);
+            addOsc('sine', freq * 2, 0, 0.25);
+            addOsc('sine', freq * 3, 0, 0.12);
+
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.24, startTime + 0.008);
+            masterGain.gain.exponentialRampToValueAtTime(0.05, startTime + Math.min(playDur * 0.65, 0.5));
+            masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+        } else if (instrument === 'choir') {
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(Math.max(450, Math.min(1150, freq * 2.4)), startTime);
+            filter.Q.setValueAtTime(1.4, startTime);
+            addOsc('sawtooth', freq, -8, 0.35);
+            addOsc('triangle', freq, 0, 0.45);
+            addOsc('sawtooth', freq, +8, 0.35);
+
+            const attack = Math.min(0.11, playDur * 0.3);
+            const release = Math.min(0.12, playDur * 0.3);
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.22, startTime + attack);
+            masterGain.gain.setValueAtTime(0.20, Math.max(startTime + attack, endTime - release));
+            masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+        } else if (instrument === 'organ') {
+            filter.frequency.setValueAtTime(Math.min(4500, freq * 5), startTime);
+            addOsc('sine', freq, 0, 0.55);
+            addOsc('triangle', freq * 2, 0, 0.30);
+            addOsc('sine', freq * 3, 0, 0.18);
+
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.18, startTime + 0.015);
+            masterGain.gain.setValueAtTime(0.17, Math.max(startTime + 0.02, endTime - 0.025));
+            masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+        } else if (instrument === 'marimba') {
+            filter.frequency.setValueAtTime(Math.min(4000, freq * 5), startTime);
+            addOsc('sine', freq, 0, 0.85);
+            addOsc('sine', freq * 4, 0, 0.20, Math.min(endTime, startTime + 0.09));
+
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.28, startTime + 0.005);
+            masterGain.gain.exponentialRampToValueAtTime(0.001, Math.min(endTime, startTime + Math.max(0.18, playDur * 0.85)));
+        } else {
+            // 'cello' (Standard) und 'violin' (hellerer Streicher-Klang)
+            const isViolin = (instrument === 'violin');
+            filter.frequency.setValueAtTime(Math.min(5000, freq * (isViolin ? 5.2 : 3.5)), startTime);
+            const mainOsc = addOsc('sawtooth', freq, 0, 0.85);
+            if (isViolin) addOsc('triangle', freq * 2, 2, 0.18);
+
+            // Dezentes Vibrato auf gehaltenen Tönen
+            if (playDur > 0.25) {
+                const lfo = ctx.createOscillator();
+                const lfoGain = ctx.createGain();
+                lfo.frequency.setValueAtTime(isViolin ? 5.6 : 5.0, startTime);
+                lfoGain.gain.setValueAtTime(freq * 0.005, startTime);
+                lfo.connect(lfoGain);
+                lfoGain.connect(mainOsc.frequency);
+                lfo.start(startTime);
+                lfo.stop(endTime + 0.02);
+            }
+
+            const attack = Math.min(0.045, playDur * 0.25);
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.18, startTime + attack);
+            masterGain.gain.setValueAtTime(0.15, Math.max(startTime + attack, endTime - 0.04));
+            masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+        }
+
+        filter.connect(masterGain);
+        masterGain.connect(ctx.destination);
     }
 
     stopPlayback() {

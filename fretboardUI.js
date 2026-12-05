@@ -329,54 +329,36 @@ export class FretboardUI {
         return '#ef4444';
     }
 
-    drawLiveHistorySheet(historyNotes, windowSec = 10, metronomeRunning = false, beatsPerBar = 4) {
+    drawLiveHistorySheet(historyNotes, rows = 1, metronomeRunning = false, beatsPerBar = 4) {
         if (!this.liveHistoryCtx || !this.liveHistoryCanvas) return;
         const ctx = this.liveHistoryCtx;
+        const notesPerRow = 8;
+        const totalRows = rows === 4 ? 4 : 1;
+        const targetHeight = totalRows === 4 ? 450 : 290;
+        if (this.liveHistoryCanvas.height !== targetHeight) {
+            this.liveHistoryCanvas.height = targetHeight;
+        }
+
         const w = this.liveHistoryCanvas.width;
         const h = this.liveHistoryCanvas.height;
         ctx.clearRect(0, 0, w, h);
+
+        const maxVisible = totalRows * notesPerRow;
+        const visibleNotes = historyNotes.slice(-maxVisible);
 
         ctx.fillStyle = '#8b949e';
         ctx.font = '11px sans-serif';
         ctx.textAlign = 'left';
         const rhythmHint = metronomeRunning ? ' · Rhythmus: Metronom' : ' · Freies Spiel';
-        ctx.fillText(`Letzte ${windowSec}s (${historyNotes.length} Töne)${rhythmHint}`, 14, 18);
+        ctx.fillText(`Verlauf (${totalRows} ${totalRows === 1 ? 'Zeile' : 'Zeilen'} · ${visibleNotes.length}/${maxVisible})${rhythmHint}`, 14, 18);
 
-        const maxVisible = 16;
-        const visibleNotes = historyNotes.slice(-maxVisible);
-
-        if (visibleNotes.length === 0) {
-            // Leeres Notensystem als Vorschau zeichnen
-            const topY = 98;
-            const lineGap = 13;
-            ctx.strokeStyle = '#374151';
-            ctx.lineWidth = 1.2;
-            for (let i = 0; i < 5; i++) {
-                const y = topY + i * lineGap;
-                ctx.beginPath();
-                ctx.moveTo(20, y);
-                ctx.lineTo(w - 20, y);
-                ctx.stroke();
-            }
-            ctx.fillStyle = '#6e7681';
-            ctx.font = '36px serif';
-            ctx.fillText('𝄢', 24, topY + 35);
-            ctx.font = '13px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('Spiele Töne – Verlauf erscheint hier', w / 2 + 12, topY + 30);
-            return;
-        }
-
-        const useTwoRows = visibleNotes.length > 8;
-        const notesPerRow = useTwoRows ? 8 : visibleNotes.length;
-        const totalRows = useTwoRows ? 2 : 1;
         let accumulatedBeats = 0;
 
         for (let row = 0; row < totalRows; row++) {
-            const topY = useTwoRows ? (54 + row * 124) : 102;
-            const lineGap = useTwoRows ? 10 : 12;
+            const topY = totalRows === 4 ? (48 + row * 102) : 102;
+            const lineGap = totalRows === 4 ? 9.5 : 12;
 
-            ctx.strokeStyle = '#4b5563';
+            ctx.strokeStyle = visibleNotes.length === 0 && row === 0 ? '#374151' : '#4b5563';
             ctx.lineWidth = 1.3;
             for (let i = 0; i < 5; i++) {
                 const y = topY + i * lineGap;
@@ -386,17 +368,23 @@ export class FretboardUI {
                 ctx.stroke();
             }
 
-            ctx.fillStyle = '#9ca3af';
-            ctx.font = `${useTwoRows ? 30 : 36}px serif`;
+            ctx.fillStyle = visibleNotes.length === 0 ? '#6e7681' : '#9ca3af';
+            ctx.font = `${totalRows === 4 ? 28 : 36}px serif`;
             ctx.textAlign = 'left';
-            ctx.fillText('𝄢', 20, topY + (useTwoRows ? 28 : 34));
+            ctx.fillText('𝄢', 20, topY + (totalRows === 4 ? 26 : 34));
 
-            const startX = 74;
-            const cols = useTwoRows ? 8 : Math.max(4, notesPerRow);
-            const stepX = (w - startX - 20) / cols;
+            if (visibleNotes.length === 0 && row === 0) {
+                ctx.font = '13px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Spiele Töne – Verlauf bleibt auch bei Stille erhalten', w / 2 + 12, topY + 26);
+                continue;
+            }
+
+            const startX = 72;
+            const stepX = (w - startX - 20) / notesPerRow;
 
             for (let col = 0; col < notesPerRow; col++) {
-                const idx = row * 8 + col;
+                const idx = row * notesPerRow + col;
                 if (idx >= visibleNotes.length) break;
 
                 const item = visibleNotes[idx];
@@ -426,7 +414,7 @@ export class FretboardUI {
                     accidental
                 });
 
-                const labelY = topY + 4 * lineGap + (useTwoRows ? 24 : 30);
+                const labelY = topY + 4 * lineGap + (totalRows === 4 ? 22 : 30);
                 ctx.fillStyle = noteColor;
                 ctx.font = 'bold 11px sans-serif';
                 ctx.textAlign = 'center';
@@ -434,7 +422,7 @@ export class FretboardUI {
 
                 const centsText = Math.abs(avgCents) <= 12 ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
                 ctx.font = '10px sans-serif';
-                ctx.fillText(centsText, noteX, labelY + 12);
+                ctx.fillText(centsText, noteX, labelY + 11);
 
                 if (item.hasMetronomeTiming) {
                     const beats = item.durationBeats || 1;

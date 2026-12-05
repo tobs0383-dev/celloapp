@@ -41,6 +41,13 @@ export class UIController {
             });
         }
 
+        const selectClapSensitivity = document.getElementById('selectClapSensitivity');
+        if (selectClapSensitivity) {
+            selectClapSensitivity.addEventListener('change', (e) => {
+                this.cb.onChangeClapSensitivity(Number(e.target.value));
+            });
+        }
+
         const sliderStability = document.getElementById('sliderStability');
         if (sliderStability) {
             sliderStability.addEventListener('input', (e) => this.cb.onChangeStability(Number(e.target.value)));
@@ -60,6 +67,16 @@ export class UIController {
 
         if (inputBpm) {
             inputBpm.addEventListener('change', (e) => this.cb.onChangeBpm(Number(e.target.value)));
+        }
+
+        const btnTempoMode = document.getElementById('btnTempoMode');
+        if (btnTempoMode) {
+            btnTempoMode.addEventListener('click', () => {
+                const mode = this.cb.onToggleTempoMode();
+                const isTap = (mode === 'tap');
+                btnTempoMode.textContent = isTap ? '👏 Tap' : '🔒 Fix';
+                btnTempoMode.classList.toggle('active', isTap);
+            });
         }
 
         if (selectTimeSig) {
@@ -104,6 +121,23 @@ export class UIController {
         const btnRecDownload = document.getElementById('btnRecDownload');
         if (btnRecDownload) {
             btnRecDownload.addEventListener('click', () => this.cb.onDownloadRecord());
+        }
+
+        const btnMelodyPlay = document.getElementById('btnMelodyPlay');
+        if (btnMelodyPlay) {
+            btnMelodyPlay.addEventListener('click', () => this.cb.onTogglePlayMelody(Number(inputBpm.value)));
+        }
+
+        const btnMelodyRestart = document.getElementById('btnMelodyRestart');
+        if (btnMelodyRestart) {
+            btnMelodyRestart.addEventListener('click', () => this.cb.onRestartMelody());
+        }
+
+        const selectMidiInst = document.getElementById('selectMidiInstrument');
+        const selectMelodyInst = document.getElementById('selectMelodyInstrument');
+        if (selectMidiInst && selectMelodyInst) {
+            selectMidiInst.addEventListener('change', (e) => { selectMelodyInst.value = e.target.value; });
+            selectMelodyInst.addEventListener('change', (e) => { selectMidiInst.value = e.target.value; });
         }
 
         const btnToggleAudioRecPanel = document.getElementById('btnToggleAudioRecPanel');
@@ -223,6 +257,27 @@ export class UIController {
             });
         }
 
+        const btnOpenHelp = document.getElementById('btnOpenHelp');
+        const btnCloseHelp = document.getElementById('btnCloseHelp');
+        const helpModal = document.getElementById('helpModal');
+        if (btnOpenHelp) {
+            btnOpenHelp.addEventListener('click', () => {
+                this.setHelpTab('first-steps');
+                this.setModalOpen('helpModal', true);
+            });
+        }
+        if (btnCloseHelp) {
+            btnCloseHelp.addEventListener('click', () => this.setModalOpen('helpModal', false));
+        }
+        if (helpModal) {
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) this.setModalOpen('helpModal', false);
+            });
+        }
+        document.querySelectorAll('.help-tab').forEach(tab => {
+            tab.addEventListener('click', () => this.setHelpTab(tab.dataset.helpTab));
+        });
+
         const btnToggleHistoryView = document.getElementById('btnToggleHistoryView');
         if (btnToggleHistoryView) {
             btnToggleHistoryView.addEventListener('click', () => this.cb.onToggleHistoryView());
@@ -281,6 +336,18 @@ export class UIController {
         if (!btnPlay) return;
         btnPlay.textContent = isPlaying ? '⏹ MIDI stopp' : '🎹 MIDI abspielen';
         btnPlay.classList.toggle('active', isPlaying);
+    }
+
+    setMelodyPlayState(isPlaying) {
+        const btn = document.getElementById('btnMelodyPlay');
+        if (!btn) return;
+        btn.textContent = isPlaying ? '⏹ Stopp' : '🎹 Melodie anhören';
+        btn.classList.toggle('active', isPlaying);
+    }
+
+    setMelodyStatus(text) {
+        const el = document.getElementById('melodyStatusText');
+        if (el) el.textContent = text;
     }
 
     setPlayRecordAudioState(hasAudio, isPlaying) {
@@ -361,6 +428,17 @@ export class UIController {
 
     setFeedbackModalOpen(isOpen) {
         this.setModalOpen('feedbackModal', isOpen);
+    }
+
+    setHelpTab(tabName = 'first-steps') {
+        document.querySelectorAll('.help-tab').forEach(tab => {
+            const isActive = tab.dataset.helpTab === tabName;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
+        });
+        document.querySelectorAll('.help-panel').forEach(panel => {
+            panel.classList.toggle('hidden', panel.dataset.helpPanel !== tabName);
+        });
     }
 
     setHistoryViewState(mode, showHistory, historyRows) {
@@ -477,22 +555,33 @@ export class UIController {
     }
 
     updateModeLayout(mode) {
+        const appContainer = document.getElementById('appContainer');
         const sheetContainer = document.getElementById('sheetContainer');
         const recordBar = document.getElementById('recordBar');
+        const melodyBar = document.getElementById('melodyBar');
         const radio = document.querySelector(`input[name="playMode"][value="${mode}"]`);
         if (radio) radio.checked = true;
+        if (appContainer) {
+            appContainer.classList.toggle('mode-record', mode === 'record');
+            appContainer.classList.toggle('mode-melody', mode === 'melody');
+        }
 
         if (mode === 'melody') {
             sheetContainer.classList.remove('hidden', 'scrollable');
-            document.getElementById('sheetCanvas').height = 160;
+            document.getElementById('sheetCanvas').width = 1000;
+            document.getElementById('sheetCanvas').height = 175;
             recordBar.classList.add('hidden');
+            if (melodyBar) melodyBar.classList.remove('hidden');
         } else if (mode === 'record') {
             sheetContainer.classList.remove('hidden');
             sheetContainer.classList.add('scrollable');
+            document.getElementById('sheetCanvas').width = 800;
             recordBar.classList.remove('hidden');
+            if (melodyBar) melodyBar.classList.add('hidden');
         } else {
             sheetContainer.classList.add('hidden');
             recordBar.classList.add('hidden');
+            if (melodyBar) melodyBar.classList.add('hidden');
         }
     }
 

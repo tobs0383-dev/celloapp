@@ -1,19 +1,27 @@
 export class ClapDetector {
-    constructor({ onDoubleClap = null, onTapTempo = null, isMaskedTime = null } = {}) {
+    constructor({ onDoubleClap = null, onQuadClap = null, onTapTempo = null, onClapPulse = null, isQuadClapActive = null, isMaskedTime = null } = {}) {
         this.onDoubleClap = onDoubleClap;
+        this.onQuadClap = onQuadClap;
         this.onTapTempo = onTapTempo;
+        this.onClapPulse = onClapPulse;
+        this.isQuadClapActive = isQuadClapActive;
         this.isMaskedTime = isMaskedTime;
         this.enabled = true;
+        this.sensitivity = 1.4; // 1.0 = Mittel, 1.4 = Hoch (iPad Standard), 2.0 = Sehr hoch
 
-        this.bgRms = 0.005;
+        this.bgRms = 0.001;
         this.pendingSpike = null;
         this.lastConfirmedMs = 0;
         this.clapTimes = new Array();
         this.doubleClapTimer = null;
     }
 
+    setSensitivity(val) {
+        this.sensitivity = Math.max(0.5, Math.min(2.5, Number(val) || 1.4));
+    }
+
     reset() {
-        this.bgRms = 0.005;
+        this.bgRms = 0.001;
         this.pendingSpike = null;
         this.clapTimes = new Array();
         if (this.doubleClapTimer) {
@@ -50,44 +58,55 @@ export class ClapDetector {
 
         // Prüfen, ob ein vorheriger Impuls wie ein echtes Klopfen/Klatschen schnell abklingt
         if (this.pendingSpike) {
-            const elapsed = nowMs - this.pendingSpike.timeMs;
-            if (elapsed >= 75) {
-                const decayed = rms < this.pendingSpike.rms * 0.62;
-                const snappy = this.pendingSpike.zcr > 0.085 || (this.pendingSpike.diffRms / (this.pendingSpike.rms || 1)) > 0.55;
+            const elapsedStart = nowMs - this.pendingSpike.startMs;
+            // Innerhalb der ersten 35 ms den wahren Impuls-Peak nachführen (verhindert Frame-Rand-Fehler)
+            if (elapsedStart <= 35 && peak > this.pendingSpike.peak) {
+                this.pendingSpike.peak = peak;
+                this.pendingSpike.rms = Math.max(this.pendingSpike.rms, rms);
+                this.pendingSpike.zcr = Math.max(this.pendingSpike.zcr, zcr);
+                this.pendingSpike.diffRms = Math.max(this.pendingSpike.diffRms, diffRms);
+                this.pendingSpike.peakMs = nowMs;
+            } else if ((nowMs - this.pendingSpike.peakMs) >= 70) {
+                const decayed = (rms < this.pendingSpike.rms * 0.72) || (peak < this.pendingSpike.peak * 0.58);
+                const snappy = this.pendingSpike.zcr > 0.075 || (this.pendingSpike.diffRms / (this.pendingSpike.rms || 1)) > 0.45;
                 const spike = this.pendingSpike;
                 this.pendingSpike = null;
 
                 if (decayed || snappy) {
-                    this.registerConfirmedClap(spike.timeMs);
+                    this.registerConfirmedClap(spike.peakMs);
                 }
             }
         }
 
         // Metronom-Klick-Fenster ignorieren, damit Lautsprecher-Klicks nicht selbst auslösen
         const masked = this.isMaskedTime ? this.isMaskedTime(audioTimeSec) : false;
+        const minPeak = 0.025 / this.sensitivity;
+        const minRms = 0.0035 / this.sensitivity;
 
-        if (!masked && !this.pendingSpike && (nowMs - this.lastConfirmedMs) > 130) {
-            const jumpRatio = rms / Math.max(0.004, this.bgRms);
-            const crest = peak / Math.max(0.001, rms);
-            if (peak > 0.08 && rms > 0.015 && jumpRatio > 3.2 && crest > 2.4) {
-                this.pendingSpike = { timeMs: nowMs, rms, peak, diffRms, zcr };
+        if (!masked && !this.pendingSpike && (nowMs - this.lastConfirmedMs) > 115) {
+            const jumpRatio = rms / Math.max(0.0008, this.bgRms);
+            const crest = peak / Math.max(0.0005, rms);
+            if (peak > minPeak && rms > minRms && jumpRatio > 2.3 && crest > 2.0) {
+                this.pendingSpike = { startMs: nowMs, peakMs: nowMs, rms, peak, diffRms, zcr };
             }
         }
 
         // Hintergrund-Rauschpegel langsam nachführen (nicht durch kurze Spikes hochreißen lassen)
         if (!this.pendingSpike) {
-            this.bgRms = this.bgRms * 0.92 + rms * 0.08;
+            this.bgRms = this.bgRms * 0.90 + rms * 0.10;
         }
     }
 
     registerConfirmedClap(tMs) {
         this.lastConfirmedMs = tMs;
 
-        if (this.clapTimes.length > 0 && (tMs - this.clapTimes[this.clapTimes.length - 1]) > 1800) {
+        if (this.clapTimes.length > 0 && (tMs - this.clapTimes[this.clapTimes.length - 1]) > 1850) {
             this.clapTimes = new Array();
         }
         this.clapTimes.push(tMs);
         if (this.clapTimes.length > 8) this.clapTimes.shift();
+
+        if (this.onClapPulse) this.onClapPulse(this.clapTimes.length);
 
         if (this.doubleClapTimer) {
             clearTimeout(this.doubleClapTimer);
@@ -96,14 +115,32 @@ export class ClapDetector {
 
         if (this.clapTimes.length === 2) {
             const gap = this.clapTimes[1] - this.clapTimes[0];
-            if (gap >= 120 && gap <= 430) {
+            if (gap >= 100 && gap <= 480) {
                 this.doubleClapTimer = setTimeout(() => {
                     this.doubleClapTimer = null;
                     this.clapTimes = new Array();
                     if (this.onDoubleClap) this.onDoubleClap();
-                }, 460);
+                }, 500);
             }
             return;
+        }
+
+        if (this.isQuadClapActive && this.isQuadClapActive()) {
+            if (this.clapTimes.length === 3) {
+                return;
+            }
+            if (this.clapTimes.length === 4) {
+                const intervals = Array.of(
+                    this.clapTimes[1] - this.clapTimes[0],
+                    this.clapTimes[2] - this.clapTimes[1],
+                    this.clapTimes[3] - this.clapTimes[2]
+                );
+                if (intervals.every(g => g >= 100 && g <= 1850)) {
+                    this.clapTimes = new Array();
+                    if (this.onQuadClap) this.onQuadClap(intervals);
+                    return;
+                }
+            }
         }
 
         if (this.clapTimes.length >= 3) {
@@ -117,15 +154,15 @@ export class ClapDetector {
             const prevGap = intervals[intervals.length - 2];
 
             // Falls nach einem schnellen Doppel-Klatsch ein neuer langsamer Puls beginnt, neu ansetzen
-            if (lastGap > 260 && prevGap > 0 && (lastGap / prevGap > 1.7 || prevGap / lastGap > 1.7)) {
+            if (lastGap > 240 && prevGap > 0 && (lastGap / prevGap > 1.7 || prevGap / lastGap > 1.7)) {
                 this.clapTimes = Array.of(recent[recent.length - 2], recent[recent.length - 1]);
                 return;
             }
 
-            const validRange = intervals.every(g => g >= 250 && g <= 1800);
+            const validRange = intervals.every(g => g >= 240 && g <= 1850);
             const minGap = Math.min(...intervals);
             const maxGap = Math.max(...intervals);
-            if (validRange && maxGap / minGap <= 1.55) {
+            if (validRange && maxGap / minGap <= 1.60) {
                 const avgMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
                 const bpm = Math.max(30, Math.min(240, Math.round(60000 / avgMs)));
                 if (this.onTapTempo) this.onTapTempo(bpm, recent.length);
@@ -306,6 +343,29 @@ export class CelloAudioEngine {
             osc.stop(ctx.currentTime + 0.17);
         } catch (e) {
             console.warn('Audio-Feedback konnte nicht abgespielt werden:', e);
+        }
+    }
+
+    playClapConfirmBeep() {
+        try {
+            const ctx = this.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') ctx.resume();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1046.5, ctx.currentTime); // Kurzer, klarer C6-Piep
+
+            gain.gain.setValueAtTime(0.16, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.095);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + 0.105);
+        } catch (e) {
+            console.warn('Bestätigungspiep fehlgeschlagen:', e);
         }
     }
 

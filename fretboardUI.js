@@ -69,7 +69,7 @@ export class FretboardUI {
         return '';
     }
 
-        drawFretboard({ allowedPool = new Array(), targetMidi = null, detectedMidi = null, cents = 0, hitMidi = null, hitProgress = 0, visibleFrets = 12 }) {
+        drawFretboard({ allowedPool = new Array(), targetMidi = null, nextTargetMidi = null, detectedMidi = null, cents = 0, hitMidi = null, hitProgress = 0, visibleFrets = 12 }) {
         const fretCount = Math.max(6, Math.min(this.maxFrets, visibleFrets));
         const targetWidth = fretCount < this.maxFrets ? 430 : 800;
         if (this.fretCanvas.width !== targetWidth) {
@@ -169,12 +169,44 @@ export class FretboardUI {
             }
         });
 
-        // 2. Zielton im Melodie-Modus
+        // 2a. Als nächstes erwarteter Ton (Vorschau in Amber)
+        if (nextTargetMidi !== null && nextTargetMidi !== targetMidi) {
+            const nextPos = this.getFingering(nextTargetMidi);
+            if (nextPos && nextPos.fret <= fretCount) {
+                const { x, y } = this.getCoords(nextPos, padLeft, padTop, fretStep, stringStep);
+                ctx.save();
+                ctx.setLineDash([4, 3]);
+                this.drawDot(
+                    ctx,
+                    x,
+                    y,
+                    15,
+                    'rgba(245, 158, 11, 0.22)',
+                    '#f59e0b',
+                    `→${this.midiHandler.midiToNoteName(nextTargetMidi)}`,
+                    10,
+                    '#fde68a'
+                );
+                ctx.restore();
+            }
+        }
+
+        // 2b. Aktueller Zielton im Melodie-Modus
         if (targetMidi !== null) {
             const pos = this.getFingering(targetMidi);
             if (pos && pos.fret <= fretCount) {
                 const { x, y } = this.getCoords(pos, padLeft, padTop, fretStep, stringStep);
-                this.drawDot(ctx, x, y, 17, 'rgba(59, 130, 246, 0.85)', '#ffffff', `${this.midiHandler.midiToNoteName(targetMidi)}`, 11);
+                if (nextTargetMidi !== null && nextTargetMidi === targetMidi) {
+                    ctx.save();
+                    ctx.setLineDash([4, 3]);
+                    ctx.beginPath();
+                    ctx.arc(x, y, 21, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                this.drawDot(ctx, x, y, 17, 'rgba(59, 130, 246, 0.90)', '#ffffff', `${this.midiHandler.midiToNoteName(targetMidi)}`, 11);
             }
         }
 
@@ -442,64 +474,48 @@ export class FretboardUI {
         }
     }
 
-        drawMelodySheet(notes, currentIndex, hitProgress = 0) {
+        drawMelodySheet(notes, currentIndex, hitProgress = 0, playingIndex = -1) {
+        if (this.sheetCanvas.width !== 1000) this.sheetCanvas.width = 1000;
+        if (this.sheetCanvas.height !== 175) this.sheetCanvas.height = 175;
         const ctx = this.sheetCtx;
         const w = this.sheetCanvas.width;
         const h = this.sheetCanvas.height;
         ctx.clearRect(0, 0, w, h);
 
-        const topY = 45;
+        const topY = 48;
         const lineGap = 14;
         ctx.strokeStyle = '#4b5563';
         ctx.lineWidth = 1.5;
         for (let i = 0; i < 5; i++) {
             const y = topY + i * lineGap;
             ctx.beginPath();
-            ctx.moveTo(30, y);
-            ctx.lineTo(w - 30, y);
+            ctx.moveTo(28, y);
+            ctx.lineTo(w - 28, y);
             ctx.stroke();
         }
 
         ctx.fillStyle = '#9ca3af';
         ctx.font = '44px serif';
-        ctx.fillText('𝄢', 40, topY + 42);
+        ctx.textAlign = 'left';
+        ctx.fillText('𝄢', 38, topY + 42);
 
-        const visibleCount = 8;
-        const startX = 120;
+        const visibleCount = 12;
+        const startIdx = playingIndex >= 0 ? Math.max(0, playingIndex - 2) : currentIndex;
+        const startX = 115;
         const stepX = (w - startX - 40) / visibleCount;
-        const diatonicSteps = new Array(0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6);
 
         for (let i = 0; i < visibleCount; i++) {
-            const noteIdx = currentIndex + i;
+            const noteIdx = startIdx + i;
             if (noteIdx >= notes.length) break;
 
             const midi = notes[noteIdx];
-            const octave = Math.floor(midi / 12) - 1;
-            const pitchClass = midi % 12;
-            const totalSteps = octave * 7 + diatonicSteps[pitchClass];
-            const f3Steps = 3 * 7 + 3;
-            const stepDiff = totalSteps - f3Steps;
+            const { noteY, accidental } = this.getNoteStaffPosition(midi, topY, lineGap);
+            const noteX = startX + i * stepX + stepX * 0.35;
+            const isPlayingCursor = (playingIndex >= 0 && noteIdx === playingIndex);
+            const isCurrent = (playingIndex < 0 && noteIdx === currentIndex);
+            const isNext = (playingIndex < 0 && noteIdx === currentIndex + 1);
 
-            const noteY = (topY + lineGap) - stepDiff * (lineGap / 2);
-            const noteX = startX + i * stepX;
-            const isCurrent = (i === 0);
-
-            ctx.strokeStyle = '#9ca3af';
-            if (noteY >= topY + 5 * lineGap) {
-                for (let ly = topY + 5 * lineGap; ly <= noteY; ly += lineGap) {
-                    ctx.beginPath();
-                    ctx.moveTo(noteX - 14, ly);
-                    ctx.lineTo(noteX + 14, ly);
-                    ctx.stroke();
-                }
-            } else if (noteY <= topY - lineGap) {
-                for (let ly = topY - lineGap; ly >= noteY; ly -= lineGap) {
-                    ctx.beginPath();
-                    ctx.moveTo(noteX - 14, ly);
-                    ctx.lineTo(noteX + 14, ly);
-                    ctx.stroke();
-                }
-            }
+            this.drawLedgerLines(ctx, noteX, noteY, topY, lineGap, 14);
 
             // Grüner Lichtschein bei Treffer
             if (isCurrent && hitProgress > 0) {
@@ -509,20 +525,47 @@ export class FretboardUI {
                 ctx.fill();
             }
 
+            if (isNext) {
+                ctx.save();
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.arc(noteX, noteY, 14, 0, Math.PI * 2);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            let noteColor = '#e5e7eb';
+            if (isPlayingCursor) noteColor = '#f59e0b';
+            else if (isCurrent) noteColor = hitProgress > 0 ? '#10b981' : '#3b82f6';
+            else if (isNext) noteColor = '#fbbf24';
+
+            if (accidental) {
+                ctx.fillStyle = noteColor;
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(accidental, noteX - 11, noteY + 5);
+            }
+
             ctx.beginPath();
-            ctx.ellipse(noteX, noteY, 9, 6.5, -0.2, 0, Math.PI * 2);
-            ctx.fillStyle = isCurrent ? (hitProgress > 0 ? '#10b981' : '#3b82f6') : '#e5e7eb';
+            ctx.ellipse(noteX, noteY, 9.5, 6.8, -0.2, 0, Math.PI * 2);
+            ctx.fillStyle = noteColor;
             ctx.fill();
 
-            ctx.fillStyle = isCurrent ? (hitProgress > 0 ? '#10b981' : '#60a5fa') : '#9ca3af';
-            ctx.font = isCurrent ? 'bold 13px sans-serif' : '12px sans-serif';
+            ctx.fillStyle = isPlayingCursor ? '#f59e0b' : (isCurrent ? (hitProgress > 0 ? '#10b981' : '#60a5fa') : (isNext ? '#fbbf24' : '#9ca3af'));
+            ctx.font = (isCurrent || isPlayingCursor || isNext) ? 'bold 12px sans-serif' : '11px sans-serif';
             ctx.textAlign = 'center';
-            const label = (isCurrent && hitProgress > 0) ? `✓ ${this.midiHandler.midiToNoteName(midi)}` : this.midiHandler.midiToNoteName(midi);
+            const noteName = this.midiHandler.midiToNoteName(midi);
+            const label = isCurrent && hitProgress > 0
+                ? `✓ ${noteName}`
+                : (isNext ? `→ ${noteName}` : noteName);
             ctx.fillText(label, noteX, h - 10);
         }
     }
     // Zeichnet aufgezeichnete Noten inkl. Notenwerten, Taktstrichen & Wiedergabe-Cursor
     drawRecordedSheet(noteObjects, beatsPerBar = 4, playingIndex = -1) {
+        if (this.sheetCanvas.width !== 800) this.sheetCanvas.width = 800;
         const ctx = this.sheetCtx;
         const w = this.sheetCanvas.width;
         const notesPerRow = 12;

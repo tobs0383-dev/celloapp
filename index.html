@@ -33,6 +33,7 @@
         <div class="metronome-box">
             <button id="btnMetronome" class="btn-secondary" title="Metronom Start/Stop">⏱ Metronom</button>
             <input type="number" id="inputBpm" value="80" min="30" max="240" title="Tempo (BPM)">
+            <button id="btnTempoMode" class="btn-secondary btn-compact active" title="Tap-Tempo per Klatschen oder festen BPM-Wert verwenden">👏 Tap</button>
             <select id="selectTimeSig" title="Taktart">
                 <option value="4" selected>4/4</option>
                 <option value="3">3/4</option>
@@ -50,20 +51,11 @@
             <select id="selectExercise" title="Übung oder Lage wählen"></select>
             <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
             <button id="btnOpenSettings" class="btn-secondary" title="Audio-, Tuner- und Diagnose-Einstellungen">⚙️ Einstellungen</button>
+            <button id="btnOpenHelp" class="btn-secondary" title="Kurzanleitung, Problemhilfe und Funktionsübersicht">❓ Hilfe</button>
         </div>
     </header>
 
-    <main class="app-container">
-        <section class="tuner-display" id="tunerDisplay">
-            <div class="arrow-box left" id="arrowLeft">◀</div>
-            <div class="note-center">
-                <div class="note-name" id="noteName">--</div>
-                <div class="cents-display" id="centsDisplay">Bereit</div>
-                <div class="target-hint" id="targetHint"></div>
-            </div>
-            <div class="arrow-box right" id="arrowRight">▶</div>
-        </section>
-
+    <main class="app-container" id="appContainer">
         <section class="audio-rec-bar hidden" id="audioRecBar">
             <div class="audio-rec-controls">
                 <button id="btnAudioRecToggle" class="btn-record">⏺ WAV aufnehmen</button>
@@ -78,9 +70,50 @@
             </div>
         </section>
 
+        <div class="stage-top" id="stageTop">
+            <section class="tuner-display" id="tunerDisplay">
+                <div class="arrow-box left" id="arrowLeft">◀</div>
+                <div class="note-center">
+                    <div class="note-name" id="noteName">--</div>
+                    <div class="cents-display" id="centsDisplay">Bereit</div>
+                    <div class="target-hint" id="targetHint"></div>
+                </div>
+                <div class="arrow-box right" id="arrowRight">▶</div>
+            </section>
+
+            <section class="fretboard-wrapper" id="fretboardWrapper">
+                <div class="fretboard-toolbar" id="fretboardToolbar">
+                    <button id="btnToggleHistoryView" class="btn-secondary active" title="Notenverlauf neben dem Griffbrett ein-/ausblenden">🎼 Notenverlauf: AN</button>
+                    <div class="history-controls" id="historyControls">
+                        <div class="window-switch" title="Anzahl angezeigter Notenzeilen">
+                            <button type="button" class="btn-window active" data-rows="1">1 Zeile</button>
+                            <button type="button" class="btn-window" data-rows="4">4 Zeilen</button>
+                        </div>
+                        <div class="history-legend">
+                            <span class="legend-item flat">● zu tief</span>
+                            <span class="legend-item good">● sauber</span>
+                            <span class="legend-item sharp">● zu hoch</span>
+                        </div>
+                        <div class="history-actions">
+                            <button id="btnHistoryToRecord" class="btn-secondary" title="Noten in die Aufnahme-Funktion übernehmen">📥 In Aufnahme</button>
+                            <button id="btnHistorySave" class="btn-primary" title="Noten direkt als eigene Übung speichern">💾 Speichern</button>
+                            <button id="btnHistoryClear" class="btn-secondary" title="Verlauf leeren">🗑</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fretboard-container split-view" id="fretboardContainer">
+                    <canvas id="fretboardCanvas" width="430" height="290"></canvas>
+                    <div class="live-history-panel" id="liveHistoryPanel">
+                        <canvas id="liveHistoryCanvas" width="430" height="290"></canvas>
+                    </div>
+                </div>
+            </section>
+        </div>
+
         <section class="record-bar hidden" id="recordBar">
             <button id="btnRecToggle" class="btn-record">⏺ Aufnahme starten</button>
-            <span id="recStatusText">Bereit zur Aufnahme (Metronom läuft automatisch mit)</span>
+            <span id="recStatusText">Bereit (4× Klatschen = Tempo + Einzählen + Start)</span>
             <div class="record-actions">
                 <button id="btnRecPlayAudio" class="btn-secondary" disabled title="Aufgenommenes Original-Audio abspielen">🔊 Audio abspielen</button>
                 <button id="btnRecPlay" class="btn-secondary" title="Aufgenommene MIDI-Noten abspielen">🎹 MIDI abspielen</button>
@@ -98,33 +131,20 @@
             </div>
         </section>
 
-        <section class="fretboard-wrapper" id="fretboardWrapper">
-            <div class="fretboard-toolbar" id="fretboardToolbar">
-                <button id="btnToggleHistoryView" class="btn-secondary active" title="Notenverlauf neben dem Griffbrett ein-/ausblenden">🎼 Notenverlauf: AN</button>
-                <div class="history-controls" id="historyControls">
-                    <div class="window-switch" title="Anzahl angezeigter Notenzeilen">
-                        <button type="button" class="btn-window active" data-rows="1">1 Zeile</button>
-                        <button type="button" class="btn-window" data-rows="4">4 Zeilen</button>
-                    </div>
-                    <div class="history-legend">
-                        <span class="legend-item flat">● zu tief</span>
-                        <span class="legend-item good">● sauber</span>
-                        <span class="legend-item sharp">● zu hoch</span>
-                    </div>
-                    <div class="history-actions">
-                        <button id="btnHistoryToRecord" class="btn-secondary" title="Noten in die Aufnahme-Funktion übernehmen">📥 In Aufnahme</button>
-                        <button id="btnHistorySave" class="btn-primary" title="Noten direkt als eigene Übung speichern">💾 Speichern</button>
-                        <button id="btnHistoryClear" class="btn-secondary" title="Verlauf leeren">🗑</button>
-                    </div>
-                </div>
+        <section class="melody-bar hidden" id="melodyBar">
+            <div class="melody-controls">
+                <button id="btnMelodyPlay" class="btn-primary">🎹 Melodie anhören</button>
+                <select id="selectMelodyInstrument" title="Instrument für Melodie-Wiedergabe wählen">
+                    <option value="cello" selected>🎻 Cello</option>
+                    <option value="piano">🎹 Klavier</option>
+                    <option value="choir">🎶 Chor</option>
+                    <option value="violin">🎻 Violine</option>
+                    <option value="organ">⛪ Orgel</option>
+                    <option value="marimba">🪘 Marimba</option>
+                </select>
+                <button id="btnMelodyRestart" class="btn-secondary" title="Melodie von vorn beginnen">↺ Neustart</button>
             </div>
-
-            <div class="fretboard-container split-view" id="fretboardContainer">
-                <canvas id="fretboardCanvas" width="430" height="290"></canvas>
-                <div class="live-history-panel" id="liveHistoryPanel">
-                    <canvas id="liveHistoryCanvas" width="430" height="290"></canvas>
-                </div>
-            </div>
+            <span id="melodyStatusText"></span>
         </section>
 
         <section class="sheet-music-container hidden" id="sheetContainer">
@@ -180,7 +200,14 @@
 
                 <div class="setting-item">
                     <span>Klatsch- / Klopf-Steuerung (Metronom)</span>
-                    <button id="btnToggleClapControl" class="btn-secondary active" title="Doppel-Klatsch = Start/Stopp, mehrmals Klatschen = Tempo">👏 Klatschen: AN</button>
+                    <div class="clap-setting-controls">
+                        <select id="selectClapSensitivity" title="Empfindlichkeit für Klatschen & Klopfen">
+                            <option value="1.0">Mittel</option>
+                            <option value="1.4" selected>Hoch (Standard)</option>
+                            <option value="2.0">Sehr hoch</option>
+                        </select>
+                        <button id="btnToggleClapControl" class="btn-secondary active" title="Doppel-Klatsch = Start/Stopp, mehrmals Klatschen = Tempo">👏 Klatschen: AN</button>
+                    </div>
                 </div>
 
                 <div class="setting-item">
@@ -240,6 +267,162 @@
                 <div class="feedback-footer">
                     <span id="feedbackSubmitStatus" class="feedback-status"></span>
                     <button id="btnSubmitFeedback" class="btn-primary">📨 Feedback absenden</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="helpModalTitle">❓ Hilfe & Kurzanleitung</h2>
+                <button id="btnCloseHelp" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div class="help-tabs" role="tablist">
+                <button type="button" class="help-tab active" data-help-tab="first-steps">🚀 Erste Schritte</button>
+                <button type="button" class="help-tab" data-help-tab="modes">🎻 Lage & Melodie</button>
+                <button type="button" class="help-tab" data-help-tab="record">⏺ Aufnahme</button>
+                <button type="button" class="help-tab" data-help-tab="controls">⏱ Metronom & Mehr</button>
+            </div>
+
+            <div class="help-body">
+                <div class="help-panel" data-help-panel="first-steps">
+                    <h3>First Steps – In 4 Schritten loslegen</h3>
+                    <ol class="help-list">
+                        <li><strong>Mikrofon starten:</strong> Tippe oben links auf <strong>🎤 Mikrofon starten</strong> und erlaube dem Browser den Mikrofonzugriff. Der grüne Pegelbalken daneben zeigt sofort, ob Ton ankommt.</li>
+                        <li><strong>Übung oder Lage wählen:</strong> Wähle rechts im Dropdown deine Lage (Standard: <em>1. Lage inkl. Streckung</em>), Tonleiter oder Melodie und oben den gewünschten Modus (<strong>Lage</strong>, <strong>Melodie</strong>, <strong>⏺ Aufnahme</strong>).</li>
+                        <li><strong>Intonation ablesen:</strong> Die große Anzeige zeigt den erkannten Ton und die Abweichung in Cent. <strong>◀</strong> = zu hoch (tiefer greifen), <strong>▶</strong> = zu tief (höher greifen), <strong>Grün</strong> = sauber (±12 Cent).</li>
+                        <li><strong>Gespieltes anhören:</strong> Mit <strong>🔊 Anhören</strong> neben dem Pegelbalken kannst du jederzeit die zuletzt gepufferten bis zu 30 Sekunden vom Mikrofon abhören.</li>
+                    </ol>
+
+                    <h3>Häufige Probleme & schnelle Lösungen</h3>
+                    <div class="help-faq">
+                        <div class="help-card">
+                            <strong>🔇 Kein Ton / Pegelbalken bewegt sich nicht</strong>
+                            <ul>
+                                <li>Prüfe, ob <strong>🎤 Mikrofon starten</strong> aktiv ist (leuchtet grün als <em>⏹ Mikrofon aktiv</em>).</li>
+                                <li>Wurde die Mikrofonfreigabe im Browser verweigert? In Safari/Chrome unter den Website-Einstellungen <em>Mikrofon: Erlauben</em> aktivieren und die Seite neu laden.</li>
+                                <li>Falsches Mikrofon oder Audio-Interface aktiv? Öffne <strong>⚙️ Einstellungen → Audio-Eingang</strong> und wähle das richtige Gerät.</li>
+                                <li>Unter iPadOS/iOS funktioniert das Mikrofon nur über <strong>HTTPS</strong> (z. B. GitHub Pages oder lokal über <code>server.py</code> mit vertrautem Zertifikat).</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>🎻 Tiefe Saiten (C / G) oder leise Töne reagieren schwach</strong>
+                            <ul>
+                                <li>Stelle unter <strong>⚙️ Einstellungen → Mikrofon-Profil</strong> auf <strong>🎻 Akustik (3x)</strong> oder bei größerem Abstand auf <strong>📏 Weit (5x)</strong> (bei direktem Kabelanschluss auf <strong>🎸 E-Cello 1x</strong>).</li>
+                                <li>Falls Töne träge reagieren, schiebe <strong>Erkennungs-Stabilität</strong> etwas nach links (⚡ Schnell); falls die Anzeige flackert, etwas nach rechts (🛡️ Stabil).</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>🎯 Hohe Töne werden ignoriert oder falsch angezeigt</strong>
+                            <ul>
+                                <li>Im <em>Lage</em>-Modus filtert die App gezielt auf die Töne der gewählten Übung (Hinweis unter der Note, z. B. <em>Lagen-Filter: 28 Töne aktiv</em>). Wähle für höhere Töne im Dropdown die passende Lage (z. B. 2.–4. Lage).</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>👏 Klatschen / Metronom / Bestätigungston reagiert nicht</strong>
+                            <ul>
+                                <li>Klatschen & Klopfen funktioniert nur bei aktivem Mikrofon und aktiviertem <strong>👏 Klatschen: AN</strong> in <strong>⚙️ Einstellungen</strong> (Empfindlichkeit dort ggf. auf <em>Sehr hoch</em> stellen).</li>
+                                <li>Wenn kein Metronom- oder Treffer-Piep zu hören ist, prüfe Geräte-Lautstärke, Stummschalter (iPad-Seite) und <strong>🔔 Piep: AN</strong> in den Einstellungen.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="help-panel hidden" data-help-panel="modes">
+                    <h3>Modi: Lage & Melodie</h3>
+                    <div class="help-faq">
+                        <div class="help-card">
+                            <strong>📍 Modus „Lage“ & Griffbrett</strong>
+                            <ul>
+                                <li>Auf dem Griffbrett siehst du alle Töne der gewählten Lage als blaue Punkte.</li>
+                                <li><strong>Abgeschwächte, gestrichelte Punkte</strong> markieren Töne, die nur gestreckt erreichbar sind (4+ Finger).</li>
+                                <li>Der aktuell gespielte Ton erscheint farbig (Grün = sauber, Gelb/Rot = Abweichung) und wandert leicht nach links/rechts entsprechend deiner Intonation.</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>🎼 Live-Notenverlauf (1 oder 4 Zeilen)</strong>
+                            <ul>
+                                <li>Rechts neben dem Griffbrett erscheinen die gespielten Töne im Bassschlüssel (über <strong>🎼 Notenverlauf: AN/AUS</strong> umschaltbar).</li>
+                                <li>Wähle zwischen <strong>1 Zeile</strong> (bis 8 Töne) und <strong>4 Zeilen</strong> (bis 32 Töne). Sind die Zeilen voll, werden die ältesten Töne ersetzt – bei Stille bleiben die Noten erhalten.</li>
+                                <li><strong>Farben:</strong> <span class="legend-item flat">● Blau</span> = zu tief, <span class="legend-item good">● Grün</span> = sauber, <span class="legend-item sharp">● Rot/Orange</span> = zu hoch.</li>
+                                <li>Läuft das Metronom mit, werden Notenwerte und Taktstriche erkannt. Mit <strong>📥 In Aufnahme</strong> oder <strong>💾 Speichern</strong> übernimmst du den Verlauf direkt.</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>🎵 Modus „Melodie“</strong>
+                            <ul>
+                                <li>Oben siehst du breit die Notenansicht, darunter Griffbrett und Tuner.</li>
+                                <li>Der aktuelle Zielton leuchtet <strong>blau</strong>, der <strong>als nächstes erwartete Ton</strong> wird als Vorschau in <strong>Amber/Orange (→)</strong> auf Notenblatt und Griffbrett markiert.</li>
+                                <li>Über <strong>🎹 Melodie anhören</strong> kannst du dir das Stück vorab mit einem der 6 Instrumente vorspielen lassen.</li>
+                                <li>Wird der Zielton sauber getroffen, rückt die Melodie automatisch weiter (bei identischen Folgetönen kurz absetzen / neu anstreichen).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="help-panel hidden" data-help-panel="record">
+                    <h3>Modus „⏺ Aufnahme“ & Wiedergabe</h3>
+                    <div class="help-faq">
+                        <div class="help-card">
+                            <strong>🎥 Übersichtliche Aufnahme-Ansicht</strong>
+                            <ul>
+                                <li>Oben sitzen Griffbrett und Tuner-Box kompakt nebeneinander, darunter liegt das große scrollende Notenfenster.</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>▶️ Starten & Stoppen (manuell oder per Klatschen)</strong>
+                            <ul>
+                                <li><strong>Per Knopf:</strong> <strong>⏺ Aufnahme starten</strong> startet Mikrofon, Metronom und parallele MIDI- + Audio-Aufnahme sofort.</li>
+                                <li><strong>Freihändig per 4× Klatschen:</strong> 4× gleichmäßig klatschen (im <em>👏 Tap</em>-Modus wird direkt dein Tempo übernommen) → kurzer Bestätigungs-Piep → 1 Takt Einzählen → Aufnahme startet auf der „1“.</li>
+                                <li><strong>Stoppen:</strong> Per <strong>⏹ Aufnahme stoppen</strong>, per <strong>Doppel-Klatsch</strong> oder automatisch nach <strong>2 Takten Stille</strong>. Beim Stoppen der Aufnahme hält das Metronom ebenfalls an.</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>🔊 Audio & MIDI anhören / speichern</strong>
+                            <ul>
+                                <li><strong>🔊 Audio abspielen:</strong> Spielt deine aufgenommene Original-Mikrofonspur ab.</li>
+                                <li><strong>🎹 MIDI abspielen:</strong> Spielt die erkannten Noten über das gewählte Instrument (<em>Cello, Klavier, Chor, Violine, Orgel, Marimba</em>).</li>
+                                <li><strong>💾 In App speichern:</strong> Speichert das Stück unter <em>Aufzeichnungen</em> für den Melodie-Modus; <strong>⬇ .mid</strong> lädt es als MIDI-Datei herunter.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="help-panel hidden" data-help-panel="controls">
+                    <h3>Metronom, Einstellungen & Feedback</h3>
+                    <div class="help-faq">
+                        <div class="help-card">
+                            <strong>⏱ Metronom & Klatsch-Steuerung</strong>
+                            <ul>
+                                <li>Stelle Tempo (30–240 BPM) und Taktart (4/4, 3/4, 2/4) ein.</li>
+                                <li>Schalter <strong>👏 Tap / 🔒 Fix:</strong> Im <em>Tap</em>-Modus passt rhythmisches Klatschen/Klopfen (ab 3×) die BPM automatisch an; im <em>Fix</em>-Modus bleibt dein Zahlenwert fest.</li>
+                                <li><strong>Schneller Doppel-Klatsch:</strong> Schaltet das Metronom jederzeit an/aus (bzw. stoppt eine laufende Aufnahme).</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>⚙️ Einstellungen & Audio-Diagnose</strong>
+                            <ul>
+                                <li>Enthält Audio-Eingang, Mikrofon-Profil (<em>E-Cello / Akustik / Weit</em>), Kammerton (<em>440 / 442 Hz</em>), Erkennungs-Stabilität, Bestätigungston, Klatsch-Empfindlichkeit, <em>.mid</em>-Import sowie <strong>🎙️ Audio-Test</strong> für unkomprimierte WAV-Aufnahmen.</li>
+                            </ul>
+                        </div>
+
+                        <div class="help-card">
+                            <strong>💬 Tester-Feedback</strong>
+                            <ul>
+                                <li>Passwortgeschützter Bereich zum Einsenden von Hinweisen oder Tonbeispielen. Über <strong>📥 Letzte Sekunden übernehmen</strong> kannst du die automatisch gepufferten letzten 30 Sekunden Audio direkt mitschicken.</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

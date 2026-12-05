@@ -79,9 +79,12 @@ export class MidiHandler {
         }
         const headerLength = data.getUint32(4);
         const numTracks = data.getUint16(10);
+        const tpq = data.getUint16(12) || 480;
         offset = 8 + headerLength;
 
         const extractedNotes = new Array();
+        const noteObjects = new Array();
+        let detectedBpm = null;
 
         for (let t = 0; t < numTracks; t++) {
             if (offset >= data.byteLength) break;
@@ -92,6 +95,8 @@ export class MidiHandler {
             if (chunkType === 0x4D54726B) {
                 const trackEnd = offset + chunkLength;
                 let runningStatus = 0;
+                let currentTick = 0;
+                const openNotes = new Map();
 
                 while (offset < trackEnd) {
                     let delta = 0;
@@ -100,6 +105,7 @@ export class MidiHandler {
                         byte = data.getUint8(offset++);
                         delta = (delta << 7) | (byte & 0x7F);
                     } while (byte & 0x80);
+                    currentTick += delta;
 
                     let status = data.getUint8(offset);
                     if (status < 0x80) {
@@ -116,19 +122,38 @@ export class MidiHandler {
                         const velocity = data.getUint8(offset++);
                         if (velocity > 0) {
                             extractedNotes.push(note);
+                            const entry = { midi: note, durationBeats: 1, startTick: currentTick };
+                            noteObjects.push(entry);
+                            openNotes.set(note, entry);
+                        } else if (openNotes.has(note)) {
+                            const entry = openNotes.get(note);
+                            entry.durationBeats = Math.max(0.25, (currentTick - entry.startTick) / tpq);
+                            openNotes.delete(note);
                         }
-                    } else if (eventType === 0x80 || eventType === 0xA0 || eventType === 0xB0 || eventType === 0xE0) {
+                    } else if (eventType === 0x80) {
+                        const note = data.getUint8(offset++);
+                        offset++; // velocity
+                        if (openNotes.has(note)) {
+                            const entry = openNotes.get(note);
+                            entry.durationBeats = Math.max(0.25, (currentTick - entry.startTick) / tpq);
+                            openNotes.delete(note);
+                        }
+                    } else if (eventType === 0xA0 || eventType === 0xB0 || eventType === 0xE0) {
                         offset += 2;
                     } else if (eventType === 0xC0 || eventType === 0xD0) {
                         offset += 1;
                     } else if (status === 0xFF) {
-                        offset++;
+                        const metaType = data.getUint8(offset++);
                         let len = 0;
                         let b;
                         do {
                             b = data.getUint8(offset++);
                             len = (len << 7) | (b & 0x7F);
                         } while (b & 0x80);
+                        if (metaType === 0x51 && len === 3 && !detectedBpm) {
+                            const usPerBeat = (data.getUint8(offset) << 16) | (data.getUint8(offset + 1) << 8) | data.getUint8(offset + 2);
+                            if (usPerBeat > 0) detectedBpm = Math.round(60000000 / usPerBeat);
+                        }
                         offset += len;
                     } else if (status === 0xF0 || status === 0xF7) {
                         let len = 0;
@@ -146,9 +171,14 @@ export class MidiHandler {
         }
 
         const finalNotes = extractedNotes.length > 0 ? extractedNotes : Array.of(36);
+        const finalNoteObjects = noteObjects.length > 0
+            ? noteObjects.map(n => ({ midi: n.midi, durationBeats: Number(n.durationBeats.toFixed(2)) }))
+            : Array.of({ midi: 36, durationBeats: 1 });
         return {
             name: filename.replace(/\.mid(i)?$/i, ''),
-            notes: finalNotes
+            notes: finalNotes,
+            noteObjects: finalNoteObjects,
+            bpm: detectedBpm
         };
     }
 }

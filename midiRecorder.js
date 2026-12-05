@@ -417,6 +417,114 @@ export class MidiRecorder {
         this.playTimers.push(endTimer);
     }
 
+    playMultiTrack(tracks = new Array(), bpm = 80, referenceA4 = 442, activeTrackIndex = 0, onNoteHighlight = null, onFinished = null) {
+        const playable = (tracks || new Array()).filter(t => !t.muted && Array.isArray(t.notes) && t.notes.length > 0);
+        if (playable.length === 0) {
+            alert('Keine ungemuteten Spuren mit Noten zum Abspielen vorhanden.');
+            if (onFinished) onFinished();
+            return;
+        }
+
+        this.stopPlayback();
+        this.isPlaying = true;
+        const playBpm = bpm || this.bpm || 80;
+        const secondsPerBeat = 60.0 / playBpm;
+
+        this.playAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.playAudioCtx.state === 'suspended') {
+            this.playAudioCtx.resume();
+        }
+        const ctx = this.playAudioCtx;
+        let maxDurationSec = 0;
+
+        tracks.forEach((track, tIdx) => {
+            if (track.muted || !Array.isArray(track.notes) || track.notes.length === 0) return;
+            let currentOffsetSec = 0.05;
+            const inst = track.instrument || 'cello';
+            track.notes.forEach((note, index) => {
+                const durSec = (note.durationBeats || 1) * secondsPerBeat;
+                const startTime = ctx.currentTime + currentOffsetSec;
+                const freq = referenceA4 * Math.pow(2, (note.midi - 69) / 12);
+                this.scheduleInstrumentNote(ctx, freq, startTime, durSec, inst);
+
+                if (tIdx === activeTrackIndex) {
+                    const timer = setTimeout(() => {
+                        if (this.isPlaying && onNoteHighlight) onNoteHighlight(index);
+                    }, currentOffsetSec * 1000);
+                    this.playTimers.push(timer);
+                }
+                currentOffsetSec += durSec;
+            });
+            if (currentOffsetSec > maxDurationSec) maxDurationSec = currentOffsetSec;
+        });
+
+        const endTimer = setTimeout(() => {
+            this.stopPlayback();
+            if (onFinished) onFinished();
+        }, maxDurationSec * 1000 + 90);
+        this.playTimers.push(endTimer);
+    }
+
+    buildMultiTrackMidiBytes(tracks = new Array(), bpm = 80) {
+        const nonEmpty = (tracks || new Array()).filter(t => Array.isArray(t.notes) && t.notes.length > 0);
+        if (nonEmpty.length === 0) return null;
+        if (nonEmpty.length === 1) {
+            this.loadFromNotes(nonEmpty[0].notes, bpm);
+            return this.buildMidiBytes();
+        }
+
+        const tpq = 480;
+        const usPerBeat = Math.round(60000000 / (bpm || 80));
+        const encoder = new TextEncoder();
+        const writeVarLen = (val) => {
+            const bytes = Array.of(val & 0x7F);
+            val >>= 7;
+            while (val > 0) {
+                bytes.unshift((val & 0x7F) | 0x80);
+                val >>= 7;
+            }
+            return bytes;
+        };
+
+        const trackChunks = new Array();
+        nonEmpty.forEach((track, idx) => {
+            const trackData = new Array();
+            if (idx === 0) {
+                trackData.push(0x00, 0xFF, 0x51, 0x03,
+                    (usPerBeat >> 16) & 0xFF,
+                    (usPerBeat >> 8) & 0xFF,
+                    usPerBeat & 0xFF
+                );
+            }
+            const nameBytes = encoder.encode(track.name || `Spur ${idx + 1}`);
+            trackData.push(0x00, 0xFF, 0x03, ...writeVarLen(nameBytes.length), ...nameBytes);
+
+            const ch = idx % 16;
+            track.notes.forEach(note => {
+                const ticks = Math.max(60, Math.round((note.durationBeats || 1) * tpq));
+                trackData.push(...writeVarLen(0), 0x90 | ch, note.midi, 85);
+                trackData.push(...writeVarLen(ticks), 0x80 | ch, note.midi, 0);
+            });
+            trackData.push(0x00, 0xFF, 0x2F, 0x00);
+
+            const tLen = trackData.length;
+            const tHeader = Array.of(
+                0x4D, 0x54, 0x72, 0x6B,
+                (tLen >> 24) & 0xFF, (tLen >> 16) & 0xFF,
+                (tLen >> 8) & 0xFF, tLen & 0xFF
+            );
+            trackChunks.push(...tHeader, ...trackData);
+        });
+
+        const nTracks = nonEmpty.length;
+        const header = Array.of(
+            0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
+            0x00, 0x01, (nTracks >> 8) & 0xFF, nTracks & 0xFF,
+            (tpq >> 8) & 0xFF, tpq & 0xFF
+        );
+        return new Uint8Array(header.concat(trackChunks));
+    }
+
     scheduleInstrumentNote(ctx, freq, startTime, durSec, instrument = 'cello') {
         const playDur = Math.max(0.12, durSec * 0.92);
         const endTime = startTime + playDur;
@@ -472,6 +580,19 @@ export class MidiRecorder {
             masterGain.gain.setValueAtTime(0.001, startTime);
             masterGain.gain.linearRampToValueAtTime(0.18, startTime + 0.015);
             masterGain.gain.setValueAtTime(0.17, Math.max(startTime + 0.02, endTime - 0.025));
+            masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+        } else if (instrument === 'bass') {
+            // Warmer, druckvoller E-/Kontra-Bass (Oktave tiefer, falls sinnvoll, bzw. satter Grundton)
+            const bassFreq = freq > 165 ? freq * 0.5 : freq;
+            filter.frequency.setValueAtTime(Math.min(1200, bassFreq * 5.0), startTime);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(120, bassFreq * 2.1), endTime);
+            addOsc('triangle', bassFreq, 0, 0.85);
+            addOsc('sine', bassFreq, 0, 0.45);
+            addOsc('sawtooth', bassFreq, 0, 0.22);
+
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.30, startTime + 0.012);
+            masterGain.gain.exponentialRampToValueAtTime(0.09, startTime + Math.min(playDur * 0.8, 0.65));
             masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
         } else if (instrument === 'marimba') {
             filter.frequency.setValueAtTime(Math.min(4000, freq * 5), startTime);

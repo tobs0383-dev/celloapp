@@ -2164,8 +2164,113 @@ canvas {
 
 .audio-midi-controls-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
     gap: 12px;
+}
+
+.midi-transpose-card {
+    grid-column: span 2;
+}
+
+.midi-transpose-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.midi-transpose-row input[type="range"] {
+    flex: 1 1 auto;
+    min-width: 90px;
+}
+
+.audio-midi-studio-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+}
+
+.midi-studio-card {
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.midi-studio-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.midi-arp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.midi-arp-grid input[type="number"],
+.midi-arp-grid select {
+    width: 100%;
+    background: #121417;
+    color: var(--text-main);
+    border: 1px solid #2d333b;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 12px;
+}
+
+.midi-arp-preview {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #93c5fd;
+    font-weight: 600;
+}
+
+.midi-vel-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #6ee7b7;
+}
+
+.adsr-preview-svg {
+    width: 100%;
+    height: 58px;
+    display: block;
+}
+
+.midi-adsr-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+}
+
+@media (max-width: 820px) {
+    .midi-transpose-card {
+        grid-column: span 1;
+    }
+    .audio-midi-studio-grid,
+    .midi-arp-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .audio-midi-studio-grid,
+    .midi-arp-grid,
+    .midi-adsr-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .audio-midi-monitor {
@@ -2336,6 +2441,355 @@ canvas {
     font-weight: 600;
     color: var(--text-main);
 }
+
+/* Lehrer-Seite */
+.app-container.mode-teacher {
+    justify-content: flex-start;
+}
+
+.app-container.mode-teacher #stageTop,
+.app-container.mode-teacher #pitchCurvePanel {
+    display: none !important;
+}
+
+.teacher-panel {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.teacher-header-card,
+.teacher-students-card {
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.teacher-header-card h2,
+.teacher-students-card h3 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.teacher-header-top {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.teacher-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.teacher-students-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 10px;
+}
+
+.teacher-student-card {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.teacher-student-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.teacher-student-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.teacher-student-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #1e2229;
+    border: 1px solid #2d333b;
+    color: #93c5fd;
+}
+
+.teacher-student-progress-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-size: 12px;
+}
+
+.teacher-progress-bar-bg {
+    width: 100%;
+    height: 6px;
+    background: #1e2229;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.teacher-progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    border-radius: 999px;
+}
+
+.teacher-student-curriculum {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.teacher-student-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+}
+
+/* Editor Mehrspur-Arranger (Songwriter) */
+.editor-tracks-panel {
+    width: 100%;
+    max-width: 1120px;
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.editor-tracks-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.editor-tracks-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.editor-tracks-add-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.editor-tracks-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 8px;
+}
+
+.editor-track-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 8px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.editor-track-row.is-active {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.14);
+}
+
+.editor-track-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.editor-track-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-right: auto;
+    white-space: nowrap;
+}
+
+.editor-track-inst-select {
+    background: #1e2229;
+    color: var(--text-main);
+    border: 1px solid #2d333b;
+    border-radius: 6px;
+    padding: 2px 5px;
+    font-size: 11px;
+}
+
+/* Geräte-Abfrage Modal & Handy-Modus (reduzierte wesentliche UI) */
+.device-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.device-choice-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 6px;
+    background: #121417;
+    border: 2px solid #2d333b;
+    border-radius: 12px;
+    padding: 14px;
+    cursor: pointer;
+    color: var(--text-main);
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.device-choice-card:hover {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.12);
+    transform: translateY(-1px);
+}
+
+.device-choice-icon {
+    font-size: 28px;
+}
+
+.device-choice-title {
+    font-size: 16px;
+    color: var(--text-main);
+}
+
+.device-choice-desc {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.mobile-desktop-notice {
+    width: 100%;
+    max-width: 1040px;
+    background: rgba(245, 158, 11, 0.13);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: 10px;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mobile-notice-text {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #fde68a;
+    line-height: 1.4;
+}
+
+/* Handy-Modus: Fokus auf Stimmgerät, Intonation und Melodie */
+body.device-mobile.mobile-essential-mode .metronome-box,
+body.device-mobile.mobile-essential-mode #btnPlayBufferedAudio,
+body.device-mobile.mobile-essential-mode #btnOpenFeedback,
+body.device-mobile.mobile-essential-mode.mode-tuner-active #selectExercise {
+    display: none !important;
+}
+
+body.device-mobile.mobile-essential-mode .top-bar {
+    padding: 8px 10px;
+    gap: 8px;
+}
+
+body.device-mobile.mobile-essential-mode .mode-switch {
+    width: 100%;
+    justify-content: center;
+}
+
+body.device-mobile .app-container.mode-tuner,
+body.device-mobile .app-container.mode-position,
+body.device-mobile .app-container.mode-melody {
+    max-width: 540px;
+    margin: 0 auto;
+    gap: 10px;
+}
+
+body.device-mobile .app-container.mode-tuner #stageTop,
+body.device-mobile .app-container.mode-position #stageTop,
+body.device-mobile .app-container.mode-melody #stageTop {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+body.device-mobile .app-container.mode-tuner #tunerDisplay,
+body.device-mobile .app-container.mode-position #tunerDisplay,
+body.device-mobile .app-container.mode-melody #tunerDisplay {
+    width: 100%;
+    max-width: none;
+    padding: 12px;
+}
+
+body.device-mobile .app-container.mode-tuner .tuner-strings-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+body.device-mobile .app-container.mode-position #fretboardToolbar,
+body.device-mobile .app-container.mode-position #liveHistoryPanel,
+body.device-mobile .app-container.mode-position #pitchCurvePanel {
+    display: none !important;
+}
+
+body.device-mobile .app-container.mode-position #fretboardContainer,
+body.device-mobile .app-container.mode-melody #fretboardContainer {
+    width: 100%;
+}
+
+body.device-mobile .app-container.mode-melody #melodyViewSwitch,
+body.device-mobile .app-container.mode-melody #selectMelodyInstrument,
+body.device-mobile .app-container.mode-melody .melody-trainer-controls {
+    display: none !important;
+}
+
+body.device-mobile .app-container.mode-melody .melody-controls {
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 540px) {
+    .device-choice-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
 
 
 

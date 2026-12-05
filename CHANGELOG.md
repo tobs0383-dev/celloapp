@@ -2,6 +2,33 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.17.0] – 2026-12-05
+### Hinzugefügt
+- **Geräte-Abfrage beim Start (`📱 Handy` vs. `💻 iPad / PC`):**
+  - Beim ersten Start wird abgefragt, ob die App auf einem Handy oder iPad/PC genutzt wird (jederzeit umschaltbar oben über den Button oder in *Einstellungen*).
+- **Reduzierte Handy-UI & Handy-Tutorials (`body.device-mobile`):**
+  - In **🎚 Stimmgerät**, **🎯 Intonation** und **🎵 Melodie** wird die Oberfläche auf das Wesentliche reduziert (ohne Metronom, Verlaufskurve/Notenverlauf bzw. erweiterte Trainer-Regler) mit passenden Handy-Tutorials.
+  - In allen übrigen Modi (**Aufnahme**, **Editor**, **Audio→MIDI**, **Fortschritt**, **Lehrer**) weist ein klarer, nicht blockierender Hinweis darauf hin, dass diese Ansichten für größere Displays gedacht sind – inklusive voller Nutzbarkeit auch auf dem Handy und 1-Klick-Wechsel zu iPad/PC.
+
+## [1.16.0] – 2026-12-05
+### Hinzugefügt
+- **Audio → MIDI Studio-Erweiterung:**
+  - **Halbtonweise Transposition (±2 Oktaven):** Schieberegler und Schnell-Buttons (`-12`, `-1`, `+1`, `+12`, `0`) von `-24` bis `+24` Halbtöne.
+  - **Musikalisch quantisierter Arpeggiator (`🔁 Arpeggiator`):** Steuerbar nach **BPM**, **Notenwert** (`1/2`, `1/4`, `1/8`, `1/8T`, `1/16`, `1/32`), **Schrittanzahl** (1–16), **Schrittgröße** (`-4` bis `+7` Stufen) und **Tonart-Auswahl** (alle 12 Grundtöne + Dur, Moll, Harmonisch Moll, Pentatonik, Dorisch, Mixolydisch, Chromatisch) mit Live-Muster-Vorschau.
+  - **ADSR-Sektion zur MIDI-Velocity-Steuerung (`📈 ADSR · MIDI-Velocity`):** Einstellbares *Attack*, *Decay*, *Sustain* und *Release* mit SVG-Hüllkurve, dynamischer Step-/Envelope-Velocity (inkl. externem CC#7 & internem Synth) sowie **`🎹 Test-Ton (C3)`** zum schnellen Vorhören.
+
+## [1.15.0] – 2026-12-05
+### Hinzugefügt
+- **Direkter Rollen-Einstieg beim Öffnen & Profilwechsel:**
+  - `🎓 Schüler` startet direkt im **🎚 Stimmgerät**.
+  - `👩‍🏫 Lehrer` startet direkt auf der neuen, nur für Lehrer sichtbaren Seite **👩‍🏫 Lehrer**.
+  - `🎸 Songwriter` startet direkt im **✏️ Editor** (mit geöffnetem Mehrspur-Arranger).
+- **Neue Lehrer-Seite (`👩‍🏫 Lehrer`):**
+  - Übersicht über alle angelegten Schüler inkl. direktem Link zu deren **📋 Lehrplan & Fortschritt**, sichtbarem Fortschrittsbalken bei vorhandenen/importierten Daten, **🎓 Tutorial zum Übungsaufbau**, **📤 Export**, Schnellstart in Editor/Aufnahme sowie **📥 Schüler-Abgabe (.zip) importieren**.
+  - Importierte Schüler-Abgaben zeigen im Editor direkt den **Score pro Note (0–100P)** sowie den Button **🔊 Audio** zum Abspielen der passenden Schüler-Aufnahme (`.wav`).
+- **4-Spur-Editor für Songwriter (`🎛 Spuren`):**
+  - Erweiterter Mehrspur-Arranger für bis zu **4 Spuren** (z. B. `🎻 Cello`, `🎸 Bass`, `🎶 Gesang`, `🎹 Klavier`), paralleles Abspielen über integrierte Software-Instrumente und Export als Mehrspur-MIDI (Type-1 `.mid`).
+
 ## [1.14.1] – 2026-12-05
 ### Verbessert
 - **ZIP-Dateiname bei Lehrer-Abgabe:** Enthält jetzt übersichtlich Schüler-Name, Datum (`YYYY-MM-DD`) und Songname (z. B. `CelloAbgabe_Mia_2026-12-05_Alle_meine_Entchen.zip`).

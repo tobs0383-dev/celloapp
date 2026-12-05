@@ -93,6 +93,18 @@ const SVG_BY_MODE = {
         <rect x="220" y="74" width="75" height="10" rx="5" fill="#f59e0b"/>
         <text x="388" y="83" text-anchor="end" fill="#f0f2f5" font-size="10">58 Pkt</text>
     </svg>`,
+    teacher: `<svg viewBox="0 0 420 115" class="tutorial-svg" aria-hidden="true">
+        <rect x="6" y="6" width="408" height="103" rx="12" fill="#121417" stroke="#2d333b"/>
+        <rect x="18" y="18" width="182" height="78" rx="10" fill="#1e2229" stroke="#3b82f6"/>
+        <text x="30" y="38" fill="#f0f2f5" font-size="11" font-weight="700">🎓 Mia · Lehrplan (2)</text>
+        <rect x="30" y="48" width="150" height="7" rx="3" fill="#2d333b"/>
+        <rect x="30" y="48" width="122" height="7" rx="3" fill="#10b981"/>
+        <text x="30" y="72" fill="#93c5fd" font-size="10">📥 ZIP Import: 86 Pkt</text>
+        <rect x="214" y="18" width="188" height="78" rx="10" fill="#1e2229" stroke="#10b981"/>
+        <text x="226" y="38" fill="#10b981" font-size="11" font-weight="700">✏️ Abgabe im Editor</text>
+        <text x="226" y="58" fill="#f0f2f5" font-size="10">C3: +4c (92P) · D3: -12c (79P)</text>
+        <text x="226" y="77" fill="#fbbf24" font-size="10">🔊 Original-Audio anhören</text>
+    </svg>`,
     audiomidi: `<svg viewBox="0 0 420 115" class="tutorial-svg" aria-hidden="true">
         <rect x="6" y="6" width="408" height="103" rx="12" fill="#121417" stroke="#2d333b"/>
         <rect x="18" y="28" width="102" height="58" rx="10" fill="#1e2229" stroke="#10b981" stroke-width="2"/>
@@ -109,8 +121,72 @@ const SVG_BY_MODE = {
     </svg>`
 };
 
-export function getTutorialForMode(mode, role = 'student') {
+export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop') {
+    const tut = resolveTutorial(mode, role, deviceMode);
+    if (deviceMode === 'mobile' && !Array.of('tuner', 'position', 'melody').includes(mode)) {
+        return {
+            title: tut.title,
+            subtitle: `📱 Hinweis: Dieser Modus ist für größere Displays (iPad / PC) optimiert – du kannst ihn aber auch auf dem Handy voll nutzen. (${tut.subtitle})`,
+            svg: tut.svg,
+            steps: tut.steps
+        };
+    }
+    return tut;
+}
+
+function resolveTutorial(mode, role = 'student', deviceMode = 'desktop') {
+    if (deviceMode === 'mobile') {
+        if (mode === 'tuner') {
+            return {
+                title: '📱 Stimmgerät (Handy-Ansicht)',
+                subtitle: 'Auf das Wesentliche reduziert: Mikrofon an & alle 4 Saiten direkt ablesen.',
+                svg: SVG_BY_MODE.tuner,
+                steps: [
+                    'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> für den Referenzton an.',
+                    'Starte oben <strong>🎤 Mikrofon starten</strong> und streiche jede Saite ruhig an.',
+                    'Stimme, bis der Balken mittig <strong>grün</strong> wird und den <strong>✓ Haken</strong> zeigt.'
+                ]
+            };
+        }
+        if (mode === 'position') {
+            return {
+                title: '📱 Intonation (Handy-Ansicht)',
+                subtitle: 'Kompaktes Live-Feedback mit Großanzeige & Griffbrett für kleine Bildschirme.',
+                svg: SVG_BY_MODE.position,
+                steps: [
+                    'Tippe auf <strong>🎤 Mikrofon starten</strong> und wähle oben eine <strong>Lage oder Tonleiter</strong>.',
+                    'Die große Anzeige zeigt dir <strong>Note + Cent</strong> und mit <strong>◀ / ▶</strong> die Richtung.',
+                    'Auf dem Griffbrett siehst du sofort deinen genauen <strong>Fingerplatz</strong> (für Zeitlinie &amp; Notenverlauf kannst du jederzeit in den <strong>💻 iPad/PC-Modus</strong> wechseln).'
+                ]
+            };
+        }
+        if (mode === 'melody') {
+            return {
+                title: '📱 Melodie (Handy-Ansicht)',
+                subtitle: 'Fokus auf Zielton, Griffbrett & Score – alle Profi-Regler bleiben im iPad/PC-Modus.',
+                svg: SVG_BY_MODE.melody,
+                steps: [
+                    'Wähle oben ein Stück und höre es bei Bedarf über <strong>🎹 Melodie anhören</strong> (oder <strong>🔊 Zielton</strong>) vor.',
+                    'Starte <strong>🎤 Mikrofon</strong> und spiele die <strong>orange markierte Note</strong> nach.',
+                    'Am Ende siehst du sofort deine <strong>Punktzahl (0–100 Pkt)</strong> und kannst sie direkt per <strong>📤 An Lehrer senden</strong>.'
+                ]
+            };
+        }
+    }
+
     if (role === 'teacher') {
+        if (mode === 'teacher') {
+            return {
+                title: '👩‍🏫 Lehrer-Bereich: Übungen, Abgaben & Schüler',
+                subtitle: 'Alle Schüler, Lehrpläne, Fortschritte und ZIP-Abgaben an einem Ort.',
+                svg: SVG_BY_MODE.teacher,
+                steps: [
+                    '<strong>Übung anlegen:</strong> Klicke auf <strong>➕ Übung im Editor anlegen</strong> oder <strong>⏺ Übung einspielen</strong>, setze Noten bzw. spiel die Passage vor und speichere sie per <strong>💾 Speichern</strong> direkt in einen <strong>Schüler-Lehrplan</strong>.',
+                    '<strong>Abgaben (.zip) prüfen:</strong> Über <strong>📥 Schüler-Abgabe (.zip) importieren</strong> lädst du Schüler-Pakete (nur von vertrauten Personen!), speicherst den Fortschritt oder öffnest die Noten inkl. <strong>Score pro Note</strong> &amp; <strong>🔊 Audio</strong> im Editor.',
+                    '<strong>Lehrplan &amp; Export:</strong> Auf jeder Schüler-Karte siehst du importierten/gespielten Fortschritt und springst mit <strong>📋 Zum Lehrplan &amp; Fortschritt</strong> direkt zur To-Do-Liste; über <strong>📤 Export</strong> sicherst du den Gesamtbericht.'
+                ]
+            };
+        }
         if (mode === 'record') {
             return {
                 title: '👩‍🏫 Lehrer-Workflow: Lektion direkt einspielen',
@@ -126,10 +202,10 @@ export function getTutorialForMode(mode, role = 'student') {
         if (mode === 'editor') {
             return {
                 title: '👩‍🏫 Lehrer-Workflow: Lektion im Editor erstellen',
-                subtitle: 'Zeichne individuelle Übungen Note für Note und weise sie deinem Schüler zu.',
+                subtitle: 'Zeichne individuelle Übungen Note für Note oder spiele sie direkt live per Mikrofon ein.',
                 svg: SVG_BY_MODE.editor,
                 steps: [
-                    'Nutze <strong>✏️ Stift</strong>, um eigene Notenfolgen einzuzeichnen, oder <strong>⬚ Auswahl + 📋 Kopieren / 📌 Einfügen</strong> für Takt-Wiederholungen.',
+                    'Nutze <strong>✏️ Stift</strong>, um eigene Notenfolgen einzuzeichnen, <strong>⏺ Aufnahme</strong> für direkte <strong>Live-Eingabe über das Mikrofon</strong> oder <strong>⬚ Auswahl + 📋 Kopieren / 📌 Einfügen</strong>.',
                     'Spiele die Lektion zur Kontrolle mit <strong>▶ Abspielen</strong> ab und exportiere bei Bedarf ein gedrucktes Arbeitsblatt über <strong>🖼 Notenblatt</strong>.',
                     'Tippe auf <strong>💾 Speichern</strong> und weise die Übung direkt einem <strong>Schüler-Lehrplan</strong> (inkl. Ziel-Punktzahl) zu.'
                 ]
@@ -176,25 +252,25 @@ export function getTutorialForMode(mode, role = 'student') {
         }
         if (mode === 'editor') {
             return {
-                title: '🎸 Songwriter-Editor: Variationen & DAW-Export',
-                subtitle: 'Baue Hooks um, verdopple Takte und exportiere das Arrangement als MIDI.',
+                title: '🎸 Songwriter-Studio: 4-Spur-Editor & DAW-Export',
+                subtitle: 'Arrangiere bis zu 4 Spuren (Bass, Gesang, Klavier, Cello) per Stift oder Live-Aufnahme.',
                 svg: SVG_BY_MODE.editor,
                 steps: [
-                    'Zeichne neue Melodielinien mit <strong>✏️ Stift</strong> oder lösche Töne mit <strong>🧽 Radierer</strong>.',
-                    'Ziehe mit <strong>⬚ Auswahl</strong> einen Rahmen um einen Takt, drücke <strong>📋 Kopieren → 📌 Einfügen</strong> (oder <em>Strg+C / Strg+V</em>) und transponiere die Kopie mit <strong>▲ / ▼</strong> für schnelle Variationen.',
-                    'Exportiere den finalen Part über <strong>⬇ .mid</strong> direkt in Ableton, Logic, Cubase oder FL Studio!'
+                    'Nutze oben im <strong>🎛 Mehrspur-Arranger</strong> die Tasten <strong>➕ Bass / ➕ Gesang / ➕ Klavier</strong> (bis <strong>4 Spuren</strong>), um Begleit- und Melodiespuren auf unserem Software-Synth parallel abzuspielen.',
+                    'Gib Noten direkt per <strong>⏺ Aufnahme</strong> (<strong>Live-Aufnahme</strong> per Mikrofon/Cello auf der gewählten Spur) oder mit <strong>✏️ Stift</strong> ein und baue Variationen via <strong>⬚ Auswahl + 📋 Kopieren / 📌 Einfügen</strong>.',
+                    'Exportiere alle aktiven Spuren als echte Mehrspur-MIDI-Datei über <strong>⬇ .mid</strong> direkt in deine DAW!'
                 ]
             };
         }
         if (mode === 'audiomidi') {
             return {
                 title: '🎛 Audio → MIDI Live (Für Instrument & DAW)',
-                subtitle: 'Verwandle dein akustisches Cello live in einen MIDI-Controller!',
+                subtitle: 'Halbton-Transposition (±2 Okt.), Arpeggiator & ADSR-Velocity direkt aus dem Cello!',
                 svg: SVG_BY_MODE.audiomidi,
                 steps: [
-                    'Starte oben links <strong>🎤 Mikrofon starten</strong> und spiele einzelne, klare Töne auf dem Cello.',
-                    'Wähle unter <strong>MIDI-Ziel</strong> entweder unseren internen Synth (z. B. Orgel, Klavier, Chor) oder ein <strong>externes MIDI-Gerät / DAW-Port</strong> (via Web MIDI in Chrome/Edge/Desktop).',
-                    'Justiere bei Bedarf <strong>Oktave</strong> und <strong>Ansprache</strong> – jeder Ton löst sofort MIDI Note-On/Note-Off in Echtzeit aus.'
+                    'Starte oben links <strong>🎤 Mikrofon starten</strong> (oder teste direkt über <strong>🎹 Test-Ton (C3)</strong>) und stelle den <strong>Halbton-Shift (±24 Halbtöne / ±2 Oktaven)</strong> ein.',
+                    'Schalte bei Bedarf den <strong>🔁 Arpeggiator</strong> (inkl. <strong>BPM</strong>, <strong>Notenwert</strong>, <strong>Schrittanzahl</strong>, <strong>Schrittgröße</strong> und <strong>Tonart</strong>) für rhythmische Patterns ein.',
+                    'Forme den zeitlichen Velocity-Verlauf (<em>Attack, Decay, Sustain, Release</em>) in der <strong>📈 ADSR-Sektion</strong> und sende alles ans interne Instrument oder per Web MIDI an deine DAW.'
                 ]
             };
         }
@@ -242,11 +318,11 @@ export function getTutorialForMode(mode, role = 'student') {
             ]
         },
         editor: {
-            title: '✏️ Notenblatt-Editor – Zeichnen, Kopieren & Exportieren',
-            subtitle: 'Zeichne neue Noten, bearbeite Aufnahmen und exportiere PDF/PNG oder MIDI.',
+            title: '✏️ Notenblatt-Editor – Zeichnen, Live aufnehmen & Exportieren',
+            subtitle: 'Zeichne neue Noten, spiele Ideen live über ⏺ Aufnahme ein und exportiere PDF/PNG oder MIDI.',
             svg: SVG_BY_MODE.editor,
             steps: [
-                'Nutze <strong>👆 Bearbeiten</strong> zum Verschieben, <strong>✏️ Stift</strong> zum Einzeichnen neuer Noten und <strong>🧽 Radierer</strong> zum Löschen.',
+                'Nutze <strong>👆 Bearbeiten</strong> zum Verschieben, <strong>✏️ Stift</strong> zum Einzeichnen neuer Noten, <strong>🧽 Radierer</strong> zum Löschen – oder tippe auf <strong>⏺ Aufnahme</strong>, um Noten direkt als <strong>Live-Aufnahme über das Mikrofon</strong> einzugeben.',
                 'Ziehe mit <strong>⬚ Auswahl</strong> einen Rahmen um mehrere Noten und nutze <strong>📋 Kopieren / 📌 Einfügen</strong>.',
                 'Speichere per <strong>💾 Speichern</strong> in die App (auch für Schüler-Lehrpläne) oder exportiere als <strong>⬇ .mid</strong> / <strong>🖼 Notenblatt</strong>.'
             ]
@@ -263,23 +339,46 @@ export function getTutorialForMode(mode, role = 'student') {
         },
         audiomidi: {
             title: '🎛 Audio → MIDI Live-Umwandler',
-            subtitle: 'Spiele live über Cello-Mikrofon ein internes Instrument oder externe MIDI-Hardware/DAW an.',
+            subtitle: 'Mit ±24-Halbton-Transposition, Arpeggiator und ADSR-Velocity für Synth & DAW.',
             svg: SVG_BY_MODE.audiomidi,
             steps: [
-                'Starte oben <strong>🎤 Mikrofon starten</strong> und spiele einzelne Töne auf deinem Cello.',
-                'Jede stabil erkannte Note wird in Echtzeit als MIDI Note-On/Note-Off an das gewählte Instrument oder deinen MIDI-Port gesendet.',
-                'Nutze <strong>Oktave</strong> und <strong>🔇 Panic</strong>, um Tonbereich und Hänger sauber zu kontrollieren.'
+                'Starte oben <strong>🎤 Mikrofon starten</strong> (oder klicke <strong>🎹 Test-Ton (C3)</strong>) und verschiebe Töne halbtonweise bis <strong>±2 Oktaven</strong>.',
+                'Nutze den <strong>🔁 Arpeggiator</strong> (BPM, Notenwert, Schritte, Schrittgröße &amp; Tonart) für musikalische Patterns.',
+                'Regle mit <strong>📈 ADSR (Attack, Decay, Sustain, Release)</strong> den Verlauf der MIDI-Velocity und nutze <strong>🔇 Panic</strong> gegen Notenhänger.'
             ]
         }
     };
     return baseMap[mode] || baseMap.position;
 }
 
-export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording = false, melodyTarget = null, role = 'student' } = {}) {
+export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording = false, melodyTarget = null, role = 'student', deviceMode = 'desktop' } = {}) {
+    if (deviceMode === 'mobile' && !Array.of('tuner', 'position', 'melody').includes(mode)) {
+        return '<strong>📱 Hinweis:</strong> Dieser Modus ist für <strong>größere Displays (iPad / PC)</strong> optimiert, bleibt aber auch auf dem Handy voll nutzbar.';
+    }
+    if (deviceMode === 'mobile') {
+        if (mode === 'tuner') {
+            return isMicRunning
+                ? '<strong>📱 Handy-Tuner:</strong> Streiche C, G, D oder A an – grün mit <strong>✓</strong> bedeutet gestimmt.'
+                : '<strong>📱 Handy-Tuner:</strong> Saite antippen für Referenzton oder oben <strong>🎤 Mikrofon</strong> starten.';
+        }
+        if (mode === 'position') {
+            return isMicRunning
+                ? '<strong>📱 Handy-Intonation:</strong> Achte auf Note, <strong>◀ / ▶</strong> und das Griffbrett bis es <strong>grün</strong> wird.'
+                : '<strong>📱 Handy-Intonation:</strong> Starte <strong>🎤 Mikrofon</strong> und wähle oben deine Lage/Tonleiter.';
+        }
+        if (mode === 'melody') {
+            if (!isMicRunning) {
+                return '<strong>📱 Handy-Melodie:</strong> Über <strong>🎹 Melodie anhören</strong> vorhören, dann <strong>🎤 Mikrofon</strong> starten.';
+            }
+            return melodyTarget
+                ? `<strong>📱 Jetzt spielen:</strong> Greife <strong>${melodyTarget}</strong> (orange markiert), bis der Ton grün bestätigt wird.`
+                : '<strong>📱 Bereit:</strong> Spiele die orange markierte Note sauber – am Ende siehst du deinen Score.';
+        }
+    }
     if (mode === 'audiomidi') {
         return isMicRunning
-            ? '<strong>Audio → MIDI aktiv:</strong> Spiele einzelne Töne auf deinem Instrument – erkannte Noten werden live als MIDI ausgegeben.'
-            : '<strong>Start:</strong> Tippe auf <strong>🎤 Mikrofon starten</strong> und wähle unten dein internes Instrument oder einen externen MIDI-Port.';
+            ? '<strong>Audio → MIDI aktiv:</strong> Spiele einzelne Töne – Halbton-Shift (±2 Okt.), Arpeggiator &amp; ADSR-Velocity greifen sofort.'
+            : '<strong>Start:</strong> Tippe auf <strong>🎤 Mikrofon starten</strong> (oder teste direkt mit <strong>🎹 Test-Ton (C3)</strong>) und stelle Shift, Arpeggiator &amp; ADSR ein.';
     }
     if (mode === 'position') {
         if (role === 'songwriter') {
@@ -316,12 +415,15 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     }
     if (mode === 'editor') {
         if (role === 'teacher') {
-            return '<strong>Lehrer-Editor:</strong> Zeichne mit <strong>✏️ Stift</strong> eine Übung und speichere sie via <strong>💾 Speichern</strong> direkt für deinen Schüler.';
+            return '<strong>Lehrer-Editor:</strong> Prüfe Abgaben (<strong>Score</strong> &amp; <strong>🔊 Audio</strong>) oder erstelle mit <strong>✏️ Stift</strong> bzw. <strong>⏺ Aufnahme</strong> (live) neue Übungen.';
         }
         if (role === 'songwriter') {
-            return '<strong>Variation & DAW:</strong> Nutze <strong>✏️ Stift</strong>, <strong>⬚ Auswahl + 📋 Kopieren</strong> für Takt-Variationen und exportiere als <strong>⬇ .mid</strong>.';
+            return '<strong>4-Spur-Studio:</strong> Ergänze bis zu 4 Spuren (<strong>Bass</strong>, <strong>Gesang</strong>, <strong>Klavier</strong>), spiele Noten per <strong>✏️ Stift</strong> oder <strong>⏺ Aufnahme</strong> (live) ein und exportiere <strong>⬇ .mid</strong>.';
         }
-        return '<strong>Noten bearbeiten:</strong> Wähle <strong>👆 Bearbeiten</strong>, <strong>✏️ Stift</strong>, <strong>🧽 Radierer</strong> oder <strong>⬚ Auswahl</strong> – Export per <strong>🖼 Notenblatt</strong>.';
+        return '<strong>Noten eingeben &amp; bearbeiten:</strong> Zeichne mit <strong>✏️ Stift</strong> oder nutze unten <strong>⏺ Aufnahme</strong> für eine Live-Mikrofonaufnahme – Export per <strong>🖼 Notenblatt</strong>.';
+    }
+    if (mode === 'teacher') {
+        return '<strong>Lehrer-Bereich:</strong> Verwalte Schüler, öffne ihren <strong>📋 Lehrplan &amp; Fortschritt</strong>, erstelle neue Übungen oder importiere <strong>📥 .zip-Abgaben</strong>.';
     }
     if (mode === 'progress') {
         return role === 'teacher'

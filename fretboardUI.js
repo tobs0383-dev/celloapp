@@ -993,7 +993,7 @@ export class FretboardUI {
                 ctx.font = '15px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText(
-                    'Noch keine Noten – spiele in „Aufnahme“ etwas ein, nutze unten ⏺ Anhängen oder lade ein Stück',
+                    'Noch keine Noten – zeichne mit ✏️ Stift, nutze unten ⏺ Aufnahme (Live) oder lade ein Stück',
                     w / 2 + 24,
                     topY + 29
                 );
@@ -1065,7 +1065,10 @@ export class FretboardUI {
 
                 if (hasAvgCents) {
                     const avgCents = Math.round(item.avgCents);
-                    const centsText = Math.abs(avgCents) <= 12 ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
+                    const noteScore = Math.round(Math.max(0, Math.min(100, 100 - Math.abs(avgCents) * 2)));
+                    const centsText = Math.abs(avgCents) <= 12
+                        ? `✓ ${noteScore}P`
+                        : `${avgCents > 0 ? '+' : ''}${avgCents}c (${noteScore}P)`;
                     ctx.font = '10px sans-serif';
                     ctx.fillText(centsText, noteX, labelY + 12);
                 }

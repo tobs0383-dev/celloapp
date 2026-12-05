@@ -1,9 +1,35 @@
 const STORAGE_KEY = 'cello_profiles_v1';
 const LEGACY_PROGRESS_KEY = 'cello_melody_progress_v1';
+const DEVICE_MODE_KEY = 'cello_device_mode_v1';
 
 export class ProfileStore {
     constructor() {
         this.state = this.loadState();
+    }
+
+    hasDeviceMode() {
+        try {
+            const val = localStorage.getItem(DEVICE_MODE_KEY);
+            return val === 'mobile' || val === 'desktop';
+        } catch (_) {
+            return false;
+        }
+    }
+
+    getDeviceMode() {
+        try {
+            const val = localStorage.getItem(DEVICE_MODE_KEY);
+            if (val === 'mobile' || val === 'desktop') return val;
+        } catch (_) {}
+        return 'desktop';
+    }
+
+    setDeviceMode(mode) {
+        const clean = mode === 'mobile' ? 'mobile' : 'desktop';
+        try {
+            localStorage.setItem(DEVICE_MODE_KEY, clean);
+        } catch (_) {}
+        return clean;
     }
 
     loadState() {
@@ -189,18 +215,20 @@ export class ProfileStore {
         return true;
     }
 
-    isTutorialSeen(mode) {
+    isTutorialSeen(mode, deviceMode = 'desktop') {
         const prof = this.getActiveProfile();
         if (!prof || !prof.tutorialsSeen) return false;
-        const roleKey = `${prof.role || 'student'}:${mode}`;
+        const prefix = deviceMode === 'mobile' ? 'mobile:' : '';
+        const roleKey = `${prefix}${prof.role || 'student'}:${mode}`;
         return Boolean(prof.tutorialsSeen[roleKey]);
     }
 
-    markTutorialSeen(mode) {
+    markTutorialSeen(mode, deviceMode = 'desktop') {
         const prof = this.getActiveProfile();
         if (!prof) return;
         if (!prof.tutorialsSeen) prof.tutorialsSeen = {};
-        const roleKey = `${prof.role || 'student'}:${mode}`;
+        const prefix = deviceMode === 'mobile' ? 'mobile:' : '';
+        const roleKey = `${prefix}${prof.role || 'student'}:${mode}`;
         prof.tutorialsSeen[roleKey] = true;
         prof.updatedAt = Date.now();
         this.saveState();
@@ -272,8 +300,8 @@ export class ProfileStore {
         });
     }
 
-    toggleCurriculumDone(itemId) {
-        const prof = this.getActiveProfile();
+    toggleCurriculumDone(itemId, profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
         if (!prof || !Array.isArray(prof.curriculum)) return false;
         const found = prof.curriculum.find(c => c.id === itemId);
         if (!found) return false;
@@ -284,8 +312,8 @@ export class ProfileStore {
         return found.done;
     }
 
-    removeCurriculumItem(itemId) {
-        const prof = this.getActiveProfile();
+    removeCurriculumItem(itemId, profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
         if (!prof || !Array.isArray(prof.curriculum)) return false;
         const before = prof.curriculum.length;
         prof.curriculum = prof.curriculum.filter(c => c.id !== itemId);
@@ -371,8 +399,8 @@ export class ProfileStore {
         return prof.songStats[key] || null;
     }
 
-    getProgressRows(manifest = new Array()) {
-        const prof = this.getActiveProfile();
+    getProgressRows(manifest = new Array(), profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
         const statsMap = (prof && prof.songStats) ? prof.songStats : {};
         const melodyEntries = manifest.filter(m => m && m.mode === 'melody');
         const rows = melodyEntries.map(entry => {
@@ -403,8 +431,8 @@ export class ProfileStore {
         return rows;
     }
 
-    getSummary(manifest = new Array()) {
-        const rows = this.getProgressRows(manifest);
+    getSummary(manifest = new Array(), profileId = null) {
+        const rows = this.getProgressRows(manifest, profileId);
         const playedRows = rows.filter(r => r.played);
         const totalRuns = playedRows.reduce((sum, r) => sum + r.attempts, 0);
         const avgBest = playedRows.length > 0
@@ -412,6 +440,17 @@ export class ProfileStore {
             : 0;
         const maxBest = playedRows.length > 0
             ? Math.max(...playedRows.map(r => r.bestScore))
+            : 0;
+
+        // Auch manuell importierte Songs berücksichtigen (falls nicht im Melodie-Manifest)
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
+        const allStats = Object.values((prof && prof.songStats) || {});
+        const importedCount = allStats.filter(s => s && s.attempts > 0).length;
+        const importedAvg = importedCount > 0
+            ? Math.round(allStats.reduce((sum, s) => sum + (s.bestScore || 0), 0) / importedCount)
+            : 0;
+        const importedMax = importedCount > 0
+            ? Math.max(...allStats.map(s => s.bestScore || 0))
             : 0;
 
         const unplayed = rows.filter(r => !r.played).slice(0, 3);
@@ -425,13 +464,22 @@ export class ProfileStore {
 
         return {
             totalSongs: rows.length,
-            playedSongs: playedRows.length,
-            totalRuns,
-            avgScore: avgBest,
-            bestScore: maxBest,
+            playedSongs: Math.max(playedRows.length, importedCount),
+            totalRuns: Math.max(totalRuns, allStats.reduce((s, x) => s + (x.attempts || 0), 0)),
+            avgScore: playedRows.length > 0 ? avgBest : importedAvg,
+            bestScore: Math.max(maxBest, importedMax),
+            lastImported: prof ? (prof.lastImported || null) : null,
             recommendations,
-            curriculum: this.getCurriculum(),
+            curriculum: this.getCurriculum(profileId),
             rows
         };
+    }
+
+    setLastImportedMeta(profileId, meta) {
+        const prof = this.state.profiles[profileId];
+        if (!prof) return;
+        prof.lastImported = meta;
+        prof.updatedAt = Date.now();
+        this.saveState();
     }
 }

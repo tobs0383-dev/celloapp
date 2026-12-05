@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cello-coach-v39';
+const CACHE_NAME = 'cello-coach-v46';
 
 const CORE_ASSETS = Array.of(
     './index.html',
@@ -32,7 +32,7 @@ self.addEventListener('install', (event) => {
 
             for (const url of CORE_ASSETS) {
                 try {
-                    await cache.add(url);
+                    await cache.add(new Request(url, { cache: 'no-cache' }));
                 } catch (err) {
                     console.warn('Konnte Core-Asset nicht cachen:', url, err);
                 }
@@ -97,7 +97,7 @@ self.addEventListener('fetch', (event) => {
             }
 
             try {
-                const netRes = await fetch(event.request);
+                const netRes = await fetch(event.request, isMidi ? undefined : { cache: 'no-cache' });
                 if (netRes && netRes.ok) {
                     const cache = await caches.open(CACHE_NAME);
                     const cacheKey = event.request.mode === 'navigate' ? './index.html' : event.request;

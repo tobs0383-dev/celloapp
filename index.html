@@ -36,6 +36,8 @@
             <label for="modeAudioMidi">🎛 Audio→MIDI</label>
             <input type="radio" id="modeProgress" name="playMode" value="progress">
             <label for="modeProgress">📊 Fortschritt</label>
+            <input type="radio" id="modeTeacher" name="playMode" value="teacher" class="teacher-only-mode hidden">
+            <label for="modeTeacher" class="teacher-only-mode hidden">👩‍🏫 Lehrer</label>
         </div>
 
         <div class="metronome-box">
@@ -59,6 +61,7 @@
 
         <div class="controls-right">
             <select id="selectExercise" title="Übung oder Lage wählen (nach Schwierigkeit geordnet)"></select>
+            <button id="btnToggleDeviceMode" class="btn-secondary btn-compact" title="Zwischen Handy-Ansicht und iPad/PC-Ansicht wechseln">💻 iPad/PC</button>
             <button id="btnOpenProfile" class="btn-secondary btn-profile-pill" title="Lern-Profil wechseln oder Schüler-Profil anlegen">👤 <span id="activeProfileBadge">Profil</span></button>
             <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
             <button id="btnOpenSettings" class="btn-secondary" title="Audio-, Tuner- und Diagnose-Einstellungen">⚙️ Einstellungen</button>
@@ -73,6 +76,14 @@
                 <span id="beginnerGuideText" class="guide-text">Tippe oben links auf <strong>🎤 Mikrofon starten</strong> und spiele einen Ton.</span>
             </div>
             <button type="button" id="btnReplayTutorial" class="btn-secondary btn-compact" title="Bebilderte Anleitung und Beispiele für diesen Modus öffnen">🎓 Anleitung</button>
+        </section>
+
+        <section class="mobile-desktop-notice hidden" id="mobileDesktopNotice">
+            <div class="mobile-notice-text">
+                <span>📱➡️💻</span>
+                <span><strong>Hinweis:</strong> Dieser Modus ist für <strong>größere Displays (iPad / PC)</strong> gedacht – du kannst ihn aber trotzdem voll auf dem Handy nutzen.</span>
+            </div>
+            <button type="button" id="btnSwitchToDesktopHint" class="btn-secondary btn-compact">💻 Zu iPad/PC wechseln</button>
         </section>
 
         <section class="curriculum-start-banner hidden" id="curriculumStartBanner">
@@ -287,6 +298,19 @@
             <canvas id="sheetCanvas" width="800" height="160"></canvas>
         </section>
 
+        <section class="editor-tracks-panel hidden" id="editorTracksPanel">
+            <div class="editor-tracks-head">
+                <span class="editor-tracks-title">🎛 Mehrspur-Arranger (bis zu 4 Spuren · Software-Instrumente)</span>
+                <div class="editor-tracks-add-group">
+                    <button type="button" class="btn-secondary btn-compact btn-add-track" data-track-inst="bass" title="Bass-Spur hinzufügen">➕ 🎸 Bass</button>
+                    <button type="button" class="btn-secondary btn-compact btn-add-track" data-track-inst="choir" title="Gesangs-Spur hinzufügen">➕ 🎶 Gesang</button>
+                    <button type="button" class="btn-secondary btn-compact btn-add-track" data-track-inst="piano" title="Klavier-Spur hinzufügen">➕ 🎹 Klavier</button>
+                    <button type="button" class="btn-secondary btn-compact btn-add-track" data-track-inst="cello" title="Weitere Cello-Spur hinzufügen">➕ 🎻 Cello</button>
+                </div>
+            </div>
+            <div class="editor-tracks-list" id="editorTracksList"></div>
+        </section>
+
         <section class="editor-sheet-wrapper hidden" id="editorSheetWrapper">
             <canvas id="editorCanvas" width="1000" height="340"></canvas>
         </section>
@@ -295,15 +319,18 @@
             <div class="editor-bar-row">
                 <div class="editor-group">
                     <button id="btnEditorPlay" class="btn-primary btn-compact">▶ Abspielen</button>
+                    <button id="btnEditorPlayAudio" class="btn-secondary btn-compact hidden" title="Originales Schüler-Audio (.wav) abspielen">🔊 Audio</button>
+                    <button id="btnEditorMultiTrack" class="btn-secondary btn-compact" title="Erweiterten Mehrspur-Modus für Bass, Gesang &amp; weitere Spuren öffnen">🎛 Spuren: 1/4</button>
                     <select id="selectEditorInstrument" title="Wiedergabe-Instrument wählen">
                         <option value="cello" selected>🎻 Cello</option>
+                        <option value="bass">🎸 Bass</option>
+                        <option value="choir">🎶 Gesang / Chor</option>
                         <option value="piano">🎹 Klavier</option>
-                        <option value="choir">🎶 Chor</option>
                         <option value="violin">🎻 Violine</option>
                         <option value="organ">⛪ Orgel</option>
                         <option value="marimba">🪘 Marimba</option>
                     </select>
-                    <button id="btnEditorRecord" class="btn-record btn-compact" title="Neue Aufnahme ans Ende anfügen">⏺ Anhängen</button>
+                    <button id="btnEditorRecord" class="btn-record btn-compact" title="Noten direkt per Live-Mikrofonaufnahme einspielen oder ans Ende anfügen">⏺ Aufnahme</button>
                     <select id="selectEditorLoad" title="Bestehende Aufnahme oder Übung in den Editor laden">
                         <option value="">📂 Aufnahme laden…</option>
                     </select>
@@ -345,6 +372,7 @@
                     <p class="progress-subtitle">Alle Ergebnisse werden lokal pro Profil gespeichert (ideal für Schüler &amp; Lehrer).</p>
                 </div>
                 <div class="progress-header-actions">
+                    <button type="button" id="btnProgressBackToTeacher" class="btn-secondary btn-compact hidden">← Lehrer-Seite</button>
                     <button type="button" id="btnOpenImportSubmission" class="btn-primary btn-compact" title="Vom Schüler gesendete Abgabe (.zip) importieren &amp; prüfen">📥 Schüler-Abgabe importieren</button>
                     <button type="button" id="btnProgressSwitchProfile" class="btn-secondary btn-compact">👤 Profil wechseln / Neu</button>
                     <button type="button" id="btnResetTutorials" class="btn-secondary btn-compact" title="Alle Modus-Tutorials beim nächsten Öffnen wieder anzeigen">🎓 Tutorials zurücksetzen</button>
@@ -408,6 +436,7 @@
                     <p class="progress-subtitle" id="audioMidiWebMidiStatus">Initialisiere MIDI-Ausgänge …</p>
                 </div>
                 <div class="audio-midi-header-actions">
+                    <button type="button" id="btnAudioMidiTestNote" class="btn-primary btn-compact" title="Spielt C3 (inkl. Halbton-Shift, Arpeggiator &amp; ADSR) zum Testen ab">🎹 Test-Ton (C3)</button>
                     <button type="button" id="btnRefreshMidiPorts" class="btn-secondary btn-compact" title="Externe MIDI-Ports neu suchen">🔄 Ports</button>
                     <button type="button" id="btnMidiPanic" class="btn-secondary btn-compact" title="Alle hängenden MIDI-Noten sofort stoppen">🔇 Panic (Alle aus)</button>
                 </div>
@@ -450,18 +479,127 @@
                         <option value="10">Kanal 10 (Drums)</option>
                     </select>
                 </div>
-                <div class="setting-item">
-                    <label for="selectMidiOctave">Oktav-Verschiebung</label>
-                    <select id="selectMidiOctave">
-                        <option value="-1">-1 Oktave (Bass)</option>
-                        <option value="0" selected>Original (0)</option>
-                        <option value="1">+1 Oktave</option>
-                        <option value="2">+2 Oktaven</option>
-                    </select>
+                <div class="setting-item midi-transpose-card">
+                    <label for="sliderMidiTranspose">Halbton-Shift (±2 Okt.): <strong id="audioMidiTransposeVal">0 HT (Original)</strong></label>
+                    <div class="midi-transpose-row">
+                        <button type="button" class="btn-secondary btn-compact btn-midi-shift" data-shift="-12" title="Eine Oktave tiefer">-12</button>
+                        <button type="button" class="btn-secondary btn-compact btn-midi-shift-step" data-delta="-1" title="1 Halbton tiefer">-1</button>
+                        <input type="range" id="sliderMidiTranspose" min="-24" max="24" value="0" step="1">
+                        <button type="button" class="btn-secondary btn-compact btn-midi-shift-step" data-delta="1" title="1 Halbton höher">+1</button>
+                        <button type="button" class="btn-secondary btn-compact btn-midi-shift" data-shift="12" title="Eine Oktave höher">+12</button>
+                        <button type="button" class="btn-secondary btn-compact btn-midi-shift" data-shift="0" title="Zurücksetzen (0 HT)">0</button>
+                    </div>
                 </div>
                 <div class="setting-item">
                     <label for="sliderMidiHold">Ansprache (Frames)</label>
                     <input type="range" id="sliderMidiHold" min="1" max="8" value="3">
+                </div>
+            </div>
+
+            <div class="audio-midi-studio-grid">
+                <div class="midi-studio-card" id="audioMidiArpCard">
+                    <div class="midi-studio-head">
+                        <strong>🔁 Arpeggiator</strong>
+                        <button type="button" id="btnToggleArp" class="btn-secondary btn-compact">Arpeggiator: AUS</button>
+                    </div>
+                    <div class="midi-arp-grid">
+                        <div class="setting-item">
+                            <label for="inputArpBpm">BPM</label>
+                            <input type="number" id="inputArpBpm" min="30" max="240" value="120">
+                        </div>
+                        <div class="setting-item">
+                            <label for="selectArpNoteValue">Notenwert</label>
+                            <select id="selectArpNoteValue">
+                                <option value="1/2">1/2 Note</option>
+                                <option value="1/4">1/4 Note</option>
+                                <option value="1/8" selected>1/8 Achtel</option>
+                                <option value="1/8T">1/8T Triole</option>
+                                <option value="1/16">1/16 Sechzehntel</option>
+                                <option value="1/32">1/32 Zweiunddreißigstel</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label for="inputArpSteps">Schritte</label>
+                            <input type="number" id="inputArpSteps" min="1" max="16" value="4">
+                        </div>
+                        <div class="setting-item">
+                            <label for="selectArpStepSize">Schrittgröße</label>
+                            <select id="selectArpStepSize">
+                                <option value="-4">-4 Stufen (Quinte ab)</option>
+                                <option value="-3">-3 Stufen (Quarte ab)</option>
+                                <option value="-2">-2 Stufen (Terz ab)</option>
+                                <option value="-1">-1 Stufe (Abwärts)</option>
+                                <option value="0">0 (Wiederholung)</option>
+                                <option value="1">+1 Stufe (Tonleiter)</option>
+                                <option value="2" selected>+2 Stufen (Terz)</option>
+                                <option value="3">+3 Stufen (Quarte)</option>
+                                <option value="4">+4 Stufen (Quinte)</option>
+                                <option value="5">+5 Stufen (Sexte)</option>
+                                <option value="6">+6 Stufen (Septime)</option>
+                                <option value="7">+7 Stufen (Oktave)</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label for="selectArpRoot">Tonart (Grundton)</label>
+                            <select id="selectArpRoot">
+                                <option value="0" selected>C</option>
+                                <option value="1">C# / Db</option>
+                                <option value="2">D</option>
+                                <option value="3">D# / Eb</option>
+                                <option value="4">E</option>
+                                <option value="5">F</option>
+                                <option value="6">F# / Gb</option>
+                                <option value="7">G</option>
+                                <option value="8">G# / Ab</option>
+                                <option value="9">A</option>
+                                <option value="10">A# / Bb</option>
+                                <option value="11">H / B</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label for="selectArpScale">Tonleiter / Skala</label>
+                            <select id="selectArpScale">
+                                <option value="major" selected>Dur</option>
+                                <option value="minor">Moll (natürlich)</option>
+                                <option value="harmonicMinor">Moll (harmonisch)</option>
+                                <option value="pentMajor">Pentatonik Dur</option>
+                                <option value="pentMinor">Pentatonik Moll</option>
+                                <option value="dorian">Dorisch</option>
+                                <option value="mixolydian">Mixolydisch</option>
+                                <option value="chromatic">Chromatisch (Halbtöne)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="midi-arp-preview" id="audioMidiArpPreview">Vorschau (Basis C3): C3 → E3 → G3 → H3</div>
+                </div>
+
+                <div class="midi-studio-card" id="audioMidiAdsrCard">
+                    <div class="midi-studio-head">
+                        <strong>📈 ADSR · MIDI-Velocity</strong>
+                        <span class="midi-vel-badge" id="audioMidiVelocityBadge">Vel: – / 127</span>
+                    </div>
+                    <svg viewBox="0 0 260 58" class="adsr-preview-svg" id="adsrPreviewSvg" aria-hidden="true">
+                        <rect x="1" y="1" width="258" height="56" rx="7" fill="#0d1117" stroke="#2d333b"/>
+                        <polyline id="adsrPreviewLine" points="8,50 30,8 90,22 180,22 246,50" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+                    </svg>
+                    <div class="midi-adsr-grid">
+                        <div class="setting-item">
+                            <label for="sliderAdsrAttack">Attack: <strong id="valAdsrAttack">40 ms</strong></label>
+                            <input type="range" id="sliderAdsrAttack" min="0" max="1000" step="10" value="40">
+                        </div>
+                        <div class="setting-item">
+                            <label for="sliderAdsrDecay">Decay: <strong id="valAdsrDecay">220 ms</strong></label>
+                            <input type="range" id="sliderAdsrDecay" min="0" max="1500" step="10" value="220">
+                        </div>
+                        <div class="setting-item">
+                            <label for="sliderAdsrSustain">Sustain: <strong id="valAdsrSustain">75 %</strong></label>
+                            <input type="range" id="sliderAdsrSustain" min="10" max="100" step="1" value="75">
+                        </div>
+                        <div class="setting-item">
+                            <label for="sliderAdsrRelease">Release: <strong id="valAdsrRelease">180 ms</strong></label>
+                            <input type="range" id="sliderAdsrRelease" min="0" max="1500" step="10" value="180">
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -477,11 +615,37 @@
                 </div>
             </div>
         </section>
+
+        <section class="teacher-panel hidden" id="teacherPanel">
+            <div class="teacher-header-card">
+                <div class="teacher-header-top">
+                    <div>
+                        <h2>👩‍🏫 Lehrer-Bereich · <span id="teacherProfileName">Lehrer</span></h2>
+                        <p class="progress-subtitle">Übungen anlegen, Schüler-Abgaben (.zip) mit Pitch-Score &amp; Audio prüfen, Lehrpläne und Fortschritte verwalten.</p>
+                    </div>
+                    <div class="teacher-actions-row">
+                        <button type="button" id="btnTeacherCreateEditor" class="btn-primary btn-compact">➕ Übung im Editor anlegen</button>
+                        <button type="button" id="btnTeacherCreateRecord" class="btn-secondary btn-compact">⏺ Übung einspielen</button>
+                        <button type="button" id="btnTeacherTutorial" class="btn-secondary btn-compact">🎓 Tutorial: Übungen anlegen</button>
+                        <button type="button" id="btnTeacherExport" class="btn-secondary btn-compact" title="Lehrpläne &amp; Schüler-Fortschritte als JSON exportieren">📤 Export</button>
+                        <button type="button" id="btnTeacherImportZip" class="btn-primary btn-compact">📥 Schüler-Abgabe (.zip) importieren</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="teacher-students-card">
+                <div class="progress-section-head">
+                    <h3>🎓 Schüler, Lehrpläne &amp; Fortschritt</h3>
+                    <button type="button" id="btnTeacherAddStudent" class="btn-secondary btn-compact">➕ Schüler anlegen</button>
+                </div>
+                <div id="teacherStudentsList" class="teacher-students-list"></div>
+            </div>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.14.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.17.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -573,6 +737,14 @@
                     <span>Eigene MIDI-Übung laden</span>
                     <label for="midiUpload" class="btn-secondary">📂 .mid importieren</label>
                     <input type="file" id="midiUpload" accept=".mid,.midi" hidden>
+                </div>
+
+                <div class="setting-item">
+                    <label for="selectDeviceMode">Ansicht / Gerät</label>
+                    <select id="selectDeviceMode" title="Auf das Wesentliche reduzierte Handy-UI oder vollständige iPad/PC-UI">
+                        <option value="desktop" selected>💻 iPad / PC (Vollansicht)</option>
+                        <option value="mobile">📱 Handy (Reduzierte UI)</option>
+                    </select>
                 </div>
 
                 <div class="setting-item">
@@ -764,7 +936,7 @@
                                 <li>Übernimmt automatisch die zuletzt im <em>Aufnahme</em>-Modus eingespielte Aufnahme (inkl. Abweichungs-Einfärbung in Blau / Grün / Orange / Rot); du kannst über <strong>📂 Aufnahme laden…</strong> auch jede gespeicherte Übung öffnen.</li>
                                 <li><strong>Werkzeuge:</strong> Wähle zwischen <strong>👆 Bearbeiten</strong> (Ziehen &amp; Umschalt+Klick), <strong>✏️ Stift</strong> (neue Noten direkt ins System zeichnen), <strong>🧽 Radierer</strong> (Noten durch Antippen/Überfahren löschen) und <strong>⬚ Auswahl</strong> (Rahmen um mehrere Noten ziehen).</li>
                                 <li><strong>Kopieren &amp; Einfügen:</strong> Mit <strong>📋 Kopieren</strong> / <strong>📌 Einfügen</strong> (oder <em>Strg+C / Strg+V</em>) duplizierst du einzelne Noten oder ganze Gruppen.</li>
-                                <li><strong>⏺ Anhängen:</strong> Nimmt direkt im Editor weiter auf und hängt die neuen Töne ans Ende der bestehenden Noten an.</li>
+                                <li><strong>⏺ Aufnahme:</strong> Nimmt direkt im Editor per Live-Mikrofonaufnahme auf – ideal zum Einspielen neuer Noten oder zum Anhängen ans Ende.</li>
                                 <li><strong>Exportieren:</strong> Mit <strong>💾 Speichern</strong> in die App, <strong>⬇ .mid</strong> als MIDI oder <strong>🖼 Notenblatt</strong> als saubere weiße Bilddatei (<code>.png</code>).</li>
                             </ul>
                         </div>
@@ -810,11 +982,34 @@
                             <strong>🎛 Audio → MIDI &amp; 🥁 Drumkit-Metronom</strong>
                             <ul>
                                 <li>Im Metronom wechselst du über <strong>⏱ Klick / 🥁 Drums</strong> zwischen Klick und je 3 <strong>Rock-, Pop-, Jazz- und Blues-Grooves</strong>.</li>
-                                <li>Im Modus <strong>🎛 Audio→MIDI</strong> sendet die Tonerkennung gespielte Noten live an interne WebAudio-Instrumente oder via Web MIDI an externe Synths/DAWs.</li>
+                                <li>Im Modus <strong>🎛 Audio→MIDI</strong> sendet die Tonerkennung gespielte Noten live an interne WebAudio-Instrumente oder via Web MIDI an externe Synths/DAWs – inkl. <strong>Halbton-Shift (±24 HT / ±2 Okt.)</strong>, <strong>🔁 Arpeggiator</strong> (BPM, Notenwert, Schritte, Schrittgröße &amp; Tonart) und <strong>📈 ADSR-Velocity-Steuerung</strong>.</li>
                             </ul>
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="deviceModal" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="deviceModalTitle">📱💻 Gerät wählen</h2>
+            </div>
+            <p class="profile-intro-text">
+                Läuft die App gerade auf einem <strong>Handy</strong> oder auf einem <strong>iPad / PC</strong>? Im Handy-Modus wird die Oberfläche für Stimmgerät, Intonation und Melodie auf das Wesentliche reduziert.
+            </p>
+            <div class="device-choice-grid">
+                <button type="button" id="btnChooseDeviceMobile" class="device-choice-card">
+                    <span class="device-choice-icon">📱</span>
+                    <strong class="device-choice-title">Handy</strong>
+                    <span class="device-choice-desc">Kompakte, auf das Wesentliche reduzierte UI für Stimmgerät, Intonation &amp; Melodie.</span>
+                </button>
+                <button type="button" id="btnChooseDeviceDesktop" class="device-choice-card">
+                    <span class="device-choice-icon">💻</span>
+                    <strong class="device-choice-title">iPad / PC</strong>
+                    <span class="device-choice-desc">Vollansicht inkl. Tonhöhen-Kurve, Notenverlauf, Editor, Audio→MIDI &amp; Lehrer-Dashboard.</span>
+                </button>
             </div>
         </div>
     </div>

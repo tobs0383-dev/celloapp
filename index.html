@@ -19,7 +19,6 @@
                 <div class="level-bar" id="levelBar"></div>
             </div>
             <button id="btnPlayBufferedAudio" class="btn-secondary" disabled title="Die zuletzt gepufferten Sekunden vom Mikrofon anhören">🔊 Anhören</button>
-            <button type="button" id="btnMobileMenu" class="btn-secondary btn-mobile-menu" title="Modi, Instrument, Metronom &amp; Einstellungen öffnen">☰ Menü</button>
         </div>
 
         <div class="mode-switch">
@@ -41,37 +40,11 @@
             <label for="modeTeacher" class="teacher-only-mode hidden">👩‍🏫 Lehrer</label>
         </div>
 
-        <div class="metronome-box">
-            <button id="btnMetronome" class="btn-secondary" title="Metronom / Drumkit Start/Stop">⏱ Metronom</button>
-            <button type="button" id="btnMetronomeStyle" class="btn-secondary btn-compact" title="Zwischen Klick-Metronom und Drumkit umschalten">⏱ Klick</button>
-            <select id="selectDrumPattern" class="hidden" title="Drumkit-Groove wählen (Rock, Pop, Jazz, Blues)"></select>
-            <input type="number" id="inputBpm" value="80" min="30" max="240" title="Tempo (BPM)">
-            <button id="btnTempoMode" class="btn-secondary btn-compact active" title="Tap-Tempo per Klatschen oder festen BPM-Wert verwenden">👏 Tap</button>
-            <select id="selectTimeSig" title="Taktart">
-                <option value="4" selected>4/4</option>
-                <option value="3">3/4</option>
-                <option value="2">2/4</option>
-            </select>
-            <div class="beat-dots" id="beatDots">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-            </div>
-        </div>
-
         <div class="controls-right">
             <select id="selectExercise" title="Übung oder Lage wählen (nach Schwierigkeit geordnet)"></select>
-            <select id="selectPlayedInstrumentTop" class="btn-secondary btn-compact" title="Gespieltes Instrument wählen">
-                <option value="cello" selected>🎻 Cello</option>
-                <option value="guitar">🎸 Gitarre</option>
-                <option value="piano">🎹 Klavier</option>
-            </select>
-            <button id="btnToggleDeviceMode" class="btn-secondary btn-compact" title="Zwischen Handy-Ansicht und iPad/PC-Ansicht wechseln">💻 iPad/PC</button>
+            <button id="btnMetronome" class="btn-secondary btn-compact" title="Metronom / Drumkit Start/Stop">⏱ Metronom</button>
             <button id="btnOpenProfile" class="btn-secondary btn-profile-pill" title="Lern-Profil wechseln oder Schüler-Profil anlegen">👤 <span id="activeProfileBadge">Profil</span></button>
-            <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
-            <button id="btnOpenSettings" class="btn-secondary" title="Audio-, Tuner- und Diagnose-Einstellungen">⚙️ Einstellungen</button>
-            <button id="btnOpenHelp" class="btn-secondary" title="Kurzanleitung, Problemhilfe und Funktionsübersicht">❓ Hilfe</button>
+            <button type="button" id="btnMobileMenu" class="btn-secondary btn-mobile-menu" title="Instrument, Metronom-Details, Modus, Einstellungen &amp; Hilfe öffnen">☰ Menü</button>
         </div>
     </header>
 
@@ -610,7 +583,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.21.2</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.22.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -1097,11 +1070,24 @@
             </div>
 
             <div class="mobile-menu-section">
-                <span class="mobile-menu-label">⏱ Üben &amp; Schnellzugriff</span>
+                <span class="mobile-menu-label">⏱ Metronom, Tempo &amp; Schnellzugriff</span>
                 <div class="mobile-menu-tools-row">
                     <button type="button" id="btnMenuMetronome" class="btn-secondary btn-compact">⏱ Metronom</button>
-                    <button type="button" id="btnMenuMetronomeStyle" class="btn-secondary btn-compact">⏱ Klick</button>
-                    <label class="menu-bpm-label">BPM <input type="number" id="inputMenuBpm" min="30" max="240" value="80"></label>
+                    <button type="button" id="btnMetronomeStyle" class="btn-secondary btn-compact" title="Zwischen Klick-Metronom und Drumkit umschalten">⏱ Klick</button>
+                    <select id="selectDrumPattern" class="hidden" title="Drumkit-Groove wählen (Rock, Pop, Jazz, Blues)"></select>
+                    <label class="menu-bpm-label">BPM <input type="number" id="inputBpm" value="80" min="30" max="240" title="Tempo (BPM)"></label>
+                    <button type="button" id="btnTempoMode" class="btn-secondary btn-compact active" title="Tap-Tempo per Klatschen oder festen BPM-Wert verwenden">👏 Tap</button>
+                    <select id="selectTimeSig" class="btn-secondary btn-compact" title="Taktart">
+                        <option value="4" selected>4/4</option>
+                        <option value="3">3/4</option>
+                        <option value="2">2/4</option>
+                    </select>
+                    <div class="beat-dots" id="beatDots">
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                    </div>
                     <button type="button" id="btnMenuPlayBuffer" class="btn-secondary btn-compact" disabled>🔊 Anhören</button>
                 </div>
                 <div class="mobile-menu-tools-row">

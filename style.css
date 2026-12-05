@@ -30,17 +30,27 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 20px;
+    padding: 8px 16px;
     background-color: var(--bg-panel);
     border-bottom: 1px solid #2d333b;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
 }
 
 .controls-left, .controls-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+body.mode-tuner-active #selectExercise,
+body.mode-progress-active #selectExercise,
+body.mode-teacher-active #selectExercise,
+body.mode-tuner-active #btnMetronome,
+body.mode-progress-active #btnMetronome,
+body.mode-teacher-active #btnMetronome {
+    display: none !important;
 }
 
 button, select, .btn-secondary {
@@ -137,10 +147,10 @@ button:disabled {
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    max-width: 750px;
+    max-width: 1080px;
     background: var(--bg-panel);
-    border-radius: 16px;
-    padding: 20px 30px;
+    border-radius: 14px;
+    padding: 18px 26px;
     border: 2px solid #2d333b;
     transition: border-color 0.15s;
 }
@@ -491,7 +501,7 @@ canvas {
     grid-template-columns: 1.35fr 0.85fr;
     align-items: stretch;
     gap: 12px;
-    max-width: 1040px;
+    max-width: 1080px;
 }
 
 .app-container.mode-record #fretboardWrapper {
@@ -525,11 +535,11 @@ canvas {
 }
 
 .app-container.mode-record #recordBar {
-    max-width: 1040px;
+    max-width: 1080px;
 }
 
 .app-container.mode-record #sheetContainer.scrollable {
-    max-width: 1040px;
+    max-width: 1080px;
     flex: 1 1 auto;
     min-height: 240px;
     max-height: none;
@@ -540,11 +550,11 @@ canvas {
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    max-width: 1040px;
+    max-width: 1080px;
     background: var(--bg-panel);
     padding: 10px 16px;
     border-radius: 12px;
-    border: 1px solid #444c56;
+    border: 1px solid #2d333b;
     gap: 12px;
     flex-wrap: wrap;
 }
@@ -608,7 +618,7 @@ canvas {
     grid-template-columns: 1.45fr 0.75fr;
     align-items: stretch;
     gap: 12px;
-    max-width: 1040px;
+    max-width: 1080px;
 }
 
 .app-container.mode-melody #fretboardWrapper {
@@ -1499,19 +1509,46 @@ body.mode-editor-active .app-footer {
     justify-content: flex-end;
 }
 
-/* Anfänger-Leiste oben im Workspace */
+/* Anfänger-Leiste oben im Workspace (blinkt dezent & blendet nach 10 s aus) */
 .beginner-guide-bar {
     width: 100%;
-    max-width: 1040px;
+    max-width: 1080px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     background: rgba(59, 130, 246, 0.1);
-    border: 1px solid rgba(59, 130, 246, 0.28);
-    border-radius: 10px;
+    border: 1px solid rgba(59, 130, 246, 0.32);
+    border-radius: 12px;
     padding: 7px 12px;
     flex-shrink: 0;
+    animation: guideIdlePulse 3.6s ease-in-out infinite;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.beginner-guide-bar.is-hiding {
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+    animation: none;
+}
+
+@keyframes guideIdlePulse {
+    0%, 72%, 100% {
+        border-color: rgba(59, 130, 246, 0.32);
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+        background: rgba(59, 130, 246, 0.10);
+    }
+    82% {
+        border-color: rgba(59, 130, 246, 0.88);
+        box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.28);
+        background: rgba(59, 130, 246, 0.22);
+    }
+    92% {
+        border-color: rgba(59, 130, 246, 0.42);
+        box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
+        background: rgba(59, 130, 246, 0.12);
+    }
 }
 
 .guide-left {
@@ -1541,7 +1578,7 @@ body.mode-editor-active .app-footer {
 /* Tonhöhe-über-Zeit-Linie (Intonations-Modus) */
 .pitch-curve-panel {
     width: 100%;
-    max-width: 850px;
+    max-width: 1080px;
     background: var(--bg-panel);
     border: 1px solid #2d333b;
     border-radius: 12px;
@@ -2811,12 +2848,15 @@ body.mode-editor-active .app-footer {
 }
 
 .btn-mobile-menu {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
 }
 
 /* Handy Topbar: Modus-Reiter und Nebenkontrollen ins ☰ Menü verlegen */
 body.device-mobile .mode-switch,
 body.device-mobile .metronome-box,
+body.device-mobile #btnMetronome,
 body.device-mobile #btnPlayBufferedAudio,
 body.device-mobile #selectPlayedInstrumentTop,
 body.device-mobile #btnToggleDeviceMode,
@@ -2828,22 +2868,28 @@ body.device-mobile #btnOpenHelp {
 }
 
 body.device-mobile .controls-left {
-    width: 100%;
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
     gap: 8px;
+    order: 1;
+}
+
+body.device-mobile .controls-right {
+    display: contents;
 }
 
 body.device-mobile .btn-mobile-menu {
     display: inline-flex;
     align-items: center;
     margin-left: auto;
+    order: 1;
     flex-shrink: 0;
 }
 
-body.device-mobile .controls-right {
-    width: 100%;
-}
-
 body.device-mobile #selectExercise {
+    order: 2;
+    flex: 1 0 100%;
     width: 100%;
     max-width: 100%;
 }

@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.22.0] – 2026-12-05
+### Verbessert
+- **Instrumenten-optimierte Tonerkennung & weitere Performance-Fixes (`audioEngine.js`):**
+  - Dynamische Bandpass-Filterung, `yinThreshold`, Subharmonik-Toleranz und Halteframes pro Instrument: **🎻 Cello** (`45–1350 Hz`, `5` Frames), **🎸 Gitarre** (`65–2200 Hz`, `3` Frames für gezupfte Impulse) und **🎹 Klavier** (`45–3200 Hz`, `3` Frames für schnelle Töne bis `E6` und darüber).
+  - Vorab allozierter `yinDiffBuffer` ohne GC-Druck pro Frame sowie gedrosseltes `pitchCurve`-Rendering (`~15 Hz`) bei anhaltender Stille.
+- **Aufgeräumte & vereinheitlichte UI für iPad/PC, Handy & alle Modi:**
+  - Kompakte einzeilige Kopfleiste mit festem **`☰ Menü`** auch in der iPad-/Desktop-Ansicht (Instrument, Metronom-Details/Drums/BPM/Taktart, Auto-Gain, Einstellungen, Feedback & Hilfe gebündelt), automatische Ausblendung ungenutzter Song-/Metronom-Regler in Stimmgerät/Fortschritt/Lehrer und einheitliche Panel-Breite (`1080 px`) über alle Modi.
+- **„💡 Nächster Schritt“-Leiste (`#beginnerGuideBar`):**
+  - Pulsiert dezent im Stil des Mikrofon-Buttons (`guideIdlePulse`) und blendet sich nach **10 Sekunden** automatisch sanft aus (erscheint beim Moduswechsel erneut für 10 Sekunden).
+
 ## [1.21.2] – 2026-12-05
 ### Behoben
 - **Reaktionsschnelle UI nach Mikrofonstart (Fix gegen Einfrieren):**

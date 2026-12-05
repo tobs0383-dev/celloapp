@@ -185,6 +185,7 @@ class CelloApp {
         this.autoGainCancelRequested = false;
         this.autoGainAutoCloseTimer = null;
         this.lastSilentFrameRendered = false;
+        this.lastSilentCurveDrawMs = 0;
 
         this.ui = new UIController({
             onToggleAudio: (devId) => this.toggleAudio(devId),
@@ -527,7 +528,7 @@ class CelloApp {
         await this.selectDefaultExerciseForInstrument(this.playedInstrument, { preserveMode: true });
         this.applyInstrumentSetup(this.playedInstrument, { skipRoute: true });
         this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
-        this.updateBeginnerGuide();
+        this.updateBeginnerGuide(true);
         this.renderVisuals();
 
         if (this.awaitingInitialDeviceChoice) {
@@ -549,7 +550,7 @@ class CelloApp {
         this.ui.setModalOpen('deviceModal', false);
         this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
         this.syncInstrumentAndMenuUI();
-        this.updateBeginnerGuide();
+        this.updateBeginnerGuide(true);
         this.renderVisuals();
 
         if (this.awaitingInitialDeviceChoice) {
@@ -858,6 +859,9 @@ class CelloApp {
 
     applyInstrumentSetup(instrument = 'cello', { skipRoute = false } = {}) {
         this.playedInstrument = instrument;
+        this.audioEngine.setInstrumentType(instrument);
+        this.requiredHoldFrames = (instrument === 'guitar' || instrument === 'piano') ? 3 : 5;
+        this.requiredSilenceFrames = (instrument === 'guitar' || instrument === 'piano') ? 3 : 4;
         this.tunerTunedStrings = {};
         this.ui.renderTunerStrings(instrument, this.audioEngine.referenceA4);
         this.melodyViewMode = instrument;
@@ -1038,7 +1042,7 @@ class CelloApp {
         }
     }
 
-    updateBeginnerGuide() {
+    updateBeginnerGuide(showTimed = false) {
         const role = this.profileStore.getActiveProfile()?.role || 'student';
         const targetMidi = (this.mode === 'melody' && !this.melodyRunFinished)
             ? this.currentNotes[this.melodyIndex]
@@ -1054,6 +1058,9 @@ class CelloApp {
             deviceMode: this.deviceMode
         });
         this.ui.setBeginnerGuideText(text);
+        if (showTimed) {
+            this.ui.showBeginnerGuideTimed(10000);
+        }
     }
 
     async playCurriculumEntry(item) {
@@ -2629,7 +2636,7 @@ class CelloApp {
         this.ui.renderCurriculumStartBanner(this.profileStore.getCurriculum(), newMode);
         this.updateEditorSelectionUI();
         this.updateEngineContext();
-        this.updateBeginnerGuide();
+        this.updateBeginnerGuide(true);
         this.renderVisuals();
         this.maybeShowTutorialForMode(newMode);
     }
@@ -3526,13 +3533,15 @@ class CelloApp {
             if (this.mode === 'position') {
                 this.pitchCurve.pushSample(null, 0, nowMs);
             }
+            const posCurveDue = (this.mode === 'position' && (nowMs - this.lastSilentCurveDrawMs) >= 65);
             const needsContinuousSilentRedraw = (
-                this.mode === 'position' ||
+                posCurveDue ||
                 nowMs < this.hitAnimUntil ||
                 (this.mode === 'record' && this.recorder.isRecording) ||
                 (this.mode === 'editor' && this.editorRecorder.isRecording)
             );
             if (!this.lastSilentFrameRendered || needsContinuousSilentRedraw) {
+                if (posCurveDue) this.lastSilentCurveDrawMs = nowMs;
                 this.renderVisuals(null, 0);
             }
             this.lastSilentFrameRendered = true;

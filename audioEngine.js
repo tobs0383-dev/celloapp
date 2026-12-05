@@ -185,6 +185,11 @@ export class CelloAudioEngine {
         this.onOnsetBuffer = onOnsetBuffer;
 
         this.referenceA4 = 442;
+        this.instrumentType = 'cello';
+        this.subharmonicTolerance = 2.5;
+        this.highpassFilter = null;
+        this.lowpassFilter = null;
+        this.yinDiffBuffer = new Float32Array(2049);
         this.allowedMidiNotes = new Array();
         this.targetMidiNote = null;
         this.mode = 'position';
@@ -316,6 +321,36 @@ export class CelloAudioEngine {
             this.yinThreshold = 0.28;
         }
         this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
+    }
+
+    setInstrumentType(instrument = 'cello') {
+        this.instrumentType = instrument;
+        let hpFreq = 45;
+        let lpFreq = 1350;
+        if (instrument === 'guitar') {
+            hpFreq = 65;
+            lpFreq = 2200;
+            this.yinThreshold = 0.26;
+            this.historySize = 3;
+            this.subharmonicTolerance = 2.2;
+        } else if (instrument === 'piano') {
+            hpFreq = 45;
+            lpFreq = 3200;
+            this.yinThreshold = 0.24;
+            this.historySize = 3;
+            this.subharmonicTolerance = 2.0;
+        } else {
+            this.yinThreshold = 0.28;
+            this.historySize = 4;
+            this.subharmonicTolerance = 2.5;
+        }
+        if (this.highpassFilter && this.audioCtx) {
+            this.highpassFilter.frequency.setValueAtTime(hpFreq, this.audioCtx.currentTime);
+        }
+        if (this.lowpassFilter && this.audioCtx) {
+            this.lowpassFilter.frequency.setValueAtTime(lpFreq, this.audioCtx.currentTime);
+        }
+        this.pitchHistory = new Array();
     }
 
     setStabilityLevel(level) {
@@ -530,14 +565,19 @@ export class CelloAudioEngine {
         this.gainNode = this.audioCtx.createGain();
         this.gainNode.gain.value = this.micGain;
 
-        // Bandpass-Filter für Cello-Bereich (ca. 40 Hz bis 1250 Hz, schont tiefes C2 bei 65,4 Hz)
+        // Bandpass-Filter dynamisch ans gewählte Instrument anpassen
+        const hpFreq = this.instrumentType === 'guitar' ? 65 : 45;
+        const lpFreq = this.instrumentType === 'piano' ? 3200 : (this.instrumentType === 'guitar' ? 2200 : 1350);
+
         const highpass = this.audioCtx.createBiquadFilter();
         highpass.type = 'highpass';
-        highpass.frequency.value = 40;
+        highpass.frequency.value = hpFreq;
+        this.highpassFilter = highpass;
 
         const lowpass = this.audioCtx.createBiquadFilter();
         lowpass.type = 'lowpass';
-        lowpass.frequency.value = 1250;
+        lowpass.frequency.value = lpFreq;
+        this.lowpassFilter = lowpass;
 
         this.analyser = this.audioCtx.createAnalyser();
         this.analyser.fftSize = 4096;
@@ -565,6 +605,8 @@ export class CelloAudioEngine {
         this.isRunning = false;
         this.inputMerger = null;
         this.onsetAnalyser = null;
+        this.highpassFilter = null;
+        this.lowpassFilter = null;
         if (this.mediaStream) {
             this.mediaStream.getTracks().forEach(t => t.stop());
             this.mediaStream = null;
@@ -716,16 +758,16 @@ export class CelloAudioEngine {
             const lowestMidi = Math.min(...candidates);
             const highestMidi = Math.max(...candidates);
             // Schmaler Toleranzbereich nach unten verhindert 50-Hz-Netzbrummen (200-300 Cent zu tief)
-            minFreq = this.midiToFreq(lowestMidi - 1.5);
-            maxFreq = this.midiToFreq(highestMidi + 2.0);
+            minFreq = Math.max(25, this.midiToFreq(lowestMidi - 1.5));
+            maxFreq = Math.min(3600, this.midiToFreq(highestMidi + 2.0));
         }
 
         const minTau = Math.max(2, Math.floor(sampleRate / maxFreq));
-        const maxTau = Math.min(Math.floor(SIZE / 2), Math.ceil(sampleRate / minFreq));
+        const maxTau = Math.min(Math.floor(SIZE / 2), this.yinDiffBuffer.length - 1, Math.ceil(sampleRate / minFreq));
         const winSize = Math.min(1536, SIZE - maxTau);
         const sampleStep = sampleRate >= 32000 ? 2 : 1;
 
-        const diff = new Float32Array(maxTau + 1);
+        const diff = this.yinDiffBuffer;
         let runningSum = 0;
         diff[0] = 1;
 
@@ -757,8 +799,8 @@ export class CelloAudioEngine {
         if (dips.length === 0) return -1;
 
         // Erstes Minimum wählen, das annähernd so tief ist wie das globale Minimum
-        // (verhindert Oktavsprünge bei schwachem C2/D2-Grundton, ohne echte höhere Töne nach unten zu ziehen)
-        const acceptLimit = Math.max(0.003, globalMinVal * 2.5);
+        // (verhindert Oktavsprünge bei schwachem Grundton, begrenzt Subharmonik bei Klavier/Gitarre)
+        const acceptLimit = Math.max(0.003, globalMinVal * (this.subharmonicTolerance || 2.5));
         let bestTau = dips[0].tau;
         for (const dip of dips) {
             if (dip.val <= acceptLimit) {

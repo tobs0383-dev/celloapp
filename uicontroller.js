@@ -759,7 +759,7 @@ export class UIController {
         bindClick('btnMenuPlayBuffer', () => this.cb.onToggleBufferedAudio());
         bindClick('btnMenuSwitchDesktop', () => {
             this.setModalOpen('mobileMenuModal', false);
-            this.cb.onSelectDeviceMode('desktop');
+            this.cb.onToggleDeviceMode();
         });
         bindClick('btnMenuOpenProfile', () => {
             this.setModalOpen('mobileMenuModal', false);
@@ -1489,11 +1489,21 @@ export class UIController {
         document.body.classList.toggle('device-mobile', isMobile);
         document.body.classList.toggle('mobile-essential-mode', isMobile && isEssential);
         document.body.classList.toggle('mode-tuner-active', mode === 'tuner');
+        document.body.classList.toggle('mode-position-active', mode === 'position');
+        document.body.classList.toggle('mode-melody-active', mode === 'melody');
+        document.body.classList.toggle('mode-record-active', mode === 'record');
+        document.body.classList.toggle('mode-audiomidi-active', mode === 'audiomidi');
+        document.body.classList.toggle('mode-progress-active', mode === 'progress');
+        document.body.classList.toggle('mode-teacher-active', mode === 'teacher');
 
         const toggleBtn = document.getElementById('btnToggleDeviceMode');
         if (toggleBtn) {
             toggleBtn.textContent = isMobile ? '📱 Handy' : '💻 iPad/PC';
             toggleBtn.classList.toggle('active', isMobile);
+        }
+        const switchMenuBtn = document.getElementById('btnMenuSwitchDesktop');
+        if (switchMenuBtn) {
+            switchMenuBtn.textContent = isMobile ? '💻 Zu iPad/PC wechseln' : '📱 Handy-Ansicht';
         }
         const sel = document.getElementById('selectDeviceMode');
         if (sel) sel.value = isMobile ? 'mobile' : 'desktop';
@@ -1961,6 +1971,33 @@ export class UIController {
     setBeginnerGuideText(htmlText) {
         const el = document.getElementById('beginnerGuideText');
         if (el) el.innerHTML = htmlText;
+    }
+
+    clearBeginnerGuideTimers() {
+        if (this.beginnerGuideHideTimer) {
+            clearTimeout(this.beginnerGuideHideTimer);
+            this.beginnerGuideHideTimer = null;
+        }
+        if (this.beginnerGuideFadeTimer) {
+            clearTimeout(this.beginnerGuideFadeTimer);
+            this.beginnerGuideFadeTimer = null;
+        }
+    }
+
+    showBeginnerGuideTimed(durationMs = 10000) {
+        const bar = document.getElementById('beginnerGuideBar');
+        if (!bar) return;
+        this.clearBeginnerGuideTimers();
+        bar.classList.remove('hidden', 'is-hiding');
+        this.beginnerGuideHideTimer = setTimeout(() => {
+            this.beginnerGuideHideTimer = null;
+            bar.classList.add('is-hiding');
+            this.beginnerGuideFadeTimer = setTimeout(() => {
+                this.beginnerGuideFadeTimer = null;
+                bar.classList.add('hidden');
+                bar.classList.remove('is-hiding');
+            }, 350);
+        }, Math.max(1000, durationMs));
     }
 
     setActiveProfileBadge(name, role = 'student') {

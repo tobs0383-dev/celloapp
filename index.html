@@ -152,6 +152,18 @@
         </section>
     </main>
 
+    <footer class="app-footer" id="appFooter">
+        <div class="footer-left">
+            <span class="footer-version" id="appVersionBadge">Version 1.6.0</span>
+            <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
+        </div>
+        <div class="footer-actions">
+            <button type="button" id="btnApplyUpdate" class="btn-primary btn-compact hidden" title="Neue Version laden">🔄 Update laden</button>
+            <button type="button" id="btnCheckVersion" class="btn-secondary btn-compact" title="Jetzt auf neue Version prüfen">🔎 Prüfen</button>
+            <button type="button" id="btnOpenChangelog" class="btn-secondary btn-compact" title="Änderungsprotokoll (Changelog) anzeigen">📋 Changelog</button>
+        </div>
+    </footer>
+
     <div class="modal-overlay hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
         <div class="modal-card">
             <div class="modal-header">
@@ -424,6 +436,18 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="changelogModal" role="dialog" aria-modal="true" aria-labelledby="changelogModalTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="changelogModalTitle">📋 Changelog</h2>
+                <button id="btnCloseChangelog" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <div class="changelog-body" id="changelogBody">
+                <p class="feedback-hint">Lade Änderungsprotokoll …</p>
             </div>
         </div>
     </div>

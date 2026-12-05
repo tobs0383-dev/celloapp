@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cello-coach-v21';
+const CACHE_NAME = 'cello-coach-v22';
 
 const CORE_ASSETS = Array.of(
     './index.html',
@@ -12,6 +12,8 @@ const CORE_ASSETS = Array.of(
     './audioRecorder.js',
     './feedbackService.js',
     './uicontroller.js',
+    './versionChecker.js',
+    './CHANGELOG.md',
     './manifest.webmanifest',
     './icon.svg',
     './midi/manifest.json'
@@ -64,10 +66,21 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
+
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
     const url = new URL(event.request.url);
+    if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
+        event.respondWith(fetch(event.request, { cache: 'no-store' }));
+        return;
+    }
+
     const isMidi = url.pathname.endsWith('.mid') || url.pathname.endsWith('.midi');
 
     event.respondWith(

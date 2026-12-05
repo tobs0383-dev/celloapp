@@ -278,6 +278,31 @@ export class UIController {
             tab.addEventListener('click', () => this.setHelpTab(tab.dataset.helpTab));
         });
 
+        const btnCheckVersion = document.getElementById('btnCheckVersion');
+        if (btnCheckVersion) {
+            btnCheckVersion.addEventListener('click', () => this.cb.onCheckVersion());
+        }
+
+        const btnApplyUpdate = document.getElementById('btnApplyUpdate');
+        if (btnApplyUpdate) {
+            btnApplyUpdate.addEventListener('click', () => this.cb.onApplyUpdate());
+        }
+
+        const btnOpenChangelog = document.getElementById('btnOpenChangelog');
+        const btnCloseChangelog = document.getElementById('btnCloseChangelog');
+        const changelogModal = document.getElementById('changelogModal');
+        if (btnOpenChangelog) {
+            btnOpenChangelog.addEventListener('click', () => this.cb.onOpenChangelog());
+        }
+        if (btnCloseChangelog) {
+            btnCloseChangelog.addEventListener('click', () => this.setModalOpen('changelogModal', false));
+        }
+        if (changelogModal) {
+            changelogModal.addEventListener('click', (e) => {
+                if (e.target === changelogModal) this.setModalOpen('changelogModal', false);
+            });
+        }
+
         const btnToggleHistoryView = document.getElementById('btnToggleHistoryView');
         if (btnToggleHistoryView) {
             btnToggleHistoryView.addEventListener('click', () => this.cb.onToggleHistoryView());
@@ -663,5 +688,112 @@ export class UIController {
             dot.classList.remove('active', 'active-accent');
             if (idx === beat) dot.classList.add(beat === 0 ? 'active-accent' : 'active');
         });
+    }
+
+    setVersionInfo(version, statusText, state = 'current') {
+        const badge = document.getElementById('appVersionBadge');
+        if (badge) badge.textContent = `Version ${version}`;
+
+        const statusEl = document.getElementById('versionCheckStatus');
+        if (statusEl) {
+            statusEl.textContent = statusText;
+            statusEl.classList.remove('is-current', 'is-outdated', 'is-offline');
+            if (state === 'current') statusEl.classList.add('is-current');
+            else if (state === 'outdated') statusEl.classList.add('is-outdated');
+            else if (state === 'offline') statusEl.classList.add('is-offline');
+        }
+
+        const btnApply = document.getElementById('btnApplyUpdate');
+        if (btnApply) {
+            btnApply.classList.toggle('hidden', state !== 'outdated');
+        }
+    }
+
+    appendFormattedInline(parent, text) {
+        const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+        let lastIndex = 0;
+        let match;
+        while ((match = pattern.exec(text)) !== null) {
+            if (match.index > lastIndex) {
+                parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+            }
+            const token = match[0];
+            let el;
+            if (token.startsWith('**')) {
+                el = document.createElement('strong');
+                el.textContent = token.slice(2, -2);
+            } else if (token.startsWith('`')) {
+                el = document.createElement('code');
+                el.textContent = token.slice(1, -1);
+            } else {
+                el = document.createElement('em');
+                el.textContent = token.slice(1, -1);
+            }
+            parent.appendChild(el);
+            lastIndex = pattern.lastIndex;
+        }
+        if (lastIndex < text.length) {
+            parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+    }
+
+    renderChangelogMarkdown(markdownText, currentVersion) {
+        const titleEl = document.getElementById('changelogModalTitle');
+        if (titleEl && currentVersion) {
+            titleEl.textContent = `📋 Changelog (Version ${currentVersion})`;
+        }
+
+        const body = document.getElementById('changelogBody');
+        if (!body) return;
+        body.replaceChildren();
+
+        const lines = String(markdownText || '').split(/\r?\n/);
+        let currentSection = null;
+        let currentList = null;
+
+        for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith('# ')) continue;
+
+            if (line.startsWith('## ')) {
+                currentSection = document.createElement('div');
+                currentSection.className = 'changelog-release';
+                const h3 = document.createElement('h3');
+                h3.textContent = line.slice(3).trim();
+                currentSection.appendChild(h3);
+                body.appendChild(currentSection);
+                currentList = null;
+            } else if (line.startsWith('### ')) {
+                if (!currentSection) {
+                    currentSection = document.createElement('div');
+                    currentSection.className = 'changelog-release';
+                    body.appendChild(currentSection);
+                }
+                const h4 = document.createElement('h4');
+                h4.textContent = line.slice(4).trim();
+                currentSection.appendChild(h4);
+                currentList = null;
+            } else if (line.startsWith('- ')) {
+                if (!currentSection) {
+                    currentSection = document.createElement('div');
+                    currentSection.className = 'changelog-release';
+                    body.appendChild(currentSection);
+                }
+                if (!currentList) {
+                    currentList = document.createElement('ul');
+                    currentSection.appendChild(currentList);
+                }
+                const li = document.createElement('li');
+                this.appendFormattedInline(li, line.slice(2).trim());
+                currentList.appendChild(li);
+            } else {
+                if (!currentSection) {
+                    const p = document.createElement('p');
+                    p.className = 'feedback-hint';
+                    this.appendFormattedInline(p, line);
+                    body.appendChild(p);
+                }
+            }
+        }
     }
 }

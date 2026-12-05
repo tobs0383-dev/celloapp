@@ -6,6 +6,7 @@ import { MidiRecorder, LiveNoteHistory } from './midiRecorder.js';
 import { RawAudioRecorder, RollingAudioBuffer, WavPlayer } from './audioRecorder.js';
 import { FeedbackService } from './feedbackService.js';
 import { UIController } from './uicontroller.js';
+import { APP_VERSION, VersionChecker } from './versionChecker.js';
 
 class CelloApp {
     constructor() {
@@ -63,6 +64,10 @@ class CelloApp {
         this.feedbackAudioBlob = null;
         this.feedbackAudioUrl = null;
         this.feedbackService = new FeedbackService();
+        this.versionChecker = new VersionChecker({
+            currentVersion: APP_VERSION,
+            onStatusChange: (text, state) => this.ui.setVersionInfo(APP_VERSION, text, state)
+        });
         this.feedbackPassword = sessionStorage.getItem('cello_feedback_pw') || '';
         this.playingRecordIndex = -1;
         this.playingMelodyIndex = -1;
@@ -155,19 +160,35 @@ class CelloApp {
             onClearHistory: () => {
                 this.liveHistory.clear();
                 this.renderVisuals();
-            }
+            },
+            onCheckVersion: () => this.versionChecker.checkForUpdates(),
+            onApplyUpdate: () => this.versionChecker.applyUpdate(),
+            onOpenChangelog: () => this.openChangelogModal()
         });
 
         this.init();
     }
 
     async init() {
+        this.ui.setVersionInfo(APP_VERSION, 'Prüfe Version …', 'checking');
+        this.versionChecker.start();
         try {
             const manifest = await this.midiHandler.loadManifest();
             this.ui.populateExercises(manifest);
             if (manifest.length > 0) await this.loadManifestEntry(manifest[0]);
         } catch (err) {
             alert('Hinweis: Bitte zuerst "python generate_midis.py" im Projektordner ausführen.');
+        }
+    }
+
+    async openChangelogModal() {
+        this.ui.setModalOpen('changelogModal', true);
+        try {
+            const md = await this.versionChecker.fetchChangelogText();
+            this.ui.renderChangelogMarkdown(md, APP_VERSION);
+        } catch (err) {
+            const body = document.getElementById('changelogBody');
+            if (body) body.textContent = 'Changelog konnte gerade nicht geladen werden (offline?).';
         }
     }
 

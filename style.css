@@ -97,6 +97,8 @@ button:disabled {
 
 .app-container {
     flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -868,4 +870,97 @@ canvas {
     border-radius: 4px;
     font-size: 12px;
 }
+
+.app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 7px max(20px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background-color: var(--bg-panel);
+    border-top: 1px solid #2d333b;
+    font-size: 12px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.footer-left,
+.footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.footer-version {
+    font-weight: 600;
+    color: var(--text-main);
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 6px;
+    padding: 3px 8px;
+}
+
+.footer-status.is-current {
+    color: var(--color-good);
+}
+
+.footer-status.is-outdated {
+    color: var(--color-warn);
+    font-weight: 600;
+}
+
+.footer-status.is-offline {
+    color: var(--text-muted);
+}
+
+.changelog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    padding-right: 4px;
+    flex: 1 1 auto;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.changelog-release {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.changelog-release h3 {
+    font-size: 15px;
+    color: var(--accent-blue);
+}
+
+.changelog-release h4 {
+    font-size: 13px;
+    color: var(--text-main);
+    margin-top: 4px;
+}
+
+.changelog-release ul {
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #c9d1d9;
+    font-size: 13px;
+}
+
+.changelog-release code {
+    background: #1e2229;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
 

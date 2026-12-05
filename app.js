@@ -40,6 +40,7 @@ class CelloApp {
         this.ui = new UIController({
             onToggleAudio: (devId) => this.toggleAudio(devId),
             onChangeAudioInput: (devId) => { if (this.audioEngine.isRunning) this.audioEngine.start(devId); },
+            onChangeMicProfile: (profile) => this.audioEngine.setInputProfile(profile),
             onToggleBeep: () => (this.beepEnabled = !this.beepEnabled),
             onChangeStability: (val) => { this.requiredHoldFrames = val; this.audioEngine.setStabilityLevel(val); },
             onToggleMetronome: (bpm, beats) => this.toggleMetronome(bpm, beats),

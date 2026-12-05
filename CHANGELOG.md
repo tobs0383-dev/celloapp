@@ -2,6 +2,10 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.18.5] – 2026-12-05
+### Verbessert
+- **Handy-Kopfzeile im Melodie- & Stimmgerät-Modus:** Das blau hinterlegte Modus-Badge neben dem Mikrofon-Button wurde entfernt und **`☰ Menü`** fest rechts gegenüber von **`🎤 Mikrofon starten`** positioniert, sodass er auch auf schmalen Handy-Displays (`390 px`) im Melodie-Modus jederzeit direkt erreichbar bleibt.
+
 ## [1.18.4] – 2026-12-05
 ### Verbessert
 - **Mikrofon-Hinweis im Ruhezustand:** Solange das Mikrofon ausgeschaltet ist, pulsiert der Button **`🎤 Mikrofon starten`** alle 5 Sekunden dezent auf (`micIdlePulse`), um freundlich darauf hinzuweisen, das Mikrofon zum Üben zu aktivieren.

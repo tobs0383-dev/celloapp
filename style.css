@@ -2760,20 +2760,8 @@ canvas {
     color: #6ee7b7;
 }
 
-.mobile-active-mode-badge,
 .btn-mobile-menu {
     display: none;
-}
-
-.mobile-active-mode-badge {
-    font-size: 12px;
-    font-weight: 700;
-    color: #93c5fd;
-    background: rgba(59, 130, 246, 0.14);
-    border: 1px solid rgba(59, 130, 246, 0.35);
-    border-radius: 8px;
-    padding: 4px 8px;
-    white-space: nowrap;
 }
 
 /* Handy Topbar: Modus-Reiter und Nebenkontrollen ins ☰ Menü verlegen */
@@ -2789,13 +2777,29 @@ body.device-mobile #btnOpenHelp {
     display: none !important;
 }
 
-body.device-mobile .mobile-active-mode-badge,
+body.device-mobile .controls-left {
+    width: 100%;
+    gap: 8px;
+}
+
 body.device-mobile .btn-mobile-menu {
     display: inline-flex;
     align-items: center;
+    margin-left: auto;
+    flex-shrink: 0;
 }
 
-body.device-mobile.mode-tuner-active #selectExercise {
+body.device-mobile .controls-right {
+    width: 100%;
+}
+
+body.device-mobile #selectExercise {
+    width: 100%;
+    max-width: 100%;
+}
+
+body.device-mobile.mode-tuner-active #selectExercise,
+body.device-mobile.mode-tuner-active .controls-right {
     display: none !important;
 }
 

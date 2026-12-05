@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.10.0] – 2026-12-05
+### Hinzugefügt & Verbessert
+- **Lokale Nutzer-Profile & Datenschutz-Hinweise:**
+  - Beim ersten Öffnen fragt die App nach einem **Profilnamen** (ohne Anmeldung/Konto, rein lokal für Fortschritte & mehrere Schüler/Lehrer auf demselben Gerät) und weist klar darauf hin, dass ein aktives Mikrofon laufend live zuhört, **nichts dauerhaft speichert und keine Audiodaten weitergibt**.
+  - Im Bereich **💬 Tester-Feedback** erscheint zusätzlich ein expliziter Hinweis, dass freiwillig eingesendete Feedback-Audios durch Drittdienste bzw. KI-Werkzeuge ausgewertet werden können.
+- **Schwierigkeits-Sortierung:** Alle Stücke im Manifest sind automatisch nach **Tempo, Anzahl verschiedener Töne und gespielten Saiten** bewertet und in jeder Kategorie von **🟢 Einsteiger** über **🟡 Mittel** bis **🔴 Fortgeschritten** sortiert.
+- **Anfänger-Leiste & bebilderte Erststart-Tutorials:** Jeder Modus erklärt oben in einem klaren Schritt-Hinweis die nächste Aktion und zeigt beim ersten Öffnen eine **bebilderte SVG-Anleitung mit 3 Schritten sowie 2–3 direkten Beispiel-Empfehlungen** zum Ausprobieren.
+- **Modus `🎯 Intonation` (ehem. Lage) + `📈 Tonhöhe über Zeit`:** Umbenennung von *Lage* in *Intonation* inkl. scrollender Echtzeit-Tonhöhenkurve mit ±12c-Grünzone.
+- **Song-Punktzahl (0–100 Pkt.) & Seite `📊 Fortschritt`:** Trackt Bestleistung, letzten Durchlauf und Versuche pro Lied im aktiven Profil, empfiehlt nächste Übungen und bietet Filter nach Schwierigkeit sowie Suche.
+
 ## [1.9.0] – 2026-12-05
 ### Hinzugefügt
 - **Eigener Modus `🎚 Stimmgerät`:** Großes 4-Saiten-Panel (`C2`, `G2`, `D3`, `A3`) mit Live-Abweichungsbalken, Prozent-/Cent-Logik, grünem Haken bei stabil gestimmter Saite und Referenzton-Wiedergabe per Klick/Tap.

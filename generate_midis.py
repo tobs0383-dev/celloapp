@@ -523,15 +523,88 @@ if os.path.exists(manifest_path):
     except Exception:
         existing_recordings = []
 
-manifest = []
+def analyze_difficulty(ex):
+    notes = ex.get("notes", [])
+    midis = [n[0] if isinstance(n, tuple) else int(n) for n in notes]
+    durs = [float(n[1]) if isinstance(n, tuple) else 1.0 for n in notes]
+    bpm = int(ex.get("bpm", 100))
+    pos = int(ex.get("pos", 1))
+    min_fret = int(ex.get("minFret", 1))
+    max_fret = int(ex.get("maxFret", 6))
+
+    unique_notes = len(set(midis))
+    # Cello-Saite grob je Tonlage bestimmen (C2=36..42, G2=43..49, D3=50..56, A3=57+)
+    strings = set()
+    for m in midis:
+        if m < 43:
+            strings.add("C")
+        elif m < 50:
+            strings.add("G")
+        elif m < 57:
+            strings.add("D")
+        else:
+            strings.add("A")
+    strings_used = max(1, len(strings))
+
+    has_fast_notes = any(d <= 0.5 for d in durs)
+    eff_bpm = bpm * (1.15 if has_fast_notes and ex.get("mode") == "melody" else 1.0)
+
+    if ex.get("category") == "Lagen":
+        score = int(round(12 + (pos - 1) * 24))
+    else:
+        tempo_pts = max(0.0, (eff_bpm - 55.0) * 0.40)
+        tone_pts = unique_notes * 2.6
+        string_pts = (strings_used - 1) * 9.5
+        pos_pts = max(0, pos - 1) * 14 + max(0, max_fret - 7) * 1.5
+        score = int(round(tempo_pts + tone_pts + string_pts + pos_pts))
+
+    if score <= 45:
+        level, label = 1, "Einsteiger"
+    elif score <= 68:
+        level, label = 2, "Mittel"
+    else:
+        level, label = 3, "Fortgeschritten"
+
+    return {
+        "difficulty": level,
+        "difficultyLabel": label,
+        "difficultyScore": score,
+        "bpm": bpm,
+        "uniqueNotes": unique_notes,
+        "stringsUsed": strings_used,
+        "noteCount": len(midis),
+    }
+
+category_order = []
+by_category = {}
 for ex in exercises:
-    create_midi_file(ex["path"], ex["notes"], bpm=ex.get("bpm", 100))
-    entry = {k: v for k, v in ex.items() if k not in ("notes", "bpm")}
-    manifest.append(entry)
+    cat = ex.get("category", "Sonstige")
+    if cat not in by_category:
+        by_category[cat] = []
+        category_order.append(cat)
+    meta = analyze_difficulty(ex)
+    ex_with_meta = dict(ex)
+    ex_with_meta.update(meta)
+    by_category[cat].append(ex_with_meta)
+
+manifest = []
+for cat in category_order:
+    items = by_category[cat]
+    if cat != "Lagen":
+        items.sort(key=lambda item: (item["difficultyScore"], item["bpm"], item["uniqueNotes"], item["name"]))
+    for ex in items:
+        create_midi_file(ex["path"], ex["notes"], bpm=ex.get("bpm", 100))
+        entry = {k: v for k, v in ex.items() if k != "notes"}
+        manifest.append(entry)
 
 manifest.extend(existing_recordings)
 
 with open(manifest_path, "w", encoding="utf-8") as f:
     json.dump(manifest, f, indent=2, ensure_ascii=False)
 
-print(f"Fertig! {len(exercises)} Übungen + {len(existing_recordings)} Aufzeichnungen in {manifest_path} gespeichert.")
+counts = {1: 0, 2: 0, 3: 0}
+for m in manifest:
+    if m.get("difficulty") in counts:
+        counts[m["difficulty"]] += 1
+
+print(f"Fertig! {len(manifest) - len(existing_recordings)} Übungen (Einsteiger={counts[1]}, Mittel={counts[2]}, Fortgeschritten={counts[3]}) + {len(existing_recordings)} Aufzeichnungen in {manifest_path} gespeichert.")

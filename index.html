@@ -25,13 +25,15 @@
             <input type="radio" id="modeTuner" name="playMode" value="tuner">
             <label for="modeTuner">🎚 Stimmgerät</label>
             <input type="radio" id="modePosition" name="playMode" value="position" checked>
-            <label for="modePosition">Lage</label>
+            <label for="modePosition">🎯 Intonation</label>
             <input type="radio" id="modeMelody" name="playMode" value="melody">
             <label for="modeMelody">Melodie</label>
             <input type="radio" id="modeRecord" name="playMode" value="record">
             <label for="modeRecord">⏺ Aufnahme</label>
             <input type="radio" id="modeEditor" name="playMode" value="editor">
             <label for="modeEditor">✏️ Editor</label>
+            <input type="radio" id="modeProgress" name="playMode" value="progress">
+            <label for="modeProgress">📊 Fortschritt</label>
         </div>
 
         <div class="metronome-box">
@@ -52,7 +54,8 @@
         </div>
 
         <div class="controls-right">
-            <select id="selectExercise" title="Übung oder Lage wählen"></select>
+            <select id="selectExercise" title="Übung oder Lage wählen (nach Schwierigkeit geordnet)"></select>
+            <button id="btnOpenProfile" class="btn-secondary btn-profile-pill" title="Lern-Profil wechseln oder Schüler-Profil anlegen">👤 <span id="activeProfileBadge">Profil</span></button>
             <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
             <button id="btnOpenSettings" class="btn-secondary" title="Audio-, Tuner- und Diagnose-Einstellungen">⚙️ Einstellungen</button>
             <button id="btnOpenHelp" class="btn-secondary" title="Kurzanleitung, Problemhilfe und Funktionsübersicht">❓ Hilfe</button>
@@ -60,6 +63,14 @@
     </header>
 
     <main class="app-container" id="appContainer">
+        <section class="beginner-guide-bar" id="beginnerGuideBar">
+            <div class="guide-left">
+                <span class="guide-pill">💡 Nächster Schritt</span>
+                <span id="beginnerGuideText" class="guide-text">Tippe oben links auf <strong>🎤 Mikrofon starten</strong> und spiele einen Ton.</span>
+            </div>
+            <button type="button" id="btnReplayTutorial" class="btn-secondary btn-compact" title="Bebilderte Anleitung und Beispiele für diesen Modus öffnen">🎓 Anleitung</button>
+        </section>
+
         <section class="audio-rec-bar hidden" id="audioRecBar">
             <div class="audio-rec-controls">
                 <button id="btnAudioRecToggle" class="btn-record">⏺ WAV aufnehmen</button>
@@ -115,6 +126,21 @@
                 </div>
             </section>
         </div>
+
+        <section class="pitch-curve-panel" id="pitchCurvePanel">
+            <div class="pitch-curve-header">
+                <span class="pitch-curve-title">📈 Tonhöhe über Zeit (Intonations-Linie)</span>
+                <div class="pitch-curve-actions">
+                    <span class="pitch-curve-legend">
+                        <span class="legend-item flat">● zu tief</span>
+                        <span class="legend-item good">● sauber (±12c)</span>
+                        <span class="legend-item sharp">● zu hoch</span>
+                    </span>
+                    <button type="button" id="btnClearPitchCurve" class="btn-secondary btn-compact" title="Verlaufskurve leeren">🗑 Leeren</button>
+                </div>
+            </div>
+            <canvas id="pitchCurveCanvas" width="850" height="165"></canvas>
+        </section>
 
         <section class="tuner-strings-panel hidden" id="tunerStringsPanel">
             <button type="button" class="tuner-string-card" data-string-midi="36" title="Klicken für Referenzton C2">
@@ -269,11 +295,65 @@
                 </div>
             </div>
         </section>
+
+        <section class="progress-panel hidden" id="progressPanel">
+            <div class="progress-header-card">
+                <div>
+                    <h2>📊 Lern-Fortschritt · <span id="progressProfileName">Profil</span></h2>
+                    <p class="progress-subtitle">Alle Ergebnisse werden lokal pro Profil gespeichert (ideal für Schüler &amp; Lehrer).</p>
+                </div>
+                <div class="progress-header-actions">
+                    <button type="button" id="btnProgressSwitchProfile" class="btn-secondary btn-compact">👤 Profil wechseln / Neu</button>
+                    <button type="button" id="btnResetTutorials" class="btn-secondary btn-compact" title="Alle Modus-Tutorials beim nächsten Öffnen wieder anzeigen">🎓 Tutorials zurücksetzen</button>
+                </div>
+            </div>
+
+            <div class="progress-kpi-grid">
+                <div class="progress-kpi-card">
+                    <span class="kpi-label">Gespielte Stücke</span>
+                    <strong class="kpi-value" id="statPlayedCount">0 / 0</strong>
+                </div>
+                <div class="progress-kpi-card">
+                    <span class="kpi-label">Durchläufe gesamt</span>
+                    <strong class="kpi-value" id="statTotalRuns">0</strong>
+                </div>
+                <div class="progress-kpi-card">
+                    <span class="kpi-label">Ø Punktzahl</span>
+                    <strong class="kpi-value" id="statAvgScore">–</strong>
+                </div>
+                <div class="progress-kpi-card">
+                    <span class="kpi-label">Bestleistung</span>
+                    <strong class="kpi-value" id="statBestScore">–</strong>
+                </div>
+            </div>
+
+            <div class="progress-rec-card">
+                <div class="progress-section-head">
+                    <h3>🎯 Empfohlene nächste Übungen</h3>
+                    <span class="progress-hint">Ausgewählt nach Schwierigkeit &amp; deinem aktuellen Stand</span>
+                </div>
+                <div class="progress-rec-list" id="progressRecommendations"></div>
+            </div>
+
+            <div class="progress-table-card">
+                <div class="progress-filter-bar">
+                    <div class="progress-diff-filters" id="progressDiffFilters">
+                        <button type="button" class="btn-diff-filter active" data-diff="all">Alle</button>
+                        <button type="button" class="btn-diff-filter" data-diff="1">🟢 Einsteiger</button>
+                        <button type="button" class="btn-diff-filter" data-diff="2">🟡 Mittel</button>
+                        <button type="button" class="btn-diff-filter" data-diff="3">🔴 Fortgeschritten</button>
+                        <button type="button" class="btn-diff-filter" data-diff="played">⭐ Gespielt</button>
+                    </div>
+                    <input type="search" id="inputProgressSearch" class="progress-search-input" placeholder="Lied oder Kategorie suchen…">
+                </div>
+                <div class="progress-song-list" id="progressSongList"></div>
+            </div>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.9.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.10.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -413,6 +493,7 @@
                         <audio id="feedbackAudioPlayer" class="hidden" controls></audio>
                         <button id="btnFeedbackAudioClear" class="btn-secondary hidden" title="Audio-Anhang entfernen">🗑 Entfernen</button>
                     </div>
+                    <p class="privacy-notice-inline">⚠️ <strong>Datenschutz-Hinweis:</strong> Wenn du eine Audio-Aufnahme zusammen mit deinem Feedback absendest, kann dieses Audio zur Fehleranalyse und Verbesserung der Tonerkennung auch durch Drittdienste bzw. KI-Werkzeuge (z. B. Antigravity) ausgewertet werden.</p>
                 </div>
 
                 <div class="feedback-footer">
@@ -432,7 +513,7 @@
 
             <div class="help-tabs" role="tablist">
                 <button type="button" class="help-tab active" data-help-tab="first-steps">🚀 Erste Schritte</button>
-                <button type="button" class="help-tab" data-help-tab="modes">🎻 Lage & Melodie</button>
+                <button type="button" class="help-tab" data-help-tab="modes">🎯 Intonation &amp; Melodie</button>
                 <button type="button" class="help-tab" data-help-tab="record">⏺ Aufnahme</button>
                 <button type="button" class="help-tab" data-help-tab="controls">⏱ Metronom & Mehr</button>
             </div>
@@ -470,7 +551,7 @@
                         <div class="help-card">
                             <strong>🎯 Hohe Töne werden ignoriert oder falsch angezeigt</strong>
                             <ul>
-                                <li>Im <em>Lage</em>-Modus filtert die App gezielt auf die Töne der gewählten Übung (Hinweis unter der Note, z. B. <em>Lagen-Filter: 28 Töne aktiv</em>). Wähle für höhere Töne im Dropdown die passende Lage (z. B. 2.–4. Lage).</li>
+                                <li>Im <em>Intonations</em>-Modus filtert die App gezielt auf die Töne der gewählten Übung (Hinweis unter der Note, z. B. <em>Lagen-Filter: 28 Töne aktiv</em>). Wähle für höhere Töne im Dropdown die passende Lage (z. B. 2.–4. Lage).</li>
                             </ul>
                         </div>
 
@@ -485,14 +566,15 @@
                 </div>
 
                 <div class="help-panel hidden" data-help-panel="modes">
-                    <h3>Modi: Lage, Stimmgerät &amp; Melodie</h3>
+                    <h3>Modi: Intonation, Stimmgerät, Melodie &amp; Fortschritt</h3>
                     <div class="help-faq">
                         <div class="help-card">
-                            <strong>📍 Modus „Lage“ &amp; 🎚 „Stimmgerät“</strong>
+                            <strong>🎯 Modus „Intonation“ (ehem. Lage) &amp; 🎚 „Stimmgerät“</strong>
                             <ul>
                                 <li>Auf dem Griffbrett siehst du alle Töne der gewählten Lage als blaue Punkte (gestrichelt = gestreckt erreichbar).</li>
-                                <li>Im Modus <strong>🎚 Stimmgerät</strong> stimmst du die 4 leeren Saiten (<strong>C2, G2, D3, A3</strong>) mit Live-Hz/Cent-Anzeige und grünem Haken ab 5 stabilen Frames. Tippe auf eine Saiten-Karte, um ihren Referenzton anzuspielen.</li>
-                                <li>Der erkannte Ton erscheint als grüner Leuchtring (sauber) bzw. als <strong>&lt;</strong> (zu tief) oder <strong>&gt;</strong> (zu hoch) – bei nur leichter Abweichung optisch abgeschwächt.</li>
+                                <li><strong>📈 Tonhöhe über Zeit:</strong> Unter dem Griffbrett zeichnet eine Live-Kurve deinen Tonverlauf in Blau (zu tief), Grün (±12 Cent) und Orange/Rot (zu hoch).</li>
+                                <li>Im Modus <strong>🎚 Stimmgerät</strong> stimmst du die 4 leeren Saiten (<strong>C2, G2, D3, A3</strong>) mit Live-Hz/Cent-Anzeige und grünem Haken ab. Tippe auf eine Saiten-Karte, um ihren Referenzton anzuspielen.</li>
+                                <li>Der erkannte Ton erscheint als grüner Leuchtring (sauber) bzw. als <strong>&lt;</strong> (zu tief) oder <strong>&gt;</strong> (zu hoch).</li>
                             </ul>
                         </div>
 
@@ -512,9 +594,9 @@
                                 <li>Oben siehst du breit die Notation (oder Tabulatur), darunter das Instrument und den Tuner sowie ganz unten die <strong>📊 Durchlauf-Feedback</strong>-Box.</li>
                                 <li><strong>Darstellung umschalten:</strong> Wähle direkt in der Melodie-Leiste zwischen <strong>🎻 Cello + Noten</strong> (Bassschlüssel), <strong>🎸 Gitarre + Tab</strong> (6-saitiges Griffbrett + Tabulatur) und <strong>🎹 Klavier + Noten</strong> (Tastatur + Violin-/Bass-System).</li>
                                 <li>Der aktuelle Zielton leuchtet <strong>kräftig orange</strong>, der <strong>als nächstes erwartete Ton</strong> wird als Vorschau in einem <strong>schwächeren Orange (→)</strong> markiert.</li>
-                                <li>Nach einem kompletten Durchlauf zeigt die Feedback-Box die durchschnittliche Abweichung in <strong>%</strong>, die <strong>3 Noten mit der höchsten Abweichung</strong> sowie deinen <strong>Lern-Verlauf der letzten 5 Durchläufe</strong> pro Stück; sobald Stille herrscht, färben sich alle Punkte/Tasten und Noten nach der Lage-Farblogik.</li>
+                                <li>Nach einem kompletten Durchlauf zeigt die Feedback-Box deine <strong>Punktzahl (0–100 Pkt.) + Sterne</strong>, die durchschnittliche Abweichung, die <strong>3 Noten mit der höchsten Abweichung</strong> sowie deinen <strong>Lern-Verlauf der letzten 5 Durchläufe</strong> pro Stück; alle Ergebnisse erscheinen auch unter <strong>📊 Fortschritt</strong>.</li>
                                 <li><strong>Übe-Trainer:</strong> Nutze <strong>🔊 Zielton</strong> (spielt den erwarteten Ton vor), <strong>🔁 Loop A–B</strong> (z. B. Note 1 bis 8 in Endlosschleife), <strong>📈 +5 BPM</strong> (steigert das Tempo automatisch nach jedem Durchlauf) und <strong>🎯 Oktav-Match</strong> (erkennt bei Gitarre &amp; Klavier auch ±1 Oktave).</li>
-                                <li>In der Übungsauswahl stehen neben Klassik auch rechtefreie Beispiele aus <strong>Pop, Rock, Techno, Filmmusik</strong> und <strong>Memes</strong> bereit; über <strong>🎹 Melodie anhören</strong> spielst du sie mit einem der 6 Instrumente ab.</li>
+                                <li>Alle Stücke sind nach Schwierigkeit (<strong>🟢 Einsteiger</strong>, <strong>🟡 Mittel</strong>, <strong>🔴 Fortgeschritten</strong> – nach Tempo, Ton- und Saitenanzahl) geordnet.</li>
                             </ul>
                         </div>
                     </div>
@@ -587,6 +669,67 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="profileModalTitle">👤 Willkommen · Profil wählen</h2>
+                <button id="btnCloseProfile" class="btn-secondary btn-icon hidden" title="Schließen">✕</button>
+            </div>
+
+            <p class="profile-intro-text">
+                <strong>Keine Anmeldung oder Konto erforderlich:</strong> Dein Profilname wird ausschließlich lokal auf diesem Gerät gespeichert, damit deine Übe-Fortschritte und Punktzahlen aufgezeichnet werden – ideal auch, wenn mehrere Schüler ein iPad teilen.
+            </p>
+
+            <div class="privacy-notice-box">
+                <strong>🔒 Mikrofon- &amp; Datenschutz-Hinweis</strong>
+                <ul>
+                    <li>Wenn das Mikrofon aktiv ist (<strong>🎤 Mikrofon starten</strong>), hört die App fortlaufend live zu, um deine Tonhöhe zu erkennen.</li>
+                    <li>Es wird dabei <strong>nichts dauerhaft gespeichert</strong> und es werden <strong>keine Audiodaten ins Internet weitergegeben</strong> (ein 30s-Puffer bleibt nur flüchtig im Arbeitsspeicher für dich selbst).</li>
+                </ul>
+            </div>
+
+            <form id="profileForm" class="profile-form-row">
+                <input type="text" id="inputProfileName" placeholder="Profilname eingeben (z. B. Mia oder Lehrer)" maxlength="32" autocomplete="off">
+                <button type="submit" id="btnCreateProfile" class="btn-primary">🚀 Profil starten</button>
+            </form>
+
+            <div id="existingProfilesBox" class="existing-profiles-box hidden">
+                <span class="existing-profiles-label">Vorhandene Profile auf diesem Gerät:</span>
+                <div id="existingProfilesList" class="existing-profiles-list"></div>
+            </div>
+
+            <div class="profile-modal-footer">
+                <button type="button" id="btnContinueGuest" class="btn-secondary btn-compact">Später / Als „Gast“ starten</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="tutorialModal" role="dialog" aria-modal="true" aria-labelledby="tutorialModalTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <div>
+                    <h2 id="tutorialModalTitle">🎓 Anleitung</h2>
+                    <p id="tutorialSubtitle" class="tutorial-subtitle"></p>
+                </div>
+                <button id="btnCloseTutorial" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div id="tutorialSvgContainer" class="tutorial-illustration-box"></div>
+
+            <ol id="tutorialStepsList" class="tutorial-steps-list"></ol>
+
+            <div id="tutorialExamplesBox" class="tutorial-examples-box">
+                <div class="tutorial-examples-title">🎯 Empfohlene Beispiele zum sofort Ausprobieren:</div>
+                <div id="tutorialExamplesList" class="tutorial-examples-list"></div>
+            </div>
+
+            <div class="tutorial-footer">
+                <button type="button" id="btnTutorialReplayLater" class="btn-secondary">Schließen</button>
+                <button type="button" id="btnTutorialDone" class="btn-primary">✅ Verstanden, los geht’s!</button>
             </div>
         </div>
     </div>

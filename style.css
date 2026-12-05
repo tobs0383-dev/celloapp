@@ -82,12 +82,13 @@ button:disabled {
 }
 
 .mode-switch label {
-    padding: 6px 14px;
+    padding: 6px 10px;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 13px;
     color: var(--text-muted);
     transition: all 0.2s;
+    white-space: nowrap;
 }
 
 .mode-switch input:checked + label {
@@ -1294,5 +1295,551 @@ canvas {
     border-radius: 4px;
     font-size: 12px;
 }
+
+/* Profil-Button & Datenschutz */
+.btn-profile-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: rgba(59, 130, 246, 0.55);
+    background: rgba(59, 130, 246, 0.12);
+    font-weight: 600;
+}
+
+.profile-intro-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d1d5db;
+}
+
+.privacy-notice-box {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #d1d5db;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.privacy-notice-box strong {
+    color: var(--color-good);
+}
+
+.privacy-notice-box ul {
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.privacy-notice-inline {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 8px;
+    padding: 7px 10px;
+}
+
+.profile-form-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.profile-form-row input {
+    flex: 1 1 200px;
+    background: #121417;
+    color: var(--text-main);
+    border: 1px solid #444c56;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 14px;
+}
+
+.existing-profiles-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid #2d333b;
+    padding-top: 10px;
+}
+
+.existing-profiles-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.existing-profiles-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.profile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #121417;
+    border: 1px solid #444c56;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 13px;
+}
+
+.profile-chip.is-active {
+    border-color: var(--accent-blue);
+    background: rgba(59, 130, 246, 0.16);
+}
+
+.profile-chip-del {
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.profile-chip-del:hover {
+    color: var(--color-bad);
+}
+
+.profile-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* Anfänger-Leiste oben im Workspace */
+.beginner-guide-bar {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.28);
+    border-radius: 10px;
+    padding: 7px 12px;
+    flex-shrink: 0;
+}
+
+.guide-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.guide-pill {
+    background: rgba(59, 130, 246, 0.22);
+    color: #93c5fd;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.guide-text {
+    font-size: 13px;
+    color: var(--text-main);
+    line-height: 1.35;
+}
+
+/* Tonhöhe-über-Zeit-Linie (Intonations-Modus) */
+.pitch-curve-panel {
+    width: 100%;
+    max-width: 850px;
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pitch-curve-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.pitch-curve-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.pitch-curve-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.pitch-curve-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+}
+
+#pitchCurveCanvas {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+}
+
+/* Bebilderte Tutorials */
+.tutorial-subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.tutorial-illustration-box {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+.tutorial-svg {
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    border-radius: 12px;
+}
+
+.tutorial-steps-list {
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #e5e7eb;
+}
+
+.tutorial-examples-box {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tutorial-examples-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent-blue);
+}
+
+.tutorial-examples-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 8px;
+}
+
+.tutorial-example-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    text-align: left;
+    background: #1e2229;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 8px 10px;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.tutorial-example-btn:hover {
+    border-color: var(--accent-blue);
+    background: #232a35;
+}
+
+.tutorial-example-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.tutorial-example-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.tutorial-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* Fortschritts-Seite */
+.app-container.mode-progress {
+    justify-content: flex-start;
+}
+
+.app-container.mode-progress #stageTop,
+.app-container.mode-progress #pitchCurvePanel {
+    display: none !important;
+}
+
+.progress-panel {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.progress-header-card,
+.progress-rec-card,
+.progress-table-card {
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.progress-header-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+.progress-header-card h2 {
+    font-size: 18px;
+}
+
+.progress-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.progress-header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.progress-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(130px, 1fr));
+    gap: 10px;
+}
+
+.progress-kpi-card {
+    background: var(--bg-panel);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.kpi-label {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.kpi-value {
+    font-size: 22px;
+    color: var(--text-main);
+}
+
+.progress-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.progress-section-head h3 {
+    font-size: 15px;
+}
+
+.progress-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.progress-rec-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.progress-rec-item {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.progress-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.progress-diff-filters {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.btn-diff-filter {
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+.btn-diff-filter.active {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: #fff;
+    font-weight: 600;
+}
+
+.progress-search-input {
+    background: #121417;
+    color: var(--text-main);
+    border: 1px solid #444c56;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    min-width: 210px;
+}
+
+.progress-song-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.progress-song-row {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr auto;
+    align-items: center;
+    gap: 12px;
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.progress-song-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.progress-song-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.progress-song-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.diff-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid #2d333b;
+}
+
+.diff-badge.diff-1 {
+    color: #34d399;
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.12);
+}
+
+.diff-badge.diff-2 {
+    color: #fbbf24;
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.12);
+}
+
+.diff-badge.diff-3 {
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.progress-song-score-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.progress-score-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-main);
+    gap: 8px;
+}
+
+.progress-score-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #23272f;
+    overflow: hidden;
+}
+
+.progress-score-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-good);
+}
+
+@media (max-width: 760px) {
+    .progress-kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .progress-song-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+}
+
 
 

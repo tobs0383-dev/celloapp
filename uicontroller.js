@@ -374,6 +374,80 @@ export class UIController {
             });
         }
 
+        const btnOpenProfile = document.getElementById('btnOpenProfile');
+        if (btnOpenProfile) {
+            btnOpenProfile.addEventListener('click', () => this.cb.onOpenProfileModal());
+        }
+
+        const btnCloseProfile = document.getElementById('btnCloseProfile');
+        if (btnCloseProfile) {
+            btnCloseProfile.addEventListener('click', () => this.cb.onCloseProfileModal());
+        }
+
+        const profileForm = document.getElementById('profileForm');
+        if (profileForm) {
+            profileForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('inputProfileName')?.value || '';
+                this.cb.onCreateProfile(name);
+            });
+        }
+
+        const btnContinueGuest = document.getElementById('btnContinueGuest');
+        if (btnContinueGuest) {
+            btnContinueGuest.addEventListener('click', () => this.cb.onContinueGuestProfile());
+        }
+
+        const btnReplayTutorial = document.getElementById('btnReplayTutorial');
+        if (btnReplayTutorial) {
+            btnReplayTutorial.addEventListener('click', () => this.cb.onOpenModeTutorial());
+        }
+
+        const closeTutorial = () => this.cb.onFinishTutorial(true);
+        const btnCloseTutorial = document.getElementById('btnCloseTutorial');
+        const btnTutorialDone = document.getElementById('btnTutorialDone');
+        const btnTutorialLater = document.getElementById('btnTutorialReplayLater');
+        const tutorialModal = document.getElementById('tutorialModal');
+        if (btnCloseTutorial) btnCloseTutorial.addEventListener('click', () => this.cb.onFinishTutorial(false));
+        if (btnTutorialLater) btnTutorialLater.addEventListener('click', () => this.cb.onFinishTutorial(false));
+        if (btnTutorialDone) btnTutorialDone.addEventListener('click', closeTutorial);
+        if (tutorialModal) {
+            tutorialModal.addEventListener('click', (e) => {
+                if (e.target === tutorialModal) this.cb.onFinishTutorial(false);
+            });
+        }
+
+        const btnClearPitchCurve = document.getElementById('btnClearPitchCurve');
+        if (btnClearPitchCurve) {
+            btnClearPitchCurve.addEventListener('click', () => this.cb.onClearPitchCurve());
+        }
+
+        const btnProgressSwitchProfile = document.getElementById('btnProgressSwitchProfile');
+        if (btnProgressSwitchProfile) {
+            btnProgressSwitchProfile.addEventListener('click', () => this.cb.onOpenProfileModal());
+        }
+
+        const btnResetTutorials = document.getElementById('btnResetTutorials');
+        if (btnResetTutorials) {
+            btnResetTutorials.addEventListener('click', () => this.cb.onResetTutorials());
+        }
+
+        document.querySelectorAll('.btn-diff-filter').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.btn-diff-filter').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.cb.onChangeProgressFilter(btn.dataset.diff, document.getElementById('inputProgressSearch')?.value || '');
+            });
+        });
+
+        const inputProgressSearch = document.getElementById('inputProgressSearch');
+        if (inputProgressSearch) {
+            inputProgressSearch.addEventListener('input', (e) => {
+                const activeDiff = document.querySelector('.btn-diff-filter.active')?.dataset.diff || 'all';
+                this.cb.onChangeProgressFilter(activeDiff, e.target.value);
+            });
+        }
+
         const btnToggleHistoryView = document.getElementById('btnToggleHistoryView');
         if (btnToggleHistoryView) {
             btnToggleHistoryView.addEventListener('click', () => this.cb.onToggleHistoryView());
@@ -552,11 +626,14 @@ export class UIController {
             el.textContent = '';
             return;
         }
-        const vals = history.map(h => `${Number(h.avgPercent).toFixed(1).replace('.', ',')} %`);
-        const best = Math.min(...history.map(h => Number(h.avgPercent)));
-        const bestStr = best.toFixed(1).replace('.', ',');
+        const vals = history.map(h => {
+            if (typeof h.score === 'number') return `${h.score} Pkt`;
+            return `${Number(h.avgPercent).toFixed(1).replace('.', ',')} %`;
+        });
+        const scores = history.map(h => typeof h.score === 'number' ? h.score : Math.round(Math.max(0, 100 - (Number(h.avgPercent) || 0) * 2)));
+        const bestScore = Math.max(...scores);
         el.textContent = history.length > 1
-            ? `Verlauf: ${vals.join(' → ')} (Bestwert: ${bestStr} %)`
+            ? `Verlauf: ${vals.join(' → ')} (Bestleistung: ${bestScore} Pkt)`
             : `Erster Durchlauf gespeichert (${vals[0]})`;
         el.classList.remove('hidden');
     }
@@ -820,6 +897,12 @@ export class UIController {
     }
 
     populateExercises(manifest) {
+        const diffDot = (diff) => {
+            if (diff === 1) return '🟢 ';
+            if (diff === 2) return '🟡 ';
+            if (diff === 3) return '🔴 ';
+            return '';
+        };
         const fillSelect = (select, includePlaceholder) => {
             if (!select) return;
             select.innerHTML = '';
@@ -839,7 +922,8 @@ export class UIController {
                 }
                 const opt = document.createElement('option');
                 opt.value = idx;
-                opt.textContent = item.name;
+                const badge = diffDot(item.difficulty);
+                opt.textContent = `${badge}${item.name}`;
                 groups[item.category].appendChild(opt);
             });
         };
@@ -855,8 +939,10 @@ export class UIController {
         const melodyBar = document.getElementById('melodyBar');
         const melodyFeedbackBox = document.getElementById('melodyFeedbackBox');
         const tunerStringsPanel = document.getElementById('tunerStringsPanel');
+        const pitchCurvePanel = document.getElementById('pitchCurvePanel');
         const editorSheetWrapper = document.getElementById('editorSheetWrapper');
         const editorBar = document.getElementById('editorBar');
+        const progressPanel = document.getElementById('progressPanel');
         const radio = document.querySelector(`input[name="playMode"][value="${mode}"]`);
         if (radio) radio.checked = true;
         if (appContainer) {
@@ -864,11 +950,14 @@ export class UIController {
             appContainer.classList.toggle('mode-melody', mode === 'melody');
             appContainer.classList.toggle('mode-editor', mode === 'editor');
             appContainer.classList.toggle('mode-tuner', mode === 'tuner');
+            appContainer.classList.toggle('mode-progress', mode === 'progress');
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
+        if (pitchCurvePanel) pitchCurvePanel.classList.toggle('hidden', mode !== 'position');
         if (editorSheetWrapper) editorSheetWrapper.classList.toggle('hidden', mode !== 'editor');
         if (editorBar) editorBar.classList.toggle('hidden', mode !== 'editor');
+        if (progressPanel) progressPanel.classList.toggle('hidden', mode !== 'progress');
 
         if (mode === 'melody') {
             sheetContainer.classList.remove('hidden', 'scrollable');
@@ -938,6 +1027,8 @@ export class UIController {
 
     setMelodyRunFeedback({
         finished = false,
+        score = null,
+        stars = '',
         avgPercent = 0,
         avgAbsCents = 0,
         totalNotes = 0,
@@ -959,7 +1050,10 @@ export class UIController {
 
         const pctStr = avgPercent.toFixed(1).replace('.', ',');
         const centStr = avgAbsCents.toFixed(1).replace('.', ',');
-        avgEl.textContent = `Ø Abweichung: ${pctStr} % (${centStr} Cent · ${totalNotes} Noten)`;
+        const scorePart = (score !== null && score !== undefined)
+            ? `Punktzahl: ${score} / 100 ${stars} · `
+            : '';
+        avgEl.textContent = `${scorePart}Ø Abweichung: ${pctStr} % (${centStr} Cent · ${totalNotes} Noten)`;
         avgEl.style.color = colorResolver ? colorResolver(avgAbsCents) : 'var(--color-good)';
 
         worstEl.replaceChildren();
@@ -1185,5 +1279,248 @@ export class UIController {
                 }
             }
         }
+    }
+
+    setBeginnerGuideText(htmlText) {
+        const el = document.getElementById('beginnerGuideText');
+        if (el) el.innerHTML = htmlText;
+    }
+
+    setActiveProfileBadge(name) {
+        const el = document.getElementById('activeProfileBadge');
+        if (el) el.textContent = name || 'Profil';
+    }
+
+    renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {
+        const btnClose = document.getElementById('btnCloseProfile');
+        if (btnClose) btnClose.classList.toggle('hidden', !allowClose);
+
+        const input = document.getElementById('inputProfileName');
+        if (input) input.value = '';
+
+        const box = document.getElementById('existingProfilesBox');
+        const list = document.getElementById('existingProfilesList');
+        if (!box || !list) return;
+
+        list.replaceChildren();
+        if (!profiles || profiles.length === 0) {
+            box.classList.add('hidden');
+            return;
+        }
+
+        box.classList.remove('hidden');
+        profiles.forEach(prof => {
+            const chip = document.createElement('div');
+            chip.className = `profile-chip${prof.id === activeId ? ' is-active' : ''}`;
+
+            const selectBtn = document.createElement('button');
+            selectBtn.type = 'button';
+            selectBtn.className = 'btn-secondary btn-compact';
+            selectBtn.style.border = 'none';
+            selectBtn.style.background = 'transparent';
+            selectBtn.style.padding = '2px 4px';
+            selectBtn.textContent = prof.id === activeId ? `✓ ${prof.name}` : prof.name;
+            selectBtn.addEventListener('click', () => {
+                if (onSelectProfile) onSelectProfile(prof.id);
+            });
+            chip.appendChild(selectBtn);
+
+            if (profiles.length > 1) {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'profile-chip-del';
+                delBtn.title = 'Profil entfernen';
+                delBtn.textContent = '✕';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (onDeleteProfile) onDeleteProfile(prof.id, prof.name);
+                });
+                chip.appendChild(delBtn);
+            }
+
+            list.appendChild(chip);
+        });
+    }
+
+    renderTutorialModal({ tutorial, examples = new Array(), onSelectExample = null }) {
+        if (!tutorial) return;
+        const titleEl = document.getElementById('tutorialModalTitle');
+        const subEl = document.getElementById('tutorialSubtitle');
+        const svgEl = document.getElementById('tutorialSvgContainer');
+        const stepsEl = document.getElementById('tutorialStepsList');
+        const exBox = document.getElementById('tutorialExamplesBox');
+        const exList = document.getElementById('tutorialExamplesList');
+
+        if (titleEl) titleEl.textContent = tutorial.title;
+        if (subEl) subEl.textContent = tutorial.subtitle || '';
+        if (svgEl) svgEl.innerHTML = tutorial.svg || '';
+        if (stepsEl) {
+            stepsEl.replaceChildren();
+            (tutorial.steps || new Array()).forEach(stepHtml => {
+                const li = document.createElement('li');
+                li.innerHTML = stepHtml;
+                stepsEl.appendChild(li);
+            });
+        }
+
+        if (exBox && exList) {
+            exList.replaceChildren();
+            if (examples.length === 0) {
+                exBox.classList.add('hidden');
+            } else {
+                exBox.classList.remove('hidden');
+                examples.forEach(ex => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'tutorial-example-btn';
+
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'tutorial-example-name';
+                    nameEl.textContent = ex.label;
+
+                    const metaEl = document.createElement('span');
+                    metaEl.className = 'tutorial-example-meta';
+                    metaEl.textContent = ex.badge;
+
+                    btn.appendChild(nameEl);
+                    btn.appendChild(metaEl);
+                    btn.addEventListener('click', () => {
+                        if (onSelectExample) onSelectExample(ex);
+                    });
+                    exList.appendChild(btn);
+                });
+            }
+        }
+        this.setModalOpen('tutorialModal', true);
+    }
+
+    renderProgressView({ profileName = 'Gast', summary, filterDiff = 'all', searchQuery = '', onPlaySong = null }) {
+        const nameEl = document.getElementById('progressProfileName');
+        if (nameEl) nameEl.textContent = profileName;
+
+        if (!summary) return;
+        const setTxt = (id, txt) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt;
+        };
+        setTxt('statPlayedCount', `${summary.playedSongs} / ${summary.totalSongs}`);
+        setTxt('statTotalRuns', String(summary.totalRuns));
+        setTxt('statAvgScore', summary.playedSongs > 0 ? `${summary.avgScore} Pkt` : '–');
+        setTxt('statBestScore', summary.playedSongs > 0 ? `${summary.bestScore} Pkt` : '–');
+
+        const recList = document.getElementById('progressRecommendations');
+        if (recList) {
+            recList.replaceChildren();
+            (summary.recommendations || new Array()).forEach(row => {
+                const item = document.createElement('div');
+                item.className = 'progress-rec-item';
+
+                const info = document.createElement('div');
+                info.className = 'progress-song-main';
+                const t = document.createElement('span');
+                t.className = 'progress-song-title';
+                t.textContent = row.name;
+                const m = document.createElement('span');
+                m.className = 'progress-song-meta';
+                m.textContent = `${row.difficultyLabel} · ${row.bpm} BPM · ${row.played ? `Bisher: ${row.bestScore} Pkt` : 'Noch ungespielt'}`;
+                info.appendChild(t);
+                info.appendChild(m);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-primary btn-compact';
+                btn.textContent = '▶ Üben';
+                btn.addEventListener('click', () => {
+                    if (onPlaySong) onPlaySong(row.entry);
+                });
+
+                item.appendChild(info);
+                item.appendChild(btn);
+                recList.appendChild(item);
+            });
+        }
+
+        const listEl = document.getElementById('progressSongList');
+        if (!listEl) return;
+        listEl.replaceChildren();
+
+        const query = String(searchQuery || '').trim().toLowerCase();
+        const filtered = (summary.rows || new Array()).filter(r => {
+            if (filterDiff === 'played' && !r.played) return false;
+            if ((filterDiff === '1' || filterDiff === '2' || filterDiff === '3') && String(r.difficulty) !== filterDiff) return false;
+            if (query && !r.name.toLowerCase().includes(query) && !r.category.toLowerCase().includes(query)) return false;
+            return true;
+        });
+
+        if (filtered.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'feedback-hint';
+            empty.textContent = 'Keine passenden Lieder gefunden.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        filtered.forEach(row => {
+            const card = document.createElement('div');
+            card.className = 'progress-song-row';
+
+            const main = document.createElement('div');
+            main.className = 'progress-song-main';
+
+            const title = document.createElement('span');
+            title.className = 'progress-song-title';
+            title.textContent = row.name;
+
+            const meta = document.createElement('div');
+            meta.className = 'progress-song-meta';
+            const badge = document.createElement('span');
+            badge.className = `diff-badge diff-${row.difficulty}`;
+            badge.textContent = row.difficulty === 1 ? '🟢 Einsteiger' : (row.difficulty === 2 ? '🟡 Mittel' : '🔴 Fortgeschritten');
+            const detail = document.createElement('span');
+            detail.textContent = `${row.category} · ${row.bpm} BPM · ${row.uniqueNotes} Töne · ${row.stringsUsed} Saiten`;
+            meta.appendChild(badge);
+            meta.appendChild(detail);
+
+            main.appendChild(title);
+            main.appendChild(meta);
+
+            const scoreCol = document.createElement('div');
+            scoreCol.className = 'progress-song-score-col';
+            const top = document.createElement('div');
+            top.className = 'progress-score-top';
+            const leftTxt = document.createElement('span');
+            leftTxt.textContent = row.played
+                ? `Bestwert: ${row.bestScore} Pkt (Letzter: ${row.lastScore})`
+                : 'Noch nicht gespielt';
+            const rightTxt = document.createElement('span');
+            rightTxt.textContent = row.played ? `${row.attempts}×` : '';
+            top.appendChild(leftTxt);
+            top.appendChild(rightTxt);
+
+            const track = document.createElement('div');
+            track.className = 'progress-score-track';
+            const fill = document.createElement('div');
+            fill.className = 'progress-score-fill';
+            fill.style.width = `${row.played ? row.bestScore : 0}%`;
+            if (row.bestScore < 60) fill.style.backgroundColor = 'var(--color-bad)';
+            else if (row.bestScore < 85) fill.style.backgroundColor = 'var(--color-warn)';
+            track.appendChild(fill);
+
+            scoreCol.appendChild(top);
+            scoreCol.appendChild(track);
+
+            const playBtn = document.createElement('button');
+            playBtn.type = 'button';
+            playBtn.className = 'btn-secondary btn-compact';
+            playBtn.textContent = '▶ Üben';
+            playBtn.addEventListener('click', () => {
+                if (onPlaySong) onPlaySong(row.entry);
+            });
+
+            card.appendChild(main);
+            card.appendChild(scoreCol);
+            card.appendChild(playBtn);
+            listEl.appendChild(card);
+        });
     }
 }

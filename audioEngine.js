@@ -16,8 +16,8 @@ export class CelloAudioEngine {
 
         // Optimiert für akustisches Cello auf dem Notenständer (iPad/iPhone)
         this.micGain = 3;         // 3x Vorverstärkung für eingebaute Mikrofone
-        this.rmsThreshold = 0.0025; // Deutlich empfindlicher für leise/entfernte Töne
-        this.yinThreshold = 0.30;   // Toleranter gegenüber Raumhall beim akustischen Cello
+        this.rmsThreshold = 0.002; // Deutlich empfindlicher für leise/tiefe Töne
+        this.yinThreshold = 0.30;  // Toleranter gegenüber Raumhall beim akustischen Cello
 
         this.pitchHistory = new Array();
         this.historySize = 4;
@@ -46,7 +46,7 @@ export class CelloAudioEngine {
         } else {
             // Standard: 'acoustic' (iPad/iPhone auf dem Notenständer)
             this.setMicGain(3.0);
-            this.rmsThreshold = 0.0025;
+            this.rmsThreshold = 0.002;
             this.yinThreshold = 0.30;
         }
     }
@@ -103,10 +103,10 @@ export class CelloAudioEngine {
         this.gainNode = this.audioCtx.createGain();
         this.gainNode.gain.value = this.micGain;
 
-        // Bandpass-Filter für Cello-Bereich (ca. 55 Hz bis 1250 Hz)
+        // Bandpass-Filter für Cello-Bereich (ca. 40 Hz bis 1250 Hz, schont tiefes C2 bei 65,4 Hz)
         const highpass = this.audioCtx.createBiquadFilter();
         highpass.type = 'highpass';
-        highpass.frequency.value = 55;
+        highpass.frequency.value = 40;
 
         const lowpass = this.audioCtx.createBiquadFilter();
         lowpass.type = 'lowpass';
@@ -215,8 +215,9 @@ export class CelloAudioEngine {
             maxFreq = this.midiToFreq(highestMidi + 3);
         }
 
-        const minTau = Math.floor(sampleRate / maxFreq);
+        const minTau = Math.max(2, Math.floor(sampleRate / maxFreq));
         const maxTau = Math.min(Math.floor(SIZE / 2), Math.ceil(sampleRate / minFreq));
+        const winSize = Math.min(2048, SIZE - maxTau);
 
         const diff = new Float32Array(maxTau + 1);
         let runningSum = 0;
@@ -224,7 +225,7 @@ export class CelloAudioEngine {
 
         for (let tau = 1; tau <= maxTau; tau++) {
             let sum = 0;
-            for (let i = 0; i < maxTau; i++) {
+            for (let i = 0; i < winSize; i++) {
                 const delta = buf[i] - buf[i + tau];
                 sum += delta * delta;
             }
@@ -232,25 +233,39 @@ export class CelloAudioEngine {
             diff[tau] = sum * tau / (runningSum || 1);
         }
 
-        let bestTau = -1;
-        let minVal = this.yinThreshold;
+        // Alle lokalen Minima unterhalb yinThreshold sammeln, statt blind beim ersten Oberton-Dip abzubrechen
+        const dips = new Array();
+        let globalMinVal = 1;
 
         for (let tau = minTau; tau <= maxTau; tau++) {
-            if (diff[tau] < minVal) {
+            if (diff[tau] < globalMinVal) globalMinVal = diff[tau];
+            if (diff[tau] < this.yinThreshold && (tau === minTau || diff[tau] <= diff[tau - 1])) {
                 while (tau + 1 <= maxTau && diff[tau + 1] < diff[tau]) {
                     tau++;
+                    if (diff[tau] < globalMinVal) globalMinVal = diff[tau];
                 }
-                bestTau = tau;
+                dips.push({ tau, val: diff[tau] });
+            }
+        }
+
+        if (dips.length === 0) return -1;
+
+        // Erstes Minimum wählen, das annähernd so tief ist wie das globale Minimum
+        // (verhindert Oktavsprünge bei schwachem C2/D2-Grundton, ohne echte höhere Töne nach unten zu ziehen)
+        const acceptLimit = Math.max(0.003, globalMinVal * 2.5);
+        let bestTau = dips[0].tau;
+        for (const dip of dips) {
+            if (dip.val <= acceptLimit) {
+                bestTau = dip.tau;
                 break;
             }
         }
 
-        if (bestTau === -1) return -1;
-
-        const s0 = diff[bestTau - 1] || diff[bestTau];
+        const s0 = bestTau > 1 ? diff[bestTau - 1] : diff[bestTau];
         const s1 = diff[bestTau];
-        const s2 = diff[bestTau + 1] || diff[bestTau];
-        const adjustment = (s2 - s0) / (2 * (2 * s1 - s2 - s0));
+        const s2 = bestTau + 1 <= maxTau ? diff[bestTau + 1] : diff[bestTau];
+        const denom = 2 * (2 * s1 - s2 - s0);
+        const adjustment = denom !== 0 ? (s2 - s0) / denom : 0;
         const exactTau = bestTau + (isFinite(adjustment) ? adjustment : 0);
 
         return sampleRate / exactTau;

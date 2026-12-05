@@ -2,6 +2,7 @@ export class CelloAudioEngine {
     constructor(onPitchDetected, onLevelUpdate = null) {
         this.audioCtx = null;
         this.analyser = null;
+        this.gainNode = null;
         this.mediaStream = null;
         this.isRunning = false;
         this.onPitchDetected = onPitchDetected;
@@ -12,8 +13,11 @@ export class CelloAudioEngine {
         this.targetMidiNote = null;
         this.mode = 'position';
 
-        // Empfindlichkeit für Audio-Interfaces
-        this.rmsThreshold = 0.008;
+        // Optimiert für akustisches Cello auf dem Notenständer (iPad/iPhone)
+        this.micGain = 2.5;         // 2.5x Vorverstärkung für eingebaute Mikrofone
+        this.rmsThreshold = 0.0025; // Deutlich empfindlicher für leise/entfernte Töne
+        this.yinThreshold = 0.30;   // Toleranter gegenüber Raumhall beim akustischen Cello
+
         this.pitchHistory = new Array();
         this.historySize = 4;
     }
@@ -22,12 +26,17 @@ export class CelloAudioEngine {
         this.referenceA4 = Number(freq);
     }
 
+    setMicGain(gainValue) {
+        this.micGain = Number(gainValue) || 1.0;
+        if (this.gainNode && this.audioCtx) {
+            this.gainNode.gain.setValueAtTime(this.micGain, this.audioCtx.currentTime);
+        }
+    }
+
     setStabilityLevel(level) {
-        // level liegt zwischen 2 (sehr schnell) und 18 (sehr stabil)
         const val = Number(level);
         this.historySize = Math.max(2, Math.min(10, Math.round(val / 2)));
     }
-
 
     setFilterContext(mode, midiPool, singleTarget = null) {
         this.mode = mode;
@@ -72,22 +81,26 @@ export class CelloAudioEngine {
 
         const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
 
-        // Bandpass-Filter für Cello-Bereich (ca. 58 Hz bis 1200 Hz)
+        // Software-Vorverstärker für iPad/iPhone Mikrofone auf dem Notenständer
+        this.gainNode = this.audioCtx.createGain();
+        this.gainNode.gain.value = this.micGain;
+
+        // Bandpass-Filter für Cello-Bereich (ca. 55 Hz bis 1250 Hz)
         const highpass = this.audioCtx.createBiquadFilter();
         highpass.type = 'highpass';
-        highpass.frequency.value = 58;
+        highpass.frequency.value = 55;
 
         const lowpass = this.audioCtx.createBiquadFilter();
         lowpass.type = 'lowpass';
-        lowpass.frequency.value = 1200;
+        lowpass.frequency.value = 1250;
 
         this.analyser = this.audioCtx.createAnalyser();
         this.analyser.fftSize = 4096;
 
-        // ChannelMerger summiert Stereo-Eingänge (Input 1 & 2) des Audio-Interfaces
         const merger = this.audioCtx.createChannelMerger(1);
         source.connect(merger);
-        merger.connect(highpass);
+        merger.connect(this.gainNode);
+        this.gainNode.connect(highpass);
         highpass.connect(lowpass);
         lowpass.connect(this.analyser);
 
@@ -95,7 +108,6 @@ export class CelloAudioEngine {
         this.buffer = new Float32Array(this.analyser.fftSize);
         this.detectLoop();
     }
-
     stop() {
         this.isRunning = false;
         if (this.mediaStream) {
@@ -108,6 +120,7 @@ export class CelloAudioEngine {
         }
         if (this.onLevelUpdate) this.onLevelUpdate(0);
     }
+
     playSuccessBeep() {
         try {
             const ctx = this.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -115,7 +128,6 @@ export class CelloAudioEngine {
             const gain = ctx.createGain();
 
             osc.type = 'sine';
-            // Sanfter Zweiklang-Impuls (A5 -> E6) für angenehmes Treffer-Feedback
             osc.frequency.setValueAtTime(880, ctx.currentTime);
             osc.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.06);
 
@@ -163,7 +175,7 @@ export class CelloAudioEngine {
         rms = Math.sqrt(rms / SIZE);
 
         if (this.onLevelUpdate) {
-            const percent = Math.min(100, Math.round(rms * 500));
+            const percent = Math.min(100, Math.round(rms * 350));
             this.onLevelUpdate(percent);
         }
 
@@ -179,7 +191,6 @@ export class CelloAudioEngine {
         if (candidates && candidates.length > 0) {
             const lowestMidi = Math.min(...candidates);
             const highestMidi = Math.max(...candidates);
-            // Toleranz von +/- 3 Halbtönen um den erlaubten Bereich
             minFreq = this.midiToFreq(lowestMidi - 3);
             maxFreq = this.midiToFreq(highestMidi + 3);
         }
@@ -202,7 +213,7 @@ export class CelloAudioEngine {
         }
 
         let bestTau = -1;
-        let minVal = 0.22;
+        let minVal = this.yinThreshold;
 
         for (let tau = minTau; tau <= maxTau; tau++) {
             if (diff[tau] < minVal) {

@@ -3,6 +3,7 @@ import { MidiHandler } from './midihandler.js';
 import { FretboardUI } from './fretboardUI.js';
 import { Metronome } from './metronome.js';
 import { MidiRecorder } from './midiRecorder.js';
+import { RawAudioRecorder } from './audioRecorder.js';
 import { UIController } from './uicontroller.js';
 
 class CelloApp {
@@ -19,6 +20,7 @@ class CelloApp {
         );
         this.metronome = new Metronome((beat) => this.ui.updateBeatDots(beat));
         this.recorder = new MidiRecorder();
+        this.audioRecorder = new RawAudioRecorder((status) => this.ui.setAudioRecordStatus(status));
         this.playingRecordIndex = -1;
 
         this.mode = 'position';
@@ -39,7 +41,12 @@ class CelloApp {
 
         this.ui = new UIController({
             onToggleAudio: (devId) => this.toggleAudio(devId),
-            onChangeAudioInput: (devId) => { if (this.audioEngine.isRunning) this.audioEngine.start(devId); },
+            onChangeAudioInput: async (devId) => {
+                if (this.audioEngine.isRunning) {
+                    if (this.audioRecorder.isRecording) this.stopAudioRecording();
+                    await this.audioEngine.start(devId);
+                }
+            },
             onChangeMicProfile: (profile) => this.audioEngine.setInputProfile(profile),
             onToggleBeep: () => (this.beepEnabled = !this.beepEnabled),
             onChangeStability: (val) => { this.requiredHoldFrames = val; this.audioEngine.setStabilityLevel(val); },
@@ -57,6 +64,12 @@ class CelloApp {
             },
             onSaveRecordToLibrary: () => this.saveRecordToLibrary(),
             onDownloadRecord: () => this.recorder.downloadMidi('cello_aufnahme.mid'),
+            onToggleAudioRecord: () => this.toggleAudioRecording(),
+            onDownloadAudioRecord: () => this.audioRecorder.downloadWav('cello_ipad_test'),
+            onClearAudioRecord: () => {
+                this.audioRecorder.clear();
+                this.ui.setAudioRecordState(false, 'Bereit · nimmt das rohe Mikrofonsignal als .wav auf', null);
+            },
             onChangeRefFreq: (freq) => this.audioEngine.setReferenceFrequency(freq),
             onChangeMode: (mode) => this.setMode(mode),
             onSelectExercise: (idx) => { if (this.midiHandler.manifest[idx]) this.loadManifestEntry(this.midiHandler.manifest[idx]); },
@@ -90,10 +103,37 @@ class CelloApp {
                 alert('Mikrofonzugriff fehlgeschlagen: ' + err.message);
             }
         } else {
+            if (this.audioRecorder.isRecording) {
+                this.stopAudioRecording();
+            }
             this.audioEngine.stop();
             this.ui.setAudioButtonState(false);
             this.ui.resetDisplay();
             this.renderVisuals();
+        }
+    }
+
+    async toggleAudioRecording() {
+        if (!this.audioRecorder.isRecording) {
+            if (!this.audioEngine.isRunning) {
+                await this.toggleAudio('');
+            }
+            if (!this.audioEngine.isRunning || !this.audioEngine.audioCtx || !this.audioEngine.inputMerger) {
+                return;
+            }
+            this.audioRecorder.start(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
+            this.ui.setAudioRecordState(true, '🔴 WAV-Aufnahme läuft...', null);
+        } else {
+            this.stopAudioRecording();
+        }
+    }
+
+    stopAudioRecording() {
+        const result = this.audioRecorder.stop();
+        if (result) {
+            this.ui.setAudioRecordState(false, null, result.url);
+        } else {
+            this.ui.setAudioRecordState(false, 'Keine Audiodaten aufgezeichnet', null);
         }
     }
 

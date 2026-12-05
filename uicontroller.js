@@ -87,6 +87,30 @@ export class UIController {
             btnRecDownload.addEventListener('click', () => this.cb.onDownloadRecord());
         }
 
+        const btnToggleAudioRecPanel = document.getElementById('btnToggleAudioRecPanel');
+        const audioRecBar = document.getElementById('audioRecBar');
+        if (btnToggleAudioRecPanel && audioRecBar) {
+            btnToggleAudioRecPanel.addEventListener('click', () => {
+                const isOpen = !audioRecBar.classList.toggle('hidden');
+                btnToggleAudioRecPanel.classList.toggle('active', isOpen);
+            });
+        }
+
+        const btnAudioRecToggle = document.getElementById('btnAudioRecToggle');
+        if (btnAudioRecToggle) {
+            btnAudioRecToggle.addEventListener('click', () => this.cb.onToggleAudioRecord());
+        }
+
+        const btnAudioRecDownload = document.getElementById('btnAudioRecDownload');
+        if (btnAudioRecDownload) {
+            btnAudioRecDownload.addEventListener('click', () => this.cb.onDownloadAudioRecord());
+        }
+
+        const btnAudioRecClear = document.getElementById('btnAudioRecClear');
+        if (btnAudioRecClear) {
+            btnAudioRecClear.addEventListener('click', () => this.cb.onClearAudioRecord());
+        }
+
         document.getElementById('selectRefFreq').addEventListener('change', (e) => {
             this.cb.onChangeRefFreq(Number(e.target.value));
         });
@@ -132,6 +156,43 @@ export class UIController {
         if (!btnPlay) return;
         btnPlay.textContent = isPlaying ? '⏹ Stop' : '▶ Abspielen';
         btnPlay.classList.toggle('active', isPlaying);
+    }
+
+    setAudioRecordState(isRecording, statusText = null, wavUrl = null) {
+        const btn = document.getElementById('btnAudioRecToggle');
+        const statusEl = document.getElementById('audioRecStatus');
+        const player = document.getElementById('audioRecPlayer');
+        const btnDownload = document.getElementById('btnAudioRecDownload');
+        const btnClear = document.getElementById('btnAudioRecClear');
+
+        if (btn) {
+            btn.textContent = isRecording ? '⏹ Aufnahme stoppen' : '⏺ WAV aufnehmen';
+            btn.classList.toggle('recording', isRecording);
+        }
+        if (statusEl && statusText !== null) {
+            statusEl.textContent = statusText;
+        }
+        if (player) {
+            if (wavUrl) {
+                player.src = wavUrl;
+                player.classList.remove('hidden');
+            } else if (!isRecording) {
+                player.pause();
+                player.removeAttribute('src');
+                player.load();
+                player.classList.add('hidden');
+            } else {
+                player.pause();
+                player.classList.add('hidden');
+            }
+        }
+        if (btnDownload) btnDownload.classList.toggle('hidden', !wavUrl);
+        if (btnClear) btnClear.classList.toggle('hidden', !wavUrl);
+    }
+
+    setAudioRecordStatus(statusText) {
+        const statusEl = document.getElementById('audioRecStatus');
+        if (statusEl && statusText) statusEl.textContent = statusText;
     }
     populateAudioDevices(devices) {
         const select = document.getElementById('selectAudioInput');

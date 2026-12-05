@@ -3,6 +3,7 @@ export class CelloAudioEngine {
         this.audioCtx = null;
         this.analyser = null;
         this.gainNode = null;
+        this.inputMerger = null;
         this.mediaStream = null;
         this.isRunning = false;
         this.onPitchDetected = onPitchDetected;
@@ -115,6 +116,7 @@ export class CelloAudioEngine {
         this.analyser.fftSize = 4096;
 
         const merger = this.audioCtx.createChannelMerger(1);
+        this.inputMerger = merger;
         source.connect(merger);
         merger.connect(this.gainNode);
         this.gainNode.connect(highpass);
@@ -127,6 +129,7 @@ export class CelloAudioEngine {
     }
     stop() {
         this.isRunning = false;
+        this.inputMerger = null;
         if (this.mediaStream) {
             this.mediaStream.getTracks().forEach(t => t.stop());
             this.mediaStream = null;

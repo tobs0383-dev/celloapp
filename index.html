@@ -68,6 +68,7 @@
             <select id="selectExercise"></select>
             <label for="midiUpload" class="btn-secondary">📂 .mid</label>
             <input type="file" id="midiUpload" accept=".mid,.midi" hidden>
+            <button id="btnToggleAudioRecPanel" class="btn-secondary" title="Roh-Audio für Tonerkennungs-Analyse aufnehmen (.wav)">🎙️ Audio-Test</button>
         </div>
     </header>
 
@@ -80,6 +81,18 @@
                 <div class="target-hint" id="targetHint"></div>
             </div>
             <div class="arrow-box right" id="arrowRight">▶</div>
+        </section>
+
+        <section class="audio-rec-bar hidden" id="audioRecBar">
+            <div class="audio-rec-controls">
+                <button id="btnAudioRecToggle" class="btn-record">⏺ WAV aufnehmen</button>
+                <span id="audioRecStatus">Bereit · nimmt das rohe Mikrofonsignal als .wav auf</span>
+            </div>
+            <div class="audio-rec-actions">
+                <audio id="audioRecPlayer" class="hidden" controls></audio>
+                <button id="btnAudioRecDownload" class="btn-primary hidden" title="Als unkomprimierte .wav-Datei herunterladen">⬇ .wav</button>
+                <button id="btnAudioRecClear" class="btn-secondary hidden" title="Aufnahme verwerfen">🗑</button>
+            </div>
         </section>
 
         <section class="record-bar hidden" id="recordBar">

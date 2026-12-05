@@ -293,6 +293,44 @@ canvas {
     gap: 8px;
 }
 
+.audio-rec-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 850px;
+    background: var(--bg-panel);
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: 1px solid #444c56;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.audio-rec-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+#audioRecStatus {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.audio-rec-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#audioRecPlayer {
+    height: 36px;
+    max-width: 260px;
+}
+
 .sheet-music-container.scrollable {
     max-height: 360px;
     overflow-y: auto;

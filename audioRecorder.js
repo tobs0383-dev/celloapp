@@ -1,0 +1,204 @@
+export class RawAudioRecorder {
+    constructor(onStatusUpdate = null) {
+        this.isRecording = false;
+        this.chunks = new Array();
+        this.sampleRate = 48000;
+        this.totalSamples = 0;
+        this.peakAbs = 0;
+
+        this.audioCtx = null;
+        this.inputNode = null;
+        this.processor = null;
+        this.muteGain = null;
+
+        this.wavBlob = null;
+        this.wavUrl = null;
+        this.timerInterval = null;
+        this.startedAt = 0;
+        this.onStatusUpdate = onStatusUpdate;
+    }
+
+    start(audioCtx, inputNode) {
+        if (this.isRecording || !audioCtx || !inputNode) return;
+
+        this.clear();
+        this.audioCtx = audioCtx;
+        this.inputNode = inputNode;
+        this.sampleRate = audioCtx.sampleRate || 48000;
+        this.chunks = new Array();
+        this.totalSamples = 0;
+        this.peakAbs = 0;
+        this.isRecording = true;
+        this.startedAt = performance.now();
+
+        // ScriptProcessorNode funktioniert zuverlässig auf iPadOS Safari, Desktop und in Capacitor
+        this.processor = audioCtx.createScriptProcessor(4096, 1, 1);
+        this.muteGain = audioCtx.createGain();
+        this.muteGain.gain.value = 0;
+
+        this.processor.onaudioprocess = (event) => {
+            if (!this.isRecording) return;
+            const input = event.inputBuffer.getChannelData(0);
+            const copy = new Float32Array(input.length);
+            for (let i = 0; i < input.length; i++) {
+                const s = input[i];
+                copy[i] = s;
+                const abs = s < 0 ? -s : s;
+                if (abs > this.peakAbs) this.peakAbs = abs;
+            }
+            this.chunks.push(copy);
+            this.totalSamples += copy.length;
+        };
+
+        this.inputNode.connect(this.processor);
+        this.processor.connect(this.muteGain);
+        this.muteGain.connect(audioCtx.destination);
+
+        this.timerInterval = setInterval(() => {
+            if (this.onStatusUpdate && this.isRecording) {
+                const elapsedSec = (performance.now() - this.startedAt) / 1000;
+                this.onStatusUpdate(this.formatStatusText(elapsedSec, true));
+            }
+        }, 250);
+
+        if (this.onStatusUpdate) {
+            this.onStatusUpdate(this.formatStatusText(0, true));
+        }
+    }
+
+    stop() {
+        if (!this.isRecording) return null;
+        this.isRecording = false;
+
+        if (this.timerInterval) {
+            clearInterval(this.timerInterval);
+            this.timerInterval = null;
+        }
+
+        if (this.processor && this.inputNode) {
+            try {
+                this.inputNode.disconnect(this.processor);
+            } catch (_) {
+                // Bereits getrennt
+            }
+        }
+        if (this.processor) {
+            this.processor.onaudioprocess = null;
+            try {
+                this.processor.disconnect();
+            } catch (_) {}
+            this.processor = null;
+        }
+        if (this.muteGain) {
+            try {
+                this.muteGain.disconnect();
+            } catch (_) {}
+            this.muteGain = null;
+        }
+
+        this.audioCtx = null;
+        this.inputNode = null;
+
+        if (this.totalSamples === 0) {
+            if (this.onStatusUpdate) this.onStatusUpdate('Keine Audiodaten aufgezeichnet');
+            return null;
+        }
+
+        this.wavBlob = this.encodeWav(this.chunks, this.totalSamples, this.sampleRate);
+        this.wavUrl = URL.createObjectURL(this.wavBlob);
+        this.chunks = new Array();
+
+        const durationSec = this.totalSamples / this.sampleRate;
+        if (this.onStatusUpdate) {
+            this.onStatusUpdate(this.formatStatusText(durationSec, false));
+        }
+
+        return {
+            blob: this.wavBlob,
+            url: this.wavUrl,
+            durationSec,
+            sampleRate: this.sampleRate
+        };
+    }
+
+    clear() {
+        if (this.isRecording) this.stop();
+        if (this.wavUrl) {
+            URL.revokeObjectURL(this.wavUrl);
+            this.wavUrl = null;
+        }
+        this.wavBlob = null;
+        this.chunks = new Array();
+        this.totalSamples = 0;
+        this.peakAbs = 0;
+    }
+
+    downloadWav(prefix = 'cello_aufnahme') {
+        if (!this.wavBlob || !this.wavUrl) return;
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+        const filename = `${prefix}_${stamp}.wav`;
+
+        const a = document.createElement('a');
+        a.href = this.wavUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    formatStatusText(durationSec, live) {
+        const mins = Math.floor(durationSec / 60);
+        const secs = Math.floor(durationSec % 60);
+        const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        const peakDb = this.peakAbs > 0.00001
+            ? `${Math.round(20 * Math.log10(this.peakAbs))} dBFS`
+            : '-∞ dBFS';
+
+        if (live) {
+            return `🔴 Aufnahme läuft: ${timeStr} (${Math.round(this.sampleRate / 1000)} kHz · Peak ${peakDb})`;
+        }
+        const sizeKb = this.wavBlob ? Math.round(this.wavBlob.size / 1024) : 0;
+        return `✅ Bereit: ${timeStr} · ${this.sampleRate} Hz · Peak ${peakDb} · ${sizeKb} KB`;
+    }
+
+    encodeWav(chunks, totalSamples, sampleRate) {
+        const dataByteLength = totalSamples * 2;
+        const buffer = new ArrayBuffer(44 + dataByteLength);
+        const view = new DataView(buffer);
+
+        const writeString = (offset, str) => {
+            for (let i = 0; i < str.length; i++) {
+                view.setUint8(offset + i, str.charCodeAt(i));
+            }
+        };
+
+        // Standard 16-bit Mono PCM RIFF/WAV Header
+        writeString(0, 'RIFF');
+        view.setUint32(4, 36 + dataByteLength, true);
+        writeString(8, 'WAVE');
+        writeString(12, 'fmt ');
+        view.setUint32(16, 16, true);           // PCM Chunk-Größe
+        view.setUint16(20, 1, true);            // Format: PCM (1)
+        view.setUint16(22, 1, true);            // Kanäle: Mono (1)
+        view.setUint32(24, sampleRate, true);   // Sample Rate
+        view.setUint32(28, sampleRate * 2, true); // Byte Rate (SampleRate * 1 * 16/8)
+        view.setUint16(32, 2, true);            // Block Align (1 * 16/8)
+        view.setUint16(34, 16, true);           // Bits per Sample
+        writeString(36, 'data');
+        view.setUint32(40, dataByteLength, true);
+
+        let offset = 44;
+        for (const chunk of chunks) {
+            for (let i = 0; i < chunk.length; i++) {
+                const clamped = Math.max(-1, Math.min(1, chunk[i]));
+                const pcm16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF;
+                view.setInt16(offset, pcm16, true);
+                offset += 2;
+            }
+        }
+
+        return new Blob([buffer], { type: 'audio/wav' });
+    }
+}

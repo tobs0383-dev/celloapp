@@ -4,6 +4,7 @@ import { FretboardUI } from './fretboardUI.js';
 import { Metronome } from './metronome.js';
 import { MidiRecorder } from './midiRecorder.js';
 import { RawAudioRecorder } from './audioRecorder.js';
+import { FeedbackService } from './feedbackService.js';
 import { UIController } from './uicontroller.js';
 
 class CelloApp {
@@ -21,6 +22,9 @@ class CelloApp {
         this.metronome = new Metronome((beat) => this.ui.updateBeatDots(beat));
         this.recorder = new MidiRecorder();
         this.audioRecorder = new RawAudioRecorder((status) => this.ui.setAudioRecordStatus(status));
+        this.feedbackRecorder = new RawAudioRecorder((status) => this.ui.setFeedbackAudioStatus(status));
+        this.feedbackService = new FeedbackService();
+        this.feedbackPassword = sessionStorage.getItem('cello_feedback_pw') || '';
         this.playingRecordIndex = -1;
 
         this.mode = 'position';
@@ -44,6 +48,7 @@ class CelloApp {
             onChangeAudioInput: async (devId) => {
                 if (this.audioEngine.isRunning) {
                     if (this.audioRecorder.isRecording) this.stopAudioRecording();
+                    if (this.feedbackRecorder.isRecording) this.stopFeedbackRecording();
                     await this.audioEngine.start(devId);
                 }
             },
@@ -65,11 +70,20 @@ class CelloApp {
             onSaveRecordToLibrary: () => this.saveRecordToLibrary(),
             onDownloadRecord: () => this.recorder.downloadMidi('cello_aufnahme.mid'),
             onToggleAudioRecord: () => this.toggleAudioRecording(),
+            onUploadAudioRecord: (note) => this.uploadAudioRecording(note),
             onDownloadAudioRecord: () => this.audioRecorder.downloadWav('cello_ipad_test'),
             onClearAudioRecord: () => {
                 this.audioRecorder.clear();
                 this.ui.setAudioRecordState(false, 'Bereit · nimmt das rohe Mikrofonsignal als .wav auf', null);
             },
+            onOpenFeedback: () => this.openFeedbackModal(),
+            onUnlockFeedback: (pw) => this.unlockFeedback(pw),
+            onToggleFeedbackAudio: () => this.toggleFeedbackRecording(),
+            onClearFeedbackAudio: () => {
+                this.feedbackRecorder.clear();
+                this.ui.setFeedbackAudioState(false, 'Optional: kurzes Audiobeispiel direkt anhängen', null);
+            },
+            onSubmitFeedback: (data) => this.submitFeedback(data),
             onChangeRefFreq: (freq) => this.audioEngine.setReferenceFrequency(freq),
             onChangeMode: (mode) => this.setMode(mode),
             onSelectExercise: (idx) => { if (this.midiHandler.manifest[idx]) this.loadManifestEntry(this.midiHandler.manifest[idx]); },
@@ -106,6 +120,9 @@ class CelloApp {
             if (this.audioRecorder.isRecording) {
                 this.stopAudioRecording();
             }
+            if (this.feedbackRecorder.isRecording) {
+                this.stopFeedbackRecording();
+            }
             this.audioEngine.stop();
             this.ui.setAudioButtonState(false);
             this.ui.resetDisplay();
@@ -115,6 +132,7 @@ class CelloApp {
 
     async toggleAudioRecording() {
         if (!this.audioRecorder.isRecording) {
+            if (this.feedbackRecorder.isRecording) this.stopFeedbackRecording();
             if (!this.audioEngine.isRunning) {
                 await this.toggleAudio('');
             }
@@ -134,6 +152,116 @@ class CelloApp {
             this.ui.setAudioRecordState(false, null, result.url);
         } else {
             this.ui.setAudioRecordState(false, 'Keine Audiodaten aufgezeichnet', null);
+        }
+    }
+
+    collectRecordingContextMeta() {
+        const micMode = document.getElementById('selectMicMode')?.value || 'acoustic';
+        const refFreq = Number(document.getElementById('selectRefFreq')?.value) || 442;
+        const exSelect = document.getElementById('selectExercise');
+        const exercise = exSelect && exSelect.selectedIndex >= 0 ? exSelect.options[exSelect.selectedIndex].textContent : '';
+        return {
+            micProfile: micMode,
+            refFreq,
+            mode: this.mode,
+            exercise
+        };
+    }
+
+    async uploadAudioRecording(note) {
+        this.ui.setAudioRecordUploadBusy(true, '⏳ Sende WAV an PC-Server...');
+        try {
+            const res = await this.audioRecorder.uploadToServer(note, this.collectRecordingContextMeta());
+            this.ui.setAudioRecordUploadBusy(false, `✅ Auf PC gespeichert: ${res.file}`);
+        } catch (err) {
+            this.ui.setAudioRecordUploadBusy(false, `❌ ${err.message}`);
+        }
+    }
+
+    openFeedbackModal() {
+        this.ui.setFeedbackUnlocked(Boolean(this.feedbackPassword));
+        this.ui.setFeedbackLockStatus('');
+        this.ui.setFeedbackSubmitBusy(false, '');
+        this.ui.setFeedbackModalOpen(true);
+    }
+
+    async unlockFeedback(password) {
+        if (!password) {
+            this.ui.setFeedbackLockStatus('Bitte Passwort eingeben.');
+            return;
+        }
+        this.ui.setFeedbackLockStatus('⏳ Prüfe Passwort...', true);
+        try {
+            await this.feedbackService.verifyPassword(password);
+            this.feedbackPassword = password;
+            sessionStorage.setItem('cello_feedback_pw', password);
+            this.ui.setFeedbackLockStatus('', false);
+            this.ui.setFeedbackUnlocked(true);
+        } catch (err) {
+            this.ui.setFeedbackLockStatus(`❌ ${err.message}`, false);
+        }
+    }
+
+    async toggleFeedbackRecording() {
+        if (!this.feedbackRecorder.isRecording) {
+            if (this.audioRecorder.isRecording) this.stopAudioRecording();
+            if (!this.audioEngine.isRunning) {
+                await this.toggleAudio('');
+            }
+            if (!this.audioEngine.isRunning || !this.audioEngine.audioCtx || !this.audioEngine.inputMerger) {
+                return;
+            }
+            this.feedbackRecorder.start(this.audioEngine.audioCtx, this.audioEngine.inputMerger, 30, (result) => {
+                if (result) {
+                    this.ui.setFeedbackAudioState(false, null, result.url);
+                }
+            });
+            this.ui.setFeedbackAudioState(true, '🔴 Audio-Aufnahme läuft (max. 30s)...', null);
+        } else {
+            this.stopFeedbackRecording();
+        }
+    }
+
+    stopFeedbackRecording() {
+        const result = this.feedbackRecorder.stop();
+        if (result) {
+            this.ui.setFeedbackAudioState(false, null, result.url);
+        } else {
+            this.ui.setFeedbackAudioState(false, 'Keine Audiodaten aufgezeichnet', null);
+        }
+    }
+
+    async submitFeedback({ sender, category, message }) {
+        if (this.feedbackRecorder.isRecording) {
+            this.stopFeedbackRecording();
+        }
+        if (!message.trim()) {
+            this.ui.setFeedbackSubmitBusy(false, 'Bitte zuerst eine Nachricht eingeben.');
+            return;
+        }
+
+        this.ui.setFeedbackSubmitBusy(true, '⏳ Sende Feedback...');
+        try {
+            await this.feedbackService.submitFeedback({
+                password: this.feedbackPassword,
+                sender,
+                category,
+                message,
+                wavBlob: this.feedbackRecorder.wavBlob,
+                meta: this.collectRecordingContextMeta()
+            });
+
+            this.feedbackRecorder.clear();
+            this.ui.setFeedbackAudioState(false, 'Optional: kurzes Audiobeispiel direkt anhängen', null);
+            this.ui.setFeedbackSubmitBusy(false, '✅ Vielen Dank! Feedback wurde gesendet.', true);
+        } catch (err) {
+            if (err.message.toLowerCase().includes('passwort')) {
+                this.feedbackPassword = '';
+                sessionStorage.removeItem('cello_feedback_pw');
+                this.ui.setFeedbackUnlocked(false);
+                this.ui.setFeedbackLockStatus(`❌ ${err.message}`);
+            }
+            this.ui.setFeedbackSubmitBusy(false, `❌ ${err.message}`);
         }
     }
 

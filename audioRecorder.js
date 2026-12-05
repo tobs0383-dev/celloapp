@@ -1,3 +1,14 @@
+export async function blobToBase64(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const chunkSize = 0x8000;
+    const parts = new Array();
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        const slice = bytes.subarray(i, i + chunkSize);
+        parts.push(String.fromCharCode(...slice));
+    }
+    return btoa(parts.join(''));
+}
+
 export class RawAudioRecorder {
     constructor(onStatusUpdate = null) {
         this.isRecording = false;
@@ -15,10 +26,12 @@ export class RawAudioRecorder {
         this.wavUrl = null;
         this.timerInterval = null;
         this.startedAt = 0;
+        this.maxDurationSec = 0;
+        this.onAutoStop = null;
         this.onStatusUpdate = onStatusUpdate;
     }
 
-    start(audioCtx, inputNode) {
+    start(audioCtx, inputNode, maxDurationSec = 0, onAutoStop = null) {
         if (this.isRecording || !audioCtx || !inputNode) return;
 
         this.clear();
@@ -30,6 +43,8 @@ export class RawAudioRecorder {
         this.peakAbs = 0;
         this.isRecording = true;
         this.startedAt = performance.now();
+        this.maxDurationSec = maxDurationSec;
+        this.onAutoStop = onAutoStop;
 
         // ScriptProcessorNode funktioniert zuverlässig auf iPadOS Safari, Desktop und in Capacitor
         this.processor = audioCtx.createScriptProcessor(4096, 1, 1);
@@ -55,9 +70,16 @@ export class RawAudioRecorder {
         this.muteGain.connect(audioCtx.destination);
 
         this.timerInterval = setInterval(() => {
-            if (this.onStatusUpdate && this.isRecording) {
+            if (this.isRecording) {
                 const elapsedSec = (performance.now() - this.startedAt) / 1000;
-                this.onStatusUpdate(this.formatStatusText(elapsedSec, true));
+                if (this.maxDurationSec > 0 && elapsedSec >= this.maxDurationSec) {
+                    const result = this.stop();
+                    if (this.onAutoStop) this.onAutoStop(result);
+                    return;
+                }
+                if (this.onStatusUpdate) {
+                    this.onStatusUpdate(this.formatStatusText(elapsedSec, true));
+                }
             }
         }, 250);
 
@@ -146,6 +168,37 @@ export class RawAudioRecorder {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+    }
+
+    async uploadToServer(note = '', extraMeta = {}) {
+        if (!this.wavBlob) {
+            throw new Error('Keine WAV-Aufnahme vorhanden.');
+        }
+
+        const wavBase64 = await blobToBase64(this.wavBlob);
+        const durationSec = this.sampleRate > 0 ? Number((this.totalSamples / this.sampleRate).toFixed(2)) : 0;
+        const payload = {
+            wavBase64,
+            note,
+            meta: {
+                sampleRate: this.sampleRate,
+                durationSec,
+                peakDbfs: this.peakAbs > 0.00001 ? Math.round(20 * Math.log10(this.peakAbs)) : null,
+                userAgent: navigator.userAgent,
+                ...extraMeta
+            }
+        };
+
+        const response = await fetch('./api/save-audio-test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            throw new Error('Kein lokaler Entwicklungs-Server aktiv (bitte server.py im WLAN starten).');
+        }
+        return await response.json();
     }
 
     formatStatusText(durationSec, live) {

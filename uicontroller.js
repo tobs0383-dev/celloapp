@@ -101,6 +101,15 @@ export class UIController {
             btnAudioRecToggle.addEventListener('click', () => this.cb.onToggleAudioRecord());
         }
 
+        const btnAudioRecUpload = document.getElementById('btnAudioRecUpload');
+        const inputAudioRecNote = document.getElementById('inputAudioRecNote');
+        if (btnAudioRecUpload) {
+            btnAudioRecUpload.addEventListener('click', () => {
+                const note = inputAudioRecNote ? inputAudioRecNote.value.trim() : '';
+                this.cb.onUploadAudioRecord(note);
+            });
+        }
+
         const btnAudioRecDownload = document.getElementById('btnAudioRecDownload');
         if (btnAudioRecDownload) {
             btnAudioRecDownload.addEventListener('click', () => this.cb.onDownloadAudioRecord());
@@ -109,6 +118,50 @@ export class UIController {
         const btnAudioRecClear = document.getElementById('btnAudioRecClear');
         if (btnAudioRecClear) {
             btnAudioRecClear.addEventListener('click', () => this.cb.onClearAudioRecord());
+        }
+
+        const btnOpenFeedback = document.getElementById('btnOpenFeedback');
+        const btnCloseFeedback = document.getElementById('btnCloseFeedback');
+        const feedbackModal = document.getElementById('feedbackModal');
+        if (btnOpenFeedback) {
+            btnOpenFeedback.addEventListener('click', () => this.cb.onOpenFeedback());
+        }
+        if (btnCloseFeedback) {
+            btnCloseFeedback.addEventListener('click', () => this.setFeedbackModalOpen(false));
+        }
+        if (feedbackModal) {
+            feedbackModal.addEventListener('click', (e) => {
+                if (e.target === feedbackModal) this.setFeedbackModalOpen(false);
+            });
+        }
+
+        const btnUnlockFeedback = document.getElementById('btnUnlockFeedback');
+        const inputFeedbackPassword = document.getElementById('inputFeedbackPassword');
+        if (btnUnlockFeedback && inputFeedbackPassword) {
+            btnUnlockFeedback.addEventListener('click', () => this.cb.onUnlockFeedback(inputFeedbackPassword.value));
+            inputFeedbackPassword.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') this.cb.onUnlockFeedback(inputFeedbackPassword.value);
+            });
+        }
+
+        const btnFeedbackAudioToggle = document.getElementById('btnFeedbackAudioToggle');
+        if (btnFeedbackAudioToggle) {
+            btnFeedbackAudioToggle.addEventListener('click', () => this.cb.onToggleFeedbackAudio());
+        }
+
+        const btnFeedbackAudioClear = document.getElementById('btnFeedbackAudioClear');
+        if (btnFeedbackAudioClear) {
+            btnFeedbackAudioClear.addEventListener('click', () => this.cb.onClearFeedbackAudio());
+        }
+
+        const btnSubmitFeedback = document.getElementById('btnSubmitFeedback');
+        if (btnSubmitFeedback) {
+            btnSubmitFeedback.addEventListener('click', () => {
+                const sender = document.getElementById('inputFeedbackSender')?.value || '';
+                const category = document.getElementById('selectFeedbackCategory')?.value || 'Feedback';
+                const message = document.getElementById('inputFeedbackMessage')?.value || '';
+                this.cb.onSubmitFeedback({ sender, category, message });
+            });
         }
 
         document.getElementById('selectRefFreq').addEventListener('change', (e) => {
@@ -162,6 +215,8 @@ export class UIController {
         const btn = document.getElementById('btnAudioRecToggle');
         const statusEl = document.getElementById('audioRecStatus');
         const player = document.getElementById('audioRecPlayer');
+        const noteInput = document.getElementById('inputAudioRecNote');
+        const btnUpload = document.getElementById('btnAudioRecUpload');
         const btnDownload = document.getElementById('btnAudioRecDownload');
         const btnClear = document.getElementById('btnAudioRecClear');
 
@@ -186,13 +241,87 @@ export class UIController {
                 player.classList.add('hidden');
             }
         }
+        if (noteInput) noteInput.classList.toggle('hidden', !wavUrl);
+        if (btnUpload) btnUpload.classList.toggle('hidden', !wavUrl);
         if (btnDownload) btnDownload.classList.toggle('hidden', !wavUrl);
         if (btnClear) btnClear.classList.toggle('hidden', !wavUrl);
+    }
+
+    setAudioRecordUploadBusy(isBusy, statusText = null) {
+        const btnUpload = document.getElementById('btnAudioRecUpload');
+        if (btnUpload) {
+            btnUpload.disabled = isBusy;
+            btnUpload.textContent = isBusy ? '⏳ Sende...' : '📤 An PC senden';
+        }
+        if (statusText) this.setAudioRecordStatus(statusText);
     }
 
     setAudioRecordStatus(statusText) {
         const statusEl = document.getElementById('audioRecStatus');
         if (statusEl && statusText) statusEl.textContent = statusText;
+    }
+
+    setFeedbackModalOpen(isOpen) {
+        const modal = document.getElementById('feedbackModal');
+        if (modal) modal.classList.toggle('hidden', !isOpen);
+    }
+
+    setFeedbackUnlocked(unlocked) {
+        const lockView = document.getElementById('feedbackLockView');
+        const formView = document.getElementById('feedbackFormView');
+        if (lockView) lockView.classList.toggle('hidden', unlocked);
+        if (formView) formView.classList.toggle('hidden', !unlocked);
+    }
+
+    setFeedbackLockStatus(text, isBusy = false) {
+        const el = document.getElementById('feedbackLockStatus');
+        const btn = document.getElementById('btnUnlockFeedback');
+        if (el && text !== null) el.textContent = text;
+        if (btn) btn.disabled = isBusy;
+    }
+
+    setFeedbackAudioState(isRecording, statusText = null, wavUrl = null) {
+        const btn = document.getElementById('btnFeedbackAudioToggle');
+        const statusEl = document.getElementById('feedbackAudioStatus');
+        const player = document.getElementById('feedbackAudioPlayer');
+        const btnClear = document.getElementById('btnFeedbackAudioClear');
+
+        if (btn) {
+            btn.textContent = isRecording ? '⏹ Aufnahme stoppen' : '⏺ Audio aufnehmen (max. 30s)';
+            btn.classList.toggle('recording', isRecording);
+        }
+        if (statusEl && statusText !== null) statusEl.textContent = statusText;
+        if (player) {
+            if (wavUrl) {
+                player.src = wavUrl;
+                player.classList.remove('hidden');
+            } else {
+                player.pause();
+                player.removeAttribute('src');
+                player.load();
+                player.classList.add('hidden');
+            }
+        }
+        if (btnClear) btnClear.classList.toggle('hidden', !wavUrl);
+    }
+
+    setFeedbackAudioStatus(text) {
+        const el = document.getElementById('feedbackAudioStatus');
+        if (el && text) el.textContent = text;
+    }
+
+    setFeedbackSubmitBusy(isBusy, statusText = null, clearMessage = false) {
+        const btn = document.getElementById('btnSubmitFeedback');
+        const statusEl = document.getElementById('feedbackSubmitStatus');
+        if (btn) {
+            btn.disabled = isBusy;
+            btn.textContent = isBusy ? '⏳ Sende...' : '📨 Feedback absenden';
+        }
+        if (statusEl && statusText !== null) statusEl.textContent = statusText;
+        if (clearMessage) {
+            const msgEl = document.getElementById('inputFeedbackMessage');
+            if (msgEl) msgEl.value = '';
+        }
     }
     populateAudioDevices(devices) {
         const select = document.getElementById('selectAudioInput');

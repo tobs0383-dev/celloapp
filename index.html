@@ -69,6 +69,7 @@
             <label for="midiUpload" class="btn-secondary">📂 .mid</label>
             <input type="file" id="midiUpload" accept=".mid,.midi" hidden>
             <button id="btnToggleAudioRecPanel" class="btn-secondary" title="Roh-Audio für Tonerkennungs-Analyse aufnehmen (.wav)">🎙️ Audio-Test</button>
+            <button id="btnOpenFeedback" class="btn-secondary" title="Geschütztes Tester-Feedback & Audio einsenden">💬 Feedback</button>
         </div>
     </header>
 
@@ -90,7 +91,9 @@
             </div>
             <div class="audio-rec-actions">
                 <audio id="audioRecPlayer" class="hidden" controls></audio>
-                <button id="btnAudioRecDownload" class="btn-primary hidden" title="Als unkomprimierte .wav-Datei herunterladen">⬇ .wav</button>
+                <input type="text" id="inputAudioRecNote" class="audio-rec-note hidden" placeholder="Notiz (z. B. iPad C-Saite)" maxlength="60">
+                <button id="btnAudioRecUpload" class="btn-primary hidden" title="Aufnahme direkt an server.py auf dem PC senden">📤 An PC senden</button>
+                <button id="btnAudioRecDownload" class="btn-secondary hidden" title="Als unkomprimierte .wav-Datei herunterladen">⬇ .wav</button>
                 <button id="btnAudioRecClear" class="btn-secondary hidden" title="Aufnahme verwerfen">🗑</button>
             </div>
         </section>
@@ -114,6 +117,53 @@
             <canvas id="sheetCanvas" width="800" height="160"></canvas>
         </section>
     </main>
+
+    <div class="modal-overlay hidden" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="feedbackModalTitle">💬 Tester-Feedback</h2>
+                <button id="btnCloseFeedback" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div id="feedbackLockView" class="feedback-section">
+                <p class="feedback-hint">Geschützter Tester-Bereich. Bitte Zugangspasswort eingeben:</p>
+                <div class="feedback-lock-row">
+                    <input type="password" id="inputFeedbackPassword" placeholder="Passwort" autocomplete="off">
+                    <button id="btnUnlockFeedback" class="btn-primary">🔓 Freischalten</button>
+                </div>
+                <div id="feedbackLockStatus" class="feedback-status"></div>
+            </div>
+
+            <div id="feedbackFormView" class="feedback-section hidden">
+                <div class="feedback-row">
+                    <input type="text" id="inputFeedbackSender" placeholder="Name / Gerät (z. B. Anna · iPad)" maxlength="60">
+                    <select id="selectFeedbackCategory" title="Kategorie">
+                        <option value="Tonerkennung">Tonerkennung</option>
+                        <option value="Bedienung / UI">Bedienung / UI</option>
+                        <option value="Wunsch / Idee">Wunsch / Idee</option>
+                        <option value="Fehler / Bug">Fehler / Bug</option>
+                    </select>
+                </div>
+                <textarea id="inputFeedbackMessage" rows="4" maxlength="5000" placeholder="Was lief gut, was hakt? Bei welcher Saite oder welchem Ton?"></textarea>
+
+                <div class="feedback-audio-box">
+                    <div class="feedback-audio-controls">
+                        <button id="btnFeedbackAudioToggle" class="btn-record">⏺ Audio aufnehmen (max. 30s)</button>
+                        <span id="feedbackAudioStatus" class="feedback-audio-status">Optional: kurzes Audiobeispiel direkt anhängen</span>
+                    </div>
+                    <div class="feedback-audio-preview">
+                        <audio id="feedbackAudioPlayer" class="hidden" controls></audio>
+                        <button id="btnFeedbackAudioClear" class="btn-secondary hidden" title="Audio-Anhang entfernen">🗑 Entfernen</button>
+                    </div>
+                </div>
+
+                <div class="feedback-footer">
+                    <span id="feedbackSubmitStatus" class="feedback-status"></span>
+                    <button id="btnSubmitFeedback" class="btn-primary">📨 Feedback absenden</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script>
         if ('serviceWorker' in navigator) {

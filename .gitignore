@@ -1,0 +1,7 @@
+test_recordings/
+feedback/
+feedback_secret.json
+*.wav
+__pycache__/
+
+

@@ -14,7 +14,7 @@ export class CelloAudioEngine {
         this.mode = 'position';
 
         // Optimiert für akustisches Cello auf dem Notenständer (iPad/iPhone)
-        this.micGain = 2.5;         // 2.5x Vorverstärkung für eingebaute Mikrofone
+        this.micGain = 3;         // 3x Vorverstärkung für eingebaute Mikrofone
         this.rmsThreshold = 0.0025; // Deutlich empfindlicher für leise/entfernte Töne
         this.yinThreshold = 0.30;   // Toleranter gegenüber Raumhall beim akustischen Cello
 

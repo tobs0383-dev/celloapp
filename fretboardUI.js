@@ -29,6 +29,13 @@ export class FretboardUI {
         this.currentPosition = 1;
         this.minFret = 1;
         this.maxFret = 6;
+        this.goodCents = 12;
+        this.warnCents = 25;
+    }
+
+    setCentTolerance(good = 12, warn = 25) {
+        this.goodCents = Math.max(5, Number(good) || 12);
+        this.warnCents = Math.max(this.goodCents + 5, Number(warn) || 25);
     }
 
     setPositionContext(posNum = 1, minFret = 1, maxFret = 6) {
@@ -269,7 +276,7 @@ export class FretboardUI {
         const absCents = Math.abs(cents);
         const hasBaseDot = (detectedMidi === targetMidi) || allowedPool.includes(detectedMidi);
 
-        if (absCents <= 12) {
+        if (absCents <= this.goodCents) {
             // Sauber getroffen: grüner Leuchtring ohne den Zielpunkt zu verdecken
             ctx.save();
             ctx.beginPath();
@@ -284,7 +291,7 @@ export class FretboardUI {
         }
 
         const isSharp = cents > 0; // > = zu hoch, < = zu tief
-        const isSlightlyOff = absCents <= 25;
+        const isSlightlyOff = absCents <= this.warnCents;
         const rawOffset = Math.max(-24, Math.min(24, (cents / 50) * (fretStep * 0.48)));
         const offsetPx = hasBaseDot
             ? (isSharp ? 1 : -1) * Math.max(17, Math.min(26, Math.abs(rawOffset)))
@@ -463,10 +470,12 @@ export class FretboardUI {
     }
 
     getIntonationColor(cents) {
-        if (cents < -25) return '#38bdf8';
-        if (cents < -12) return '#60a5fa';
-        if (cents <= 12) return '#10b981';
-        if (cents <= 25) return '#f59e0b';
+        const g = this.goodCents || 12;
+        const w = this.warnCents || 25;
+        if (cents < -w) return '#38bdf8';
+        if (cents < -g) return '#60a5fa';
+        if (cents <= g) return '#10b981';
+        if (cents <= w) return '#f59e0b';
         return '#ef4444';
     }
 
@@ -561,7 +570,7 @@ export class FretboardUI {
                 ctx.textAlign = 'center';
                 ctx.fillText(this.midiHandler.midiToNoteName(item.midi), noteX, labelY);
 
-                const centsText = Math.abs(avgCents) <= 12 ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
+                const centsText = Math.abs(avgCents) <= this.goodCents ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
                 ctx.font = '10px sans-serif';
                 ctx.fillText(centsText, noteX, labelY + 11);
 
@@ -650,7 +659,7 @@ export class FretboardUI {
                     ctx.textAlign = 'center';
                     ctx.fillText(this.midiHandler.midiToNoteName(midi), noteX, labelY);
 
-                    const centsText = Math.abs(avgCents) <= 12 ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
+                    const centsText = Math.abs(avgCents) <= this.goodCents ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
                     ctx.font = '10px sans-serif';
                     ctx.fillText(centsText, noteX, labelY + 12);
                 }
@@ -1066,7 +1075,7 @@ export class FretboardUI {
                 if (hasAvgCents) {
                     const avgCents = Math.round(item.avgCents);
                     const noteScore = Math.round(Math.max(0, Math.min(100, 100 - Math.abs(avgCents) * 2)));
-                    const centsText = Math.abs(avgCents) <= 12
+                    const centsText = Math.abs(avgCents) <= this.goodCents
                         ? `✓ ${noteScore}P`
                         : `${avgCents > 0 ? '+' : ''}${avgCents}c (${noteScore}P)`;
                     ctx.font = '10px sans-serif';
@@ -1572,7 +1581,7 @@ export class FretboardUI {
                 ctx.fillText(label, noteX, labelY);
 
                 if (isEval) {
-                    const centsText = Math.abs(avgCents) <= 12 ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
+                    const centsText = Math.abs(avgCents) <= this.goodCents ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
                     ctx.font = '10px sans-serif';
                     ctx.fillText(centsText, noteX, labelY + 12);
                 }
@@ -1755,7 +1764,7 @@ export class FretboardUI {
             const cx = kr.x + kr.w / 2;
             const cy = kr.isBlack ? (kr.y + kr.h * 0.45) : (kr.y + kr.h * 0.72);
             const absCents = Math.abs(cents);
-            if (absCents <= 12) {
+            if (absCents <= this.goodCents) {
                 ctx.save();
                 ctx.beginPath();
                 ctx.arc(cx, cy, Math.min(16, kr.w * 0.42), 0, Math.PI * 2);
@@ -1767,7 +1776,7 @@ export class FretboardUI {
                 ctx.restore();
             } else {
                 const isSharp = cents > 0;
-                const isSlightlyOff = absCents <= 25;
+                const isSlightlyOff = absCents <= this.warnCents;
                 const cw = isSlightlyOff ? 6 : 7.5;
                 const ch = isSlightlyOff ? 7 : 9;
                 ctx.save();
@@ -1935,7 +1944,7 @@ export class FretboardUI {
                 ctx.fillText(label, noteX, labelY);
 
                 if (isEval) {
-                    const centsText = Math.abs(avgCents) <= 12 ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
+                    const centsText = Math.abs(avgCents) <= this.goodCents ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
                     ctx.font = '10px sans-serif';
                     ctx.fillText(centsText, noteX, labelY + 12);
                 }

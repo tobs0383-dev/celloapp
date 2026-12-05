@@ -4,7 +4,16 @@ import { ProfileStore } from './profileStore.js';
 export class UIController {
     constructor(callbacks) {
         this.cb = callbacks;
+        this.goodCents = 12;
+        this.warnCents = 25;
+        this.relaxedIntonation = false;
         this.bindEvents();
+    }
+
+    setCentTolerance({ good = 12, warn = 25, relaxed = false } = {}) {
+        this.goodCents = Math.max(5, Number(good) || 12);
+        this.warnCents = Math.max(this.goodCents + 5, Number(warn) || 25);
+        this.relaxedIntonation = Boolean(relaxed);
     }
 
     bindEvents() {
@@ -1164,7 +1173,7 @@ export class UIController {
             const indicator = document.querySelector(`[data-string-indicator="${m}"]`);
             const statusEl = document.querySelector(`[data-string-status="${m}"]`);
             const isActive = (detectedMidi === m);
-            const isTunedNow = isActive && Math.abs(cents) <= 12;
+            const isTunedNow = isActive && Math.abs(cents) <= (this.goodCents || 12);
             const isEverTuned = Boolean(tunedMap[m]);
 
             if (card) {
@@ -1176,7 +1185,7 @@ export class UIController {
                 if (isActive) {
                     const clamped = Math.max(-50, Math.min(50, cents));
                     indicator.style.left = `${50 + clamped}%`;
-                    indicator.style.backgroundColor = isTunedNow ? '#10b981' : (Math.abs(cents) <= 25 ? '#f59e0b' : '#ef4444');
+                    indicator.style.backgroundColor = isTunedNow ? '#10b981' : (Math.abs(cents) <= (this.warnCents || 25) ? '#f59e0b' : '#ef4444');
                 }
             }
             if (statusEl) {
@@ -1794,9 +1803,11 @@ export class UIController {
         }
 
         const absCents = Math.abs(cents);
-        if (absCents <= 12) {
+        if (absCents <= this.goodCents) {
             tunerDisplay.classList.add('in-tune');
-            centsEl.textContent = `Sauber (${cents >= 0 ? '+' : ''}${cents} Cent)`;
+            centsEl.textContent = this.relaxedIntonation
+                ? '✓ Ton getroffen'
+                : `Sauber (${cents >= 0 ? '+' : ''}${cents} Cent)`;
             centsEl.style.color = 'var(--color-good)';
             arrowLeft.style.color = 'var(--color-good)';
             arrowRight.style.color = 'var(--color-good)';
@@ -1804,7 +1815,7 @@ export class UIController {
             arrowRight.style.transform = 'scale(1.1)';
         } else {
             tunerDisplay.classList.remove('in-tune');
-            const color = absCents <= 25 ? 'var(--color-warn)' : 'var(--color-bad)';
+            const color = absCents <= this.warnCents ? 'var(--color-warn)' : 'var(--color-bad)';
             centsEl.style.color = color;
 
             if (cents < 0) {

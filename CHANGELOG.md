@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.22.1] – 2026-12-06
+### Verbessert
+- **Schnellere Tonerkennung & großzügiger Ton-Spielraum für Klavier und Gitarre:**
+  - **Geschwindigkeit vor Cent-Feinmessung (`audioEngine.js`, `app.js`):** Erkennungs-Intervall für **🎹 Klavier** und **🎸 Gitarre** auf `18 ms` (~55 Hz) beschleunigt, YIN-Analysefenster im Melodie-Speed-Modus verkleinert (`winSize <= 1024`, `sampleStep = 3`), `historySize = 2` und `requiredHoldFrames = 2` (~36 ms Ansprechzeit).
+  - **Sinnvolle Spielräume statt enger ±12-Cent-Grenze (`app.js`, `fretboardUI.js`, `uicontroller.js`):** Akzeptiert gespielte Töne auf der **🎸 Gitarre** bis **`±40 Cent`** (Warnbereich `±65c`) und am **🎹 Klavier** bis **`±45 Cent`** (Warnbereich `±70c`) direkt grün mit **„✓ Ton getroffen“**, inklusive fairerer Punktbewertung (während Cello präzise bei `±12 Cent` und Gitarren-Tuner beim Stimmen bei `±15 Cent` bleiben).
+
 ## [1.22.0] – 2026-12-05
 ### Verbessert
 - **Instrumenten-optimierte Tonerkennung & weitere Performance-Fixes (`audioEngine.js`):**

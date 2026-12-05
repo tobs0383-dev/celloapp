@@ -857,11 +857,35 @@ class CelloApp {
         });
     }
 
+    getToleranceForCurrentContext() {
+        if (this.mode === 'tuner') {
+            if (this.playedInstrument === 'guitar') {
+                return { good: 15, warn: 30, relaxed: false };
+            }
+            return { good: 12, warn: 25, relaxed: false };
+        }
+        if (this.playedInstrument === 'piano') {
+            return { good: 45, warn: 70, relaxed: true };
+        }
+        if (this.playedInstrument === 'guitar') {
+            return { good: 40, warn: 65, relaxed: true };
+        }
+        return { good: 12, warn: 25, relaxed: false };
+    }
+
+    syncToleranceContext() {
+        const tol = this.getToleranceForCurrentContext();
+        this.fretUI.setCentTolerance(tol.good, tol.warn);
+        this.ui.setCentTolerance(tol);
+        return tol;
+    }
+
     applyInstrumentSetup(instrument = 'cello', { skipRoute = false } = {}) {
         this.playedInstrument = instrument;
         this.audioEngine.setInstrumentType(instrument);
-        this.requiredHoldFrames = (instrument === 'guitar' || instrument === 'piano') ? 3 : 5;
-        this.requiredSilenceFrames = (instrument === 'guitar' || instrument === 'piano') ? 3 : 4;
+        this.requiredHoldFrames = (instrument === 'guitar' || instrument === 'piano') ? 2 : 5;
+        this.requiredSilenceFrames = (instrument === 'guitar' || instrument === 'piano') ? 2 : 4;
+        this.syncToleranceContext();
         this.tunerTunedStrings = {};
         this.ui.renderTunerStrings(instrument, this.audioEngine.referenceA4);
         this.melodyViewMode = instrument;
@@ -2456,7 +2480,11 @@ class CelloApp {
         const totalAbs = valid.reduce((sum, item) => sum + item.avgAbsCents, 0);
         const avgAbsCents = totalAbs / valid.length;
         const avgPercent = Number(avgAbsCents.toFixed(1));
-        const score = ProfileStore.computeScore(avgAbsCents);
+        const tol = this.getToleranceForCurrentContext();
+        const effectiveAbsCents = tol.relaxed
+            ? Math.max(0, avgAbsCents - Math.round(tol.good * 0.45))
+            : avgAbsCents;
+        const score = ProfileStore.computeScore(effectiveAbsCents);
         const stars = ProfileStore.scoreToStars(score);
 
         let fluencyText = null;
@@ -2626,6 +2654,7 @@ class CelloApp {
             this.refreshTeacherDashboard();
         }
         this.resetPlayState();
+        this.syncToleranceContext();
         this.syncClapSuppression();
         this.ui.updateModeLayout(newMode);
         this.ui.updateDeviceModeUI(this.deviceMode, newMode);
@@ -3569,7 +3598,8 @@ class CelloApp {
             this.pitchCurve.pushSample(midi, shownCents, nowMs);
         }
         const noteStr = this.midiHandler.midiToNoteName(midi);
-        const isGood = Math.abs(cents) <= 12;
+        const tol = this.getToleranceForCurrentContext();
+        const isGood = Math.abs(cents) <= tol.good;
 
         if (this.metronome.isRunning) {
             this.metronomeLastSoundMs = nowMs;

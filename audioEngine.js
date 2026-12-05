@@ -330,16 +330,19 @@ export class CelloAudioEngine {
         if (instrument === 'guitar') {
             hpFreq = 65;
             lpFreq = 2200;
-            this.yinThreshold = 0.26;
-            this.historySize = 3;
+            this.detectIntervalMs = 18; // ~55 Hz für schnelle Zupf-Ansprache
+            this.yinThreshold = 0.30;
+            this.historySize = 2;
             this.subharmonicTolerance = 2.2;
         } else if (instrument === 'piano') {
             hpFreq = 45;
             lpFreq = 3200;
-            this.yinThreshold = 0.24;
-            this.historySize = 3;
+            this.detectIntervalMs = 18; // ~55 Hz für schnelle Tasten-Ansprache
+            this.yinThreshold = 0.29;
+            this.historySize = 2;
             this.subharmonicTolerance = 2.0;
         } else {
+            this.detectIntervalMs = 32; // ~31 Hz für ruhige Intonations-Analyse
             this.yinThreshold = 0.28;
             this.historySize = 4;
             this.subharmonicTolerance = 2.5;
@@ -762,10 +765,13 @@ export class CelloAudioEngine {
             maxFreq = Math.min(3600, this.midiToFreq(highestMidi + 2.0));
         }
 
+        const isSpeedMode = (this.instrumentType === 'guitar' || this.instrumentType === 'piano') && this.mode === 'melody';
         const minTau = Math.max(2, Math.floor(sampleRate / maxFreq));
         const maxTau = Math.min(Math.floor(SIZE / 2), this.yinDiffBuffer.length - 1, Math.ceil(sampleRate / minFreq));
-        const winSize = Math.min(1536, SIZE - maxTau);
-        const sampleStep = sampleRate >= 32000 ? 2 : 1;
+        const winSize = Math.min(isSpeedMode ? 1024 : 1536, SIZE - maxTau);
+        const sampleStep = isSpeedMode
+            ? (sampleRate >= 32000 ? 3 : 2)
+            : (sampleRate >= 32000 ? 2 : 1);
 
         const diff = this.yinDiffBuffer;
         let runningSum = 0;

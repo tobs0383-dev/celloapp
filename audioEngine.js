@@ -205,6 +205,8 @@ export class CelloAudioEngine {
         this.displayCentBuffer = new Array();
         this.isCalibratingNoise = false;
         this.calibrationRmsSamples = new Array();
+        this.isCapturingGainSamples = false;
+        this.gainSampleRecords = new Array();
         this.gradualToneNodes = null;
     }
 
@@ -213,10 +215,75 @@ export class CelloAudioEngine {
     }
 
     setMicGain(gainValue) {
-        this.micGain = Number(gainValue) || 1.0;
+        this.micGain = Math.max(0.5, Math.min(15.0, Number(gainValue) || 1.0));
         if (this.gainNode && this.audioCtx) {
             this.gainNode.gain.setValueAtTime(this.micGain, this.audioCtx.currentTime);
         }
+    }
+
+    captureAudioSampleWindow(durationMs = 2500, onTick = null) {
+        return new Promise((resolve) => {
+            this.gainSampleRecords = new Array();
+            this.isCapturingGainSamples = true;
+            const started = performance.now();
+            const tickId = onTick ? setInterval(() => {
+                const frac = Math.min(1, (performance.now() - started) / Math.max(1, durationMs));
+                onTick(Math.round(frac * 100));
+            }, 100) : null;
+
+            setTimeout(() => {
+                if (tickId) clearInterval(tickId);
+                this.isCapturingGainSamples = false;
+                const records = this.gainSampleRecords.slice();
+                this.gainSampleRecords = new Array();
+                if (onTick) onTick(100);
+                resolve(records);
+            }, durationMs);
+        });
+    }
+
+    computeOptimalGain(playRecords = new Array(), quietRecords = new Array()) {
+        const playRms = playRecords.map(r => r.rawRms).filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+        const playPeaks = playRecords.map(r => r.rawPeak).filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+        const quietRms = quietRecords.map(r => r.rawRms).filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+
+        const activePlay = playRms.filter(v => v > 0.0003);
+        const usedPlay = activePlay.length >= 4 ? activePlay : playRms;
+
+        if (usedPlay.length === 0) {
+            return { optimalGain: 5.0, recommendedThreshold: 0.0065, weakSignal: true, playPostRms: 0, noisePostRms: 0 };
+        }
+
+        const p85Play = usedPlay[Math.min(usedPlay.length - 1, Math.floor(usedPlay.length * 0.85))];
+        const p95Peak = playPeaks.length > 0
+            ? playPeaks[Math.min(playPeaks.length - 1, Math.floor(playPeaks.length * 0.95))]
+            : (p85Play * 2.5);
+
+        const weakSignal = p85Play < 0.0006;
+        let idealGain = weakSignal ? 8.0 : (0.155 / p85Play);
+        if (p95Peak > 0.002) {
+            const peakCap = 0.78 / p95Peak;
+            idealGain = Math.min(idealGain, Math.max(1.0, peakCap));
+        }
+        const optimalGain = Math.max(1.0, Math.min(12.0, Math.round(idealGain * 2) / 2));
+
+        const p95QuietRaw = quietRms.length > 0
+            ? quietRms[Math.min(quietRms.length - 1, Math.floor(quietRms.length * 0.95))]
+            : (p85Play * 0.12);
+
+        const playPostRms = p85Play * optimalGain;
+        const noisePostRms = p95QuietRaw * optimalGain;
+        const rawThresh = Math.max(0.0045, noisePostRms * 1.45);
+        const maxSafeThresh = playPostRms > 0.02 ? playPostRms * 0.42 : 0.08;
+        const recommendedThreshold = Math.max(0.0045, Math.min(0.08, Number(Math.min(rawThresh, maxSafeThresh).toFixed(4))));
+
+        return {
+            optimalGain,
+            recommendedThreshold,
+            weakSignal,
+            playPostRms: Number(playPostRms.toFixed(4)),
+            noisePostRms: Number(noisePostRms.toFixed(4))
+        };
     }
     
     setNoiseGate(scale) {
@@ -583,13 +650,21 @@ export class CelloAudioEngine {
     analyzePitch(buf, sampleRate) {
         const SIZE = buf.length;
         let rms = 0;
+        let peak = 0;
         for (let i = 0; i < SIZE; i++) {
-            rms += buf[i] * buf[i];
+            const s = buf[i];
+            rms += s * s;
+            const abs = s < 0 ? -s : s;
+            if (abs > peak) peak = abs;
         }
         rms = Math.sqrt(rms / SIZE);
 
         if (this.isCalibratingNoise) {
             this.calibrationRmsSamples.push(rms);
+        }
+        if (this.isCapturingGainSamples) {
+            const g = Math.max(0.1, this.micGain || 1.0);
+            this.gainSampleRecords.push({ rawRms: rms / g, rawPeak: peak / g });
         }
 
         if (this.onLevelUpdate) {

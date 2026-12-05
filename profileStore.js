@@ -3,6 +3,7 @@ const LEGACY_PROGRESS_KEY = 'cello_melody_progress_v1';
 const DEVICE_MODE_KEY = 'cello_device_mode_v1';
 const INSTRUMENT_KEY = 'cello_played_instrument_v1';
 const KEEP_AWAKE_KEY = 'cello_keep_awake_v1';
+const GAIN_CONFIG_KEY = 'cello_gain_config_v1';
 
 export class ProfileStore {
     constructor() {
@@ -83,6 +84,45 @@ export class ProfileStore {
             localStorage.setItem(KEEP_AWAKE_KEY, val);
         } catch (_) {}
         return Boolean(enabled);
+    }
+
+    hasGainConfig() {
+        try {
+            return Boolean(localStorage.getItem(GAIN_CONFIG_KEY));
+        } catch (_) {
+            return false;
+        }
+    }
+
+    getGainConfig() {
+        try {
+            const raw = localStorage.getItem(GAIN_CONFIG_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    return {
+                        mode: parsed.mode === 'fixed' ? 'fixed' : 'auto',
+                        gain: Math.max(0.5, Math.min(15.0, Number(parsed.gain) || 3.0)),
+                        baseRmsThreshold: parsed.baseRmsThreshold ? Number(parsed.baseRmsThreshold) : null,
+                        calibratedAt: Number(parsed.calibratedAt) || 0
+                    };
+                }
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    setGainConfig({ mode = 'auto', gain = 3.0, baseRmsThreshold = null, calibratedAt = Date.now() } = {}) {
+        const cfg = {
+            mode: mode === 'fixed' ? 'fixed' : 'auto',
+            gain: Math.max(0.5, Math.min(15.0, Number(gain) || 3.0)),
+            baseRmsThreshold: baseRmsThreshold ? Number(baseRmsThreshold) : null,
+            calibratedAt
+        };
+        try {
+            localStorage.setItem(GAIN_CONFIG_KEY, JSON.stringify(cfg));
+        } catch (_) {}
+        return cfg;
     }
 
     loadState() {

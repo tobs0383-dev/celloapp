@@ -127,8 +127,11 @@ class CelloApp {
         this.feedbackService = new FeedbackService();
         this.versionChecker = new VersionChecker({
             currentVersion: APP_VERSION,
-            onStatusChange: (text, state) => this.ui.setVersionInfo(APP_VERSION, text, state)
+            onStatusChange: (text, state) => this.ui.setVersionInfo(APP_VERSION, text, state),
+            onUpdateAvailable: (remoteVersion) => this.handleUpdateAvailable(remoteVersion)
         });
+        this.dismissedUpdateVersion = null;
+        this.latestNotifiedVersion = null;
         this.feedbackPassword = sessionStorage.getItem('cello_feedback_pw') || '';
         this.playingRecordIndex = -1;
         this.playingMelodyIndex = -1;
@@ -178,6 +181,8 @@ class CelloApp {
         this.hitMidi = null;
         this.hitAnimUntil = 0;
         this.lastCelebratedMidi = null;
+        this.autoGainRunning = false;
+        this.autoGainCancelRequested = false;
 
         this.ui = new UIController({
             onToggleAudio: (devId) => this.toggleAudio(devId),
@@ -274,7 +279,11 @@ class CelloApp {
                 if (mode === 'progress') this.viewingProgressProfileId = null;
                 this.setMode(mode);
             },
-            onSelectExercise: (idx) => { if (this.midiHandler.manifest[idx]) this.loadManifestEntry(this.midiHandler.manifest[idx]); },
+            onSelectExercise: (idx) => {
+                if (this.midiHandler.manifest[idx]) {
+                    this.loadManifestEntry(this.midiHandler.manifest[idx], { preserveMode: true });
+                }
+            },
             onUploadMidi: (file) => this.handleMidiUpload(file),
             onToggleHistoryView: () => this.toggleHistoryView(),
             onChangeHistoryRows: (rows) => this.setHistoryRows(rows),
@@ -287,6 +296,7 @@ class CelloApp {
             onCheckVersion: () => this.versionChecker.checkForUpdates(),
             onApplyUpdate: () => this.versionChecker.applyUpdate(),
             onOpenChangelog: () => this.openChangelogModal(),
+            onDismissUpdateToast: () => this.dismissUpdateNotification(),
             onTogglePlayEditor: (bpm) => this.togglePlayEditor(bpm),
             onToggleEditorRecord: (bpm) => this.toggleEditorRecord(bpm),
             onLoadEditorEntry: (idx) => this.loadEditorManifestEntry(idx),
@@ -318,6 +328,10 @@ class CelloApp {
             onToggleKeepAwake: () => this.toggleKeepAwake(),
             onOpenMobileMenu: () => this.openMobileMenu(),
             onOpenProfileModal: () => this.openProfileModal(true),
+            onOpenAutoGain: () => this.openAutoGainModal(),
+            onCancelAutoGain: () => this.closeAutoGainModal(),
+            onRunAutoGain: () => this.runAutoGainCalibration(),
+            onSelectGainPreset: (val) => this.selectGainPreset(val),
             onCloseProfileModal: () => {
                 if (this.profileStore.hasActiveProfile()) {
                     this.ui.setModalOpen('profileModal', false);
@@ -472,6 +486,7 @@ class CelloApp {
         this.keepAwakeEnabled = this.profileStore.getKeepAwake();
         await this.syncWakeLock();
         this.applyInstrumentSetup(this.playedInstrument, { skipRoute: true });
+        this.applySavedOrInstrumentGain();
         this.ui.updateDeviceModeUI(this.deviceMode, this.mode);
         this.syncProfileUI();
         try {
@@ -575,12 +590,273 @@ class CelloApp {
         this.applyInstrumentSetup(clean, { skipRoute: false });
     }
 
+    getEffectiveDefaultGain(instrument = this.playedInstrument) {
+        if (instrument === 'piano') {
+            return { gain: 5.5, baseRmsThreshold: 0.0055 };
+        }
+        return { gain: 3.0, baseRmsThreshold: 0.006 };
+    }
+
+    applySavedOrInstrumentGain() {
+        const hasConfig = this.profileStore.hasGainConfig();
+        const cfg = this.profileStore.getGainConfig();
+        if (hasConfig && cfg && (cfg.mode === 'fixed' || cfg.calibratedAt)) {
+            const gain = Number(cfg.gain) || this.getEffectiveDefaultGain().gain;
+            this.audioEngine.setMicGain(gain);
+            if (Number.isFinite(cfg.baseRmsThreshold) && cfg.baseRmsThreshold > 0) {
+                this.audioEngine.baseRmsThreshold = cfg.baseRmsThreshold;
+            }
+            this.ui.updateGainUI({
+                mode: cfg.mode === 'fixed' ? 'fixed' : 'auto',
+                gain,
+                hasCalibrated: Boolean(cfg.calibratedAt)
+            });
+            return;
+        }
+        const def = this.getEffectiveDefaultGain(this.playedInstrument);
+        this.audioEngine.setMicGain(def.gain);
+        this.audioEngine.baseRmsThreshold = def.baseRmsThreshold;
+        this.ui.updateGainUI({ mode: 'auto', gain: def.gain, hasCalibrated: false });
+    }
+
+    async openAutoGainModal({ autoStart = true } = {}) {
+        const hasConfig = this.profileStore.hasGainConfig();
+        const cfg = this.profileStore.getGainConfig();
+        const def = this.getEffectiveDefaultGain(this.playedInstrument);
+        const currentGain = hasConfig && cfg ? cfg.gain : def.gain;
+        const formattedGain = (Number(currentGain) || def.gain).toFixed(1).replace('.', ',');
+        const instLabel = this.playedInstrument === 'piano'
+            ? 'Klavier'
+            : (this.playedInstrument === 'guitar' ? 'Gitarre' : 'Cello');
+
+        this.applySavedOrInstrumentGain();
+        this.ui.setAutoGainProgress({
+            busy: autoStart,
+            phaseText: autoStart
+                ? '🎹 Einmessung startet … bitte gleich ein paar Töne spielen!'
+                : 'Bereit für Einmessung (ca. 6,5 Sekunden)',
+            progress: 0,
+            resultText: hasConfig && cfg?.calibratedAt
+                ? `Bisherige Kalibrierung: ${formattedGain}× (${cfg.mode === 'fixed' ? 'Fest' : 'Auto-Gain'})`
+                : `Aktueller Standard für ${instLabel}: ${formattedGain}×`,
+            canRetry: !autoStart
+        });
+        this.ui.setModalOpen('autoGainModal', true);
+        if (autoStart) {
+            await this.runAutoGainCalibration();
+        }
+    }
+
+    closeAutoGainModal() {
+        if (this.autoGainRunning) {
+            this.autoGainCancelRequested = true;
+        }
+        if (!this.profileStore.hasGainConfig()) {
+            const def = this.getEffectiveDefaultGain(this.playedInstrument);
+            this.profileStore.setGainConfig({
+                mode: 'auto',
+                gain: def.gain,
+                baseRmsThreshold: def.baseRmsThreshold,
+                calibratedAt: 0
+            });
+            this.ui.updateGainUI({ mode: 'auto', gain: def.gain, hasCalibrated: false });
+        }
+        this.ui.setModalOpen('autoGainModal', false);
+    }
+
+    async runAutoGainCalibration() {
+        if (this.autoGainRunning) return;
+        this.autoGainRunning = true;
+        this.autoGainCancelRequested = false;
+
+        try {
+            if (!this.audioEngine.isRunning) {
+                this.ui.setAutoGainProgress({
+                    busy: true,
+                    phaseText: 'Mikrofon wird gestartet …',
+                    progress: 0.05,
+                    resultText: '',
+                    canRetry: false
+                });
+                const selectInput = document.getElementById('selectAudioInput');
+                if (selectInput && selectInput.options.length <= 1) {
+                    const devices = await this.audioEngine.getAudioInputDevices();
+                    this.ui.populateAudioDevices(devices);
+                }
+                await this.audioEngine.start(selectInput ? selectInput.value : undefined);
+                this.rollingAudio.attach(this.audioEngine.audioCtx, this.audioEngine.inputMerger);
+                this.ui.setAudioButtonState(true);
+                this.syncWakeLock();
+                this.updateBeginnerGuide();
+            }
+
+            if (this.autoGainCancelRequested) return;
+
+            const playMs = 4000;
+            const quietMs = 2500;
+            const playRecords = await this.audioEngine.captureAudioSampleWindow(playMs, (elapsed) => {
+                if (this.autoGainCancelRequested) return;
+                const rem = Math.max(0, Math.ceil((playMs - elapsed) / 1000));
+                const frac = Math.min(1, elapsed / playMs) * 0.6;
+                this.ui.setAutoGainProgress({
+                    busy: true,
+                    phaseText: `🎹 Jetzt ein paar Töne spielen! (noch ${rem} s)`,
+                    progress: frac,
+                    resultText: '',
+                    canRetry: false
+                });
+            });
+
+            if (this.autoGainCancelRequested) return;
+
+            const quietRecords = await this.audioEngine.captureAudioSampleWindow(quietMs, (elapsed) => {
+                if (this.autoGainCancelRequested) return;
+                const rem = Math.max(0, Math.ceil((quietMs - elapsed) / 1000));
+                const frac = 0.6 + Math.min(1, elapsed / quietMs) * 0.4;
+                this.ui.setAutoGainProgress({
+                    busy: true,
+                    phaseText: `🤫 Jetzt kurz ruhig sein – Raumgeräusch wird gemessen (${rem} s)`,
+                    progress: frac,
+                    resultText: '',
+                    canRetry: false
+                });
+            });
+
+            if (this.autoGainCancelRequested) return;
+
+            const result = this.audioEngine.computeOptimalGain(playRecords, quietRecords);
+            this.audioEngine.setMicGain(result.optimalGain);
+            this.audioEngine.baseRmsThreshold = result.recommendedThreshold;
+
+            const saved = this.profileStore.setGainConfig({
+                mode: 'auto',
+                gain: result.optimalGain,
+                baseRmsThreshold: result.recommendedThreshold,
+                calibratedAt: Date.now()
+            });
+            this.ui.updateGainUI({ mode: 'auto', gain: saved.gain, hasCalibrated: true });
+
+            const fmtGain = result.optimalGain.toFixed(1).replace('.', ',');
+            const summaryMsg = result.weakSignal
+                ? `✅ Gain auf ${fmtGain}× erhöht (leises Signal – ggf. Gerät etwas näher platzieren oder wiederholen).`
+                : `✅ Optimaler Gain gespeichert: ${fmtGain}× – Tonerkennung ist jetzt optimal eingestellt.`;
+
+            this.ui.setAutoGainProgress({
+                busy: false,
+                phaseText: '✅ Einmessung abgeschlossen!',
+                progress: 1,
+                resultText: summaryMsg,
+                canRetry: true
+            });
+        } catch (err) {
+            this.ui.setAutoGainProgress({
+                busy: false,
+                phaseText: '⚠️ Einmessung fehlgeschlagen',
+                progress: 0,
+                resultText: `Mikrofon konnte nicht eingemessen werden: ${err.message}`,
+                canRetry: true
+            });
+        } finally {
+            this.autoGainRunning = false;
+            this.autoGainCancelRequested = false;
+        }
+    }
+
+    selectGainPreset(val) {
+        if (this.autoGainRunning) {
+            this.autoGainCancelRequested = true;
+        }
+        if (val === 'auto') {
+            const existing = this.profileStore.getGainConfig();
+            if (existing && existing.calibratedAt) {
+                const gain = Number(existing.gain) || this.getEffectiveDefaultGain().gain;
+                this.audioEngine.setMicGain(gain);
+                if (Number.isFinite(existing.baseRmsThreshold) && existing.baseRmsThreshold > 0) {
+                    this.audioEngine.baseRmsThreshold = existing.baseRmsThreshold;
+                }
+                const saved = this.profileStore.setGainConfig({
+                    ...existing,
+                    mode: 'auto',
+                    gain
+                });
+                this.ui.updateGainUI({ mode: 'auto', gain: saved.gain, hasCalibrated: true });
+                const fmt = saved.gain.toFixed(1).replace('.', ',');
+                this.ui.setAutoGainProgress({
+                    busy: false,
+                    phaseText: `🎯 Auto-Gain aktiv (${fmt}×)`,
+                    progress: 1,
+                    resultText: `Gespeicherte Einmessung aktiv: ${fmt}×`,
+                    canRetry: true
+                });
+                return;
+            }
+            const def = this.getEffectiveDefaultGain(this.playedInstrument);
+            this.audioEngine.setMicGain(def.gain);
+            this.audioEngine.baseRmsThreshold = def.baseRmsThreshold;
+            this.profileStore.setGainConfig({
+                mode: 'auto',
+                gain: def.gain,
+                baseRmsThreshold: def.baseRmsThreshold,
+                calibratedAt: 0
+            });
+            this.ui.updateGainUI({ mode: 'auto', gain: def.gain, hasCalibrated: false });
+            const fmtDef = def.gain.toFixed(1).replace('.', ',');
+            this.ui.setAutoGainProgress({
+                busy: false,
+                phaseText: `🎯 Auto-Standard aktiv (${fmtDef}×)`,
+                progress: 0,
+                resultText: 'Tippe auf „🔄 Wiederholen“, um neu einzumessen.',
+                canRetry: true
+            });
+            return;
+        }
+
+        const numericGain = Math.max(0.5, Math.min(15.0, parseFloat(val) || 3.0));
+        const existing = this.profileStore.getGainConfig();
+        const threshold = (existing && Number.isFinite(existing.baseRmsThreshold) && existing.baseRmsThreshold > 0)
+            ? existing.baseRmsThreshold
+            : this.getEffectiveDefaultGain(this.playedInstrument).baseRmsThreshold;
+
+        this.audioEngine.setMicGain(numericGain);
+        this.audioEngine.baseRmsThreshold = threshold;
+        this.profileStore.setGainConfig({
+            mode: 'fixed',
+            gain: numericGain,
+            baseRmsThreshold: threshold,
+            calibratedAt: existing?.calibratedAt || 0
+        });
+        this.ui.updateGainUI({
+            mode: 'fixed',
+            gain: numericGain,
+            hasCalibrated: Boolean(existing?.calibratedAt)
+        });
+        const fmtFixed = numericGain.toFixed(1).replace('.', ',');
+        this.ui.setAutoGainProgress({
+            busy: false,
+            phaseText: `🎛️ Fester Gain aktiv: ${fmtFixed}×`,
+            progress: 1,
+            resultText: `Manuelle Verstärkung gewählt: ${fmtFixed}×`,
+            canRetry: true
+        });
+    }
+
     applyInstrumentSetup(instrument = 'cello', { skipRoute = false } = {}) {
         this.playedInstrument = instrument;
         this.tunerTunedStrings = {};
         this.ui.renderTunerStrings(instrument, this.audioEngine.referenceA4);
         this.melodyViewMode = instrument;
         this.ui.setMelodyViewState(instrument);
+
+        // Passendes MIDI-Wiedergabe- & Synth-Instrument vorauswählen
+        this.ui.setPlaybackInstrument(instrument);
+        this.midiOut.setInstrument(instrument);
+        if (this.editorTracks && this.editorTracks.length > 0 && (this.editorTracks[0].notes.length === 0 || !skipRoute)) {
+            const labelMap = { cello: 'Cello', guitar: 'Gitarre', bass: 'Bass', choir: 'Gesang', piano: 'Klavier', violin: 'Violine', organ: 'Orgel', marimba: 'Marimba' };
+            this.editorTracks[0].instrument = instrument;
+            this.editorTracks[0].name = `Spur 1 (${labelMap[instrument] || instrument})`;
+        }
+
+        this.applySavedOrInstrumentGain();
         this.syncInstrumentAndMenuUI();
 
         if (!skipRoute) {
@@ -742,7 +1018,7 @@ class CelloApp {
             this.setMode('editor');
             await this.loadEditorManifestEntry(idx);
         } else {
-            await this.loadManifestEntry(entry);
+            await this.loadManifestEntry(entry, { preserveMode: true });
         }
     }
 
@@ -1204,6 +1480,9 @@ class CelloApp {
                 this.ui.setAudioButtonState(true);
                 this.syncWakeLock();
                 this.updateBeginnerGuide();
+                if (!this.profileStore.hasGainConfig()) {
+                    await this.openAutoGainModal({ autoStart: true });
+                }
                 if (this.mode === 'melody' && !this.melodyRunFinished) {
                     this.armEarNoteWaitTimer();
                 }
@@ -1494,6 +1773,17 @@ class CelloApp {
             this.audioRecorder.isRecording ||
             this.feedbackRecorder.isRecording
         );
+    }
+
+    handleUpdateAvailable(remoteVersion) {
+        if (!remoteVersion || this.dismissedUpdateVersion === remoteVersion) return;
+        this.latestNotifiedVersion = remoteVersion;
+        this.ui.showUpdateNotification(remoteVersion);
+    }
+
+    dismissUpdateNotification() {
+        this.dismissedUpdateVersion = this.latestNotifiedVersion || null;
+        this.ui.hideUpdateNotification();
     }
 
     syncClapSuppression() {
@@ -1805,7 +2095,7 @@ class CelloApp {
         }
     }
 
-    async loadManifestEntry(entry, { preserveMode = false } = {}) {
+    async loadManifestEntry(entry, { preserveMode = true } = {}) {
         this.stopAllPlayback();
         const parsed = await this.midiHandler.loadMidiFromUrl(entry.path);
         this.currentExerciseMeta = entry;
@@ -1827,7 +2117,9 @@ class CelloApp {
         if (!preserveMode && this.mode !== 'record') {
             this.setMode(entry.mode || 'position');
         } else {
+            this.ui.setMelodyFeedbackTrend(this.loadMelodyProgress(this.currentExerciseKey));
             this.updateEngineContext();
+            this.updateBeginnerGuide();
             this.renderVisuals();
         }
     }
@@ -2372,6 +2664,7 @@ class CelloApp {
         }
         const labelMap = {
             cello: 'Cello',
+            guitar: 'Gitarre',
             bass: 'Bass',
             choir: 'Gesang',
             piano: 'Klavier',
@@ -2406,7 +2699,7 @@ class CelloApp {
 
     setEditorTrackInstrument(idx, instrument) {
         if (idx < 0 || idx >= this.editorTracks.length) return;
-        const labelMap = { cello: 'Cello', bass: 'Bass', choir: 'Gesang', piano: 'Klavier', violin: 'Violine', organ: 'Orgel', marimba: 'Marimba' };
+        const labelMap = { cello: 'Cello', guitar: 'Gitarre', bass: 'Bass', choir: 'Gesang', piano: 'Klavier', violin: 'Violine', organ: 'Orgel', marimba: 'Marimba' };
         this.editorTracks[idx].instrument = instrument;
         this.editorTracks[idx].name = `Spur ${idx + 1} (${labelMap[instrument] || instrument})`;
         this.syncEditorTracksUI();

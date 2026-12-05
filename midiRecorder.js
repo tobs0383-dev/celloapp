@@ -546,7 +546,19 @@ export class MidiRecorder {
             return osc;
         };
 
-        if (instrument === 'piano') {
+        if (instrument === 'guitar') {
+            // Warmer akustischer Gitarren-Zupfklang mit knackigem Attack und abklingendem Filter
+            filter.frequency.setValueAtTime(Math.min(5200, freq * 5.2), startTime);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.55), startTime + Math.min(playDur * 0.75, 0.35));
+            addOsc('triangle', freq, 0, 0.78);
+            addOsc('sawtooth', freq, 0, 0.24);
+            addOsc('sine', freq * 2, 0, 0.20, Math.min(endTime, startTime + 0.14));
+
+            masterGain.gain.setValueAtTime(0.001, startTime);
+            masterGain.gain.linearRampToValueAtTime(0.26, startTime + 0.007);
+            masterGain.gain.exponentialRampToValueAtTime(0.06, startTime + Math.min(playDur * 0.75, 0.55));
+            masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+        } else if (instrument === 'piano') {
             filter.frequency.setValueAtTime(Math.min(6000, freq * 6.5), startTime);
             filter.frequency.exponentialRampToValueAtTime(Math.max(220, freq * 1.8), endTime);
             addOsc('triangle', freq, 0, 0.75);

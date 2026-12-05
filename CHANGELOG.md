@@ -2,6 +2,30 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.21.1] – 2026-12-05
+### Behoben
+- **Aktuellen Modus beim Song-Laden beibehalten:** Beim Auswählen eines Stücks über das Song-Dropdown (`#selectExercise`), beim MIDI-Import oder über Tutorial-Beispiele bleibt der jeweils aktive Modus (**Stimmgerät**, **Intonation**, **Melodie**, **Aufnahme**, **Editor**, **Audio→MIDI**, **Fortschritt**, **Lehrer**) – sowohl in der Desktop-/iPad- als auch in der Handy-Ansicht – erhalten, statt automatisch in den Melodie-Modus zu springen.
+
+## [1.21.0] – 2026-12-05
+### Verbessert
+- **Songwriter- & Editor-Leiste fest am unteren Bildschirmrand:**
+  - Alle Wiedergabe-, Aufnahme- (`▶ Abspielen`, `🔊 Audio`, `⏺ Aufnahme`, `🎛 Spuren`, Instrument, Laden) sowie Lehrer-Editor-Werkzeuge (`👆 Bearbeiten`, `✏️ Stift`, `🧽 Radierer`, `⬚ Auswahl`, Tonhöhe/Position/Länge/Kopieren/Einfügen, `🧹`, `✕`, `💾 Speichern`, `⬇ .mid`, `🖼 PNG`) sitzen jetzt als schlanke, durchgängige Werkzeugleiste (`#editorBar`) direkt am unteren Bildschirmrand.
+- **Versionshinweis im Editor ausgeblendet & Hintergrund-Benachrichtigung:**
+  - Im Editor-Modus wird die untere Versions-Fußzeile (`#appFooter`) ausgeblendet, damit die Editor-Leiste direkt am unteren Rand sitzt; die Hintergrund-Versionsprüfung (`VersionChecker`) läuft weiter und blendet bei einer neuen App-Version automatisch ein schwebendes Update-Banner (`#updateToast`) mit direktem **„🔄 Update laden“**-Button ein.
+
+## [1.20.0] – 2026-12-05
+### Hinzugefügt
+- **Klavier-Empfindlichkeit & automatischer Auto-Gain (`#autoGainModal`):**
+  - Erhöhte Standard-Empfindlichkeit im **Klavier-Modus (`🎹 Klavier`)** (`5,5×`) für sofort bessere Tonerkennung aus normalem Übungsabstand.
+  - Beim **ersten Aktivieren des Mikrofons** öffnet sich automatisch das Einmess-Popup **„🎯 Auto-Gain · Mikrofon einmessen“** (ohne weiteren Mikrofon-Button) und startet sofort: **4 s ein paar Töne spielen**, danach **2,5 s kurz ruhig bleiben**, um den optimalen Gain und die passende Ruheschwelle automatisch zu berechnen und zu speichern.
+- **Manuelle Gain-Auswahl & Wiederholung in Menü und Einstellungen:**
+  - Im **`☰ Menü`** (`#btnMenuAutoGain`, `#selectMenuGainPreset`) und unter **`⚙️ Einstellungen`** (`#btnOpenAutoGainSettings`, `#selectGainPreset`) lässt sich die Auto-Gain-Einmessung jederzeit wiederholen oder alternativ ein fester Gain-Wert (`1×` bis `12×`) wählen.
+
+## [1.19.1] – 2026-12-05
+### Hinzugefügt
+- **Gitarren-MIDI-Instrument (`🎸 Gitarre`):** Neue gezupfte Gitarren-Synthese in [midiRecorder.js](file:///c:/CelloApp_antigrav/midiRecorder.js) und [midiOut.js](file:///c:/CelloApp_antigrav/midiOut.js) – verfügbar in Aufnahme, Melodie, Editor und Audio→MIDI.
+- **Automatische MIDI-Instrumenten-Vorauswahl:** Beim Wählen des gespielten Instruments (`🎻 Cello`, `🎸 Gitarre`, `🎹 Klavier`) wird in Melodie, Aufnahme, Editor (Spur 1) und Audio→MIDI direkt das passende MIDI-Wiedergabeinstrument vorausgewählt.
+
 ## [1.19.0] – 2026-12-05
 ### Hinzugefügt
 - **Display dauerhaft anlassen bei aktivem Mikrofon (Screen Wake Lock für iPad / iPhone / Handy):**

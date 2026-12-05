@@ -375,9 +375,22 @@ export class UIController {
             btnCheckVersion.addEventListener('click', () => this.cb.onCheckVersion());
         }
 
-        const btnApplyUpdate = document.getElementById('btnApplyUpdate');
-        if (btnApplyUpdate) {
-            btnApplyUpdate.addEventListener('click', () => this.cb.onApplyUpdate());
+        const btnApply = document.getElementById('btnApplyUpdate');
+        if (btnApply) {
+            btnApply.addEventListener('click', () => this.cb.onApplyUpdate());
+        }
+
+        const btnToastApply = document.getElementById('btnUpdateToastApply');
+        if (btnToastApply) {
+            btnToastApply.addEventListener('click', () => this.cb.onApplyUpdate());
+        }
+        const btnToastChangelog = document.getElementById('btnUpdateToastChangelog');
+        if (btnToastChangelog) {
+            btnToastChangelog.addEventListener('click', () => this.cb.onOpenChangelog());
+        }
+        const btnToastDismiss = document.getElementById('btnUpdateToastDismiss');
+        if (btnToastDismiss) {
+            btnToastDismiss.addEventListener('click', () => this.cb.onDismissUpdateToast?.());
         }
 
         const btnOpenChangelog = document.getElementById('btnOpenChangelog');
@@ -769,12 +782,88 @@ export class UIController {
             this.setHelpTab('first-steps');
             this.setModalOpen('helpModal', true);
         });
+
+        // Gain- & Auto-Gain-Steuerung (Einstellungen, Handy-Menü, Auto-Gain-Modal)
+        bindClick('btnOpenAutoGainSettings', () => {
+            this.setModalOpen('settingsModal', false);
+            this.cb.onOpenAutoGain?.();
+        });
+        bindClick('btnMenuAutoGain', () => {
+            this.setModalOpen('mobileMenuModal', false);
+            this.cb.onOpenAutoGain?.();
+        });
+        bindClick('btnCloseAutoGain', () => this.cb.onCancelAutoGain?.());
+        bindClick('btnAutoGainCancel', () => this.cb.onCancelAutoGain?.());
+        bindClick('btnAutoGainRetry', () => this.cb.onRunAutoGain?.());
+
+        const autoGainBackdrop = document.getElementById('autoGainModal');
+        if (autoGainBackdrop) {
+            autoGainBackdrop.addEventListener('click', (e) => {
+                if (e.target === autoGainBackdrop) this.cb.onCancelAutoGain?.();
+            });
+        }
+
+        ['selectGainPreset', 'selectMenuGainPreset', 'selectModalFixedGain'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('change', (e) => {
+                this.cb.onSelectGainPreset?.(e.target.value);
+            });
+        });
     }
 
     setAudioButtonState(isRunning) {
         const btnStart = document.getElementById('btnStartAudio');
         btnStart.textContent = isRunning ? '⏹ Mikrofon aktiv' : '🎤 Mikrofon starten';
         btnStart.classList.toggle('active', isRunning);
+    }
+
+    updateGainUI({ mode = 'auto', gain = 3.0, hasCalibrated = false } = {}) {
+        const numGain = Number(gain) || 3.0;
+        const formattedGain = numGain.toFixed(1).replace('.', ',');
+        const selectVal = mode === 'fixed' ? String(Math.round(numGain)) : 'auto';
+
+        ['selectGainPreset', 'selectMenuGainPreset', 'selectModalFixedGain'].forEach((id) => {
+            const sel = document.getElementById(id);
+            if (!sel) return;
+            const hasOption = Array.from(sel.options).some((opt) => opt.value === selectVal);
+            sel.value = hasOption ? selectVal : (mode === 'fixed' ? 'auto' : 'auto');
+        });
+
+        const statusLabel = mode === 'fixed'
+            ? `Fest: ${formattedGain}×`
+            : (hasCalibrated ? `Auto (${formattedGain}×)` : `Auto-Standard (${formattedGain}×)`);
+
+        const settingsStatus = document.getElementById('settingsGainStatus');
+        if (settingsStatus) settingsStatus.textContent = statusLabel;
+
+        const menuBadge = document.getElementById('menuGainStatusBadge');
+        if (menuBadge) menuBadge.textContent = mode === 'fixed' ? `${formattedGain}× (Fest)` : `${formattedGain}×`;
+    }
+
+    setAutoGainProgress({ busy = false, phaseText = '', progress = 0, resultText = '', canRetry = false } = {}) {
+        const btnRetry = document.getElementById('btnAutoGainRetry');
+        const btnCancel = document.getElementById('btnAutoGainCancel');
+        const btnClose = document.getElementById('btnCloseAutoGain');
+        const phaseEl = document.getElementById('autoGainPhaseText');
+        const barEl = document.getElementById('autoGainProgressBar');
+        const resEl = document.getElementById('autoGainResultText');
+
+        if (btnRetry) {
+            btnRetry.classList.toggle('hidden', !!busy || !canRetry);
+            btnRetry.disabled = !!busy;
+        }
+        if (btnCancel) btnCancel.textContent = busy ? 'Abbrechen' : 'Fertig';
+        if (btnClose) btnClose.disabled = false;
+        if (phaseEl && phaseText !== undefined) phaseEl.textContent = phaseText;
+        if (barEl) {
+            const pct = Math.max(0, Math.min(100, Math.round((Number(progress) || 0) * 100)));
+            barEl.style.width = `${pct}%`;
+        }
+        if (resEl && resultText !== undefined) {
+            resEl.textContent = resultText;
+            resEl.classList.toggle('hidden', !resultText);
+        }
     }
 
     setMetronomeButtonState(isRunning) {
@@ -958,6 +1047,14 @@ export class UIController {
                 el.textContent = '';
             }
         }
+    }
+
+    setPlaybackInstrument(inst = 'cello') {
+        const ids = Array.of('selectMidiInstrument', 'selectMelodyInstrument', 'selectEditorInstrument', 'selectAudioMidiInst');
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = inst;
+        });
     }
 
     setVibratoSmoothState(enabled) {
@@ -1340,6 +1437,7 @@ export class UIController {
         const audioMidiPanel = document.getElementById('audioMidiPanel');
         const teacherPanel = document.getElementById('teacherPanel');
         const editorTracksPanel = document.getElementById('editorTracksPanel');
+        document.body.classList.toggle('mode-editor-active', mode === 'editor');
         const radio = document.querySelector(`input[name="playMode"][value="${mode}"]`);
         if (radio) radio.checked = true;
         if (appContainer) {
@@ -1447,6 +1545,7 @@ export class UIController {
         list.replaceChildren();
         const instLabels = {
             cello: '🎻 Cello',
+            guitar: '🎸 Gitarre',
             bass: '🎸 Bass',
             choir: '🎶 Gesang',
             piano: '🎹 Klavier',
@@ -1754,6 +1853,21 @@ export class UIController {
         if (btnApply) {
             btnApply.classList.toggle('hidden', state !== 'outdated');
         }
+        if (state === 'current') {
+            this.hideUpdateNotification();
+        }
+    }
+
+    showUpdateNotification(remoteVersion) {
+        const toast = document.getElementById('updateToast');
+        const textEl = document.getElementById('updateToastText');
+        if (textEl) textEl.textContent = `🆕 Neue App-Version v${remoteVersion} verfügbar!`;
+        if (toast) toast.classList.remove('hidden');
+    }
+
+    hideUpdateNotification() {
+        const toast = document.getElementById('updateToast');
+        if (toast) toast.classList.add('hidden');
     }
 
     appendFormattedInline(parent, text) {

@@ -210,6 +210,7 @@
                 <button id="btnRecPlay" class="btn-secondary" title="Aufgenommene MIDI-Noten abspielen">🎹 MIDI abspielen</button>
                 <select id="selectMidiInstrument" title="MIDI-Wiedergabe-Instrument wählen">
                     <option value="cello" selected>🎻 Cello</option>
+                    <option value="guitar">🎸 Gitarre</option>
                     <option value="piano">🎹 Klavier</option>
                     <option value="choir">🎶 Chor</option>
                     <option value="violin">🎻 Violine</option>
@@ -228,6 +229,7 @@
                 <button id="btnMelodyPlay" class="btn-primary">🎹 Melodie anhören</button>
                 <select id="selectMelodyInstrument" title="Instrument für Melodie-Wiedergabe wählen">
                     <option value="cello" selected>🎻 Cello</option>
+                    <option value="guitar">🎸 Gitarre</option>
                     <option value="piano">🎹 Klavier</option>
                     <option value="choir">🎶 Chor</option>
                     <option value="violin">🎻 Violine</option>
@@ -274,56 +276,6 @@
 
         <section class="editor-sheet-wrapper hidden" id="editorSheetWrapper">
             <canvas id="editorCanvas" width="1000" height="340"></canvas>
-        </section>
-
-        <section class="editor-bar hidden" id="editorBar">
-            <div class="editor-bar-row">
-                <div class="editor-group">
-                    <button id="btnEditorPlay" class="btn-primary btn-compact">▶ Abspielen</button>
-                    <button id="btnEditorPlayAudio" class="btn-secondary btn-compact hidden" title="Originales Schüler-Audio (.wav) abspielen">🔊 Audio</button>
-                    <button id="btnEditorMultiTrack" class="btn-secondary btn-compact" title="Erweiterten Mehrspur-Modus für Bass, Gesang &amp; weitere Spuren öffnen">🎛 Spuren: 1/4</button>
-                    <select id="selectEditorInstrument" title="Wiedergabe-Instrument wählen">
-                        <option value="cello" selected>🎻 Cello</option>
-                        <option value="bass">🎸 Bass</option>
-                        <option value="choir">🎶 Gesang / Chor</option>
-                        <option value="piano">🎹 Klavier</option>
-                        <option value="violin">🎻 Violine</option>
-                        <option value="organ">⛪ Orgel</option>
-                        <option value="marimba">🪘 Marimba</option>
-                    </select>
-                    <button id="btnEditorRecord" class="btn-record btn-compact" title="Noten direkt per Live-Mikrofonaufnahme einspielen oder ans Ende anfügen">⏺ Aufnahme</button>
-                    <select id="selectEditorLoad" title="Bestehende Aufnahme oder Übung in den Editor laden">
-                        <option value="">📂 Aufnahme laden…</option>
-                    </select>
-                </div>
-
-                <div class="editor-group editor-tool-switch" title="Editor-Werkzeug wählen">
-                    <button type="button" id="btnToolMove" class="btn-editor-tool active" data-editor-tool="move" title="Noten antippen und verschieben">👆 Bearbeiten</button>
-                    <button type="button" id="btnToolPen" class="btn-editor-tool" data-editor-tool="pen" title="Neue Noten direkt ins Notenblatt einzeichnen">✏️ Stift</button>
-                    <button type="button" id="btnToolEraser" class="btn-editor-tool" data-editor-tool="eraser" title="Noten durch Antippen oder Überfahren löschen">🧽 Radierer</button>
-                    <button type="button" id="btnToolSelect" class="btn-editor-tool" data-editor-tool="select" title="Rahmen ziehen für Mehrfachauswahl">⬚ Auswahl</button>
-                </div>
-
-                <div class="editor-group editor-note-tools">
-                    <span id="editorSelectedLabel" class="editor-status-pill">Note antippen / ziehen</span>
-                    <button id="btnEditorPitchUp" class="btn-secondary btn-compact" disabled title="Auswahl +1 Halbton">▲</button>
-                    <button id="btnEditorPitchDown" class="btn-secondary btn-compact" disabled title="Auswahl -1 Halbton">▼</button>
-                    <button id="btnEditorMoveLeft" class="btn-secondary btn-compact" disabled title="Nach links verschieben">◀</button>
-                    <button id="btnEditorMoveRight" class="btn-secondary btn-compact" disabled title="Nach rechts verschieben">▶</button>
-                    <button id="btnEditorDuration" class="btn-secondary btn-compact" disabled title="Notenlänge umschalten">♩ Länge</button>
-                    <button id="btnEditorDeleteNote" class="btn-secondary btn-compact" disabled title="Ausgewählte Note(n) löschen">🗑 Note</button>
-                    <button id="btnEditorCopy" class="btn-secondary btn-compact" disabled title="Ausgewählte Note(n) kopieren (Strg+C)">📋 Kopieren</button>
-                    <button id="btnEditorPaste" class="btn-secondary btn-compact" disabled title="Kopierte Note(n) einfügen (Strg+V)">📌 Einfügen</button>
-                </div>
-
-                <div class="editor-group">
-                    <button id="btnEditorCleanup" class="btn-secondary btn-compact" title="Lese- und Spielfehler automatisch bereinigen">🧹</button>
-                    <button id="btnEditorClear" class="btn-secondary btn-compact" title="Notenblatt leeren">✕</button>
-                    <button id="btnEditorSaveLibrary" class="btn-primary btn-compact" title="Unter Aufzeichnungen in der App speichern">💾 Speichern</button>
-                    <button id="btnEditorDownloadMidi" class="btn-secondary btn-compact" title="Als .mid herunterladen">⬇ .mid</button>
-                    <button id="btnEditorExportPng" class="btn-secondary btn-compact" title="Als Notenblatt (.png) exportieren">🖼 Notenblatt</button>
-                </div>
-            </div>
         </section>
 
         <section class="progress-panel hidden" id="progressPanel">
@@ -415,8 +367,9 @@
                 <div class="setting-item">
                     <label for="selectAudioMidiInst">Internes Instrument</label>
                     <select id="selectAudioMidiInst">
-                        <option value="piano" selected>🎹 Klavier</option>
                         <option value="cello">🎻 Cello</option>
+                        <option value="guitar">🎸 Gitarre</option>
+                        <option value="piano" selected>🎹 Klavier</option>
                         <option value="organ">⛪ Orgel</option>
                         <option value="choir">🎶 Chor</option>
                         <option value="violin">🎻 Violine</option>
@@ -604,9 +557,60 @@
         </section>
     </main>
 
+    <section class="editor-bar hidden" id="editorBar" aria-label="Editor-Werkzeuge, Wiedergabe &amp; Aufnahme">
+        <div class="editor-bar-row">
+            <div class="editor-group">
+                <button id="btnEditorPlay" class="btn-primary btn-compact" title="Noten abspielen">▶ Abspielen</button>
+                <button id="btnEditorPlayAudio" class="btn-secondary btn-compact hidden" title="Originales Schüler-Audio (.wav) abspielen">🔊 Audio</button>
+                <button id="btnEditorRecord" class="btn-record btn-compact" title="Noten direkt per Live-Mikrofonaufnahme einspielen oder ans Ende anfügen">⏺ Aufnahme</button>
+                <button id="btnEditorMultiTrack" class="btn-secondary btn-compact" title="Erweiterten Mehrspur-Modus für Bass, Gesang &amp; weitere Spuren öffnen">🎛 Spuren: 1/4</button>
+                <select id="selectEditorInstrument" title="Wiedergabe-Instrument wählen">
+                    <option value="cello" selected>🎻 Cello</option>
+                    <option value="guitar">🎸 Gitarre</option>
+                    <option value="bass">🎸 Bass</option>
+                    <option value="choir">🎶 Gesang / Chor</option>
+                    <option value="piano">🎹 Klavier</option>
+                    <option value="violin">🎻 Violine</option>
+                    <option value="organ">⛪ Orgel</option>
+                    <option value="marimba">🪘 Marimba</option>
+                </select>
+                <select id="selectEditorLoad" title="Bestehende Aufnahme oder Übung in den Editor laden">
+                    <option value="">📂 Laden…</option>
+                </select>
+            </div>
+
+            <div class="editor-group editor-tool-switch" title="Editor-Werkzeug wählen">
+                <button type="button" id="btnToolMove" class="btn-editor-tool active" data-editor-tool="move" title="Noten antippen und verschieben">👆 Bearbeiten</button>
+                <button type="button" id="btnToolPen" class="btn-editor-tool" data-editor-tool="pen" title="Neue Noten direkt ins Notenblatt einzeichnen">✏️ Stift</button>
+                <button type="button" id="btnToolEraser" class="btn-editor-tool" data-editor-tool="eraser" title="Noten durch Antippen oder Überfahren löschen">🧽 Radierer</button>
+                <button type="button" id="btnToolSelect" class="btn-editor-tool" data-editor-tool="select" title="Rahmen ziehen für Mehrfachauswahl">⬚ Auswahl</button>
+            </div>
+
+            <div class="editor-group editor-note-tools">
+                <span id="editorSelectedLabel" class="editor-status-pill">Note antippen</span>
+                <button id="btnEditorPitchUp" class="btn-secondary btn-compact" disabled title="Auswahl +1 Halbton">▲</button>
+                <button id="btnEditorPitchDown" class="btn-secondary btn-compact" disabled title="Auswahl -1 Halbton">▼</button>
+                <button id="btnEditorMoveLeft" class="btn-secondary btn-compact" disabled title="Nach links verschieben">◀</button>
+                <button id="btnEditorMoveRight" class="btn-secondary btn-compact" disabled title="Nach rechts verschieben">▶</button>
+                <button id="btnEditorDuration" class="btn-secondary btn-compact" disabled title="Notenlänge umschalten">♩ Länge</button>
+                <button id="btnEditorDeleteNote" class="btn-secondary btn-compact" disabled title="Ausgewählte Note(n) löschen">🗑</button>
+                <button id="btnEditorCopy" class="btn-secondary btn-compact" disabled title="Ausgewählte Note(n) kopieren (Strg+C)">📋</button>
+                <button id="btnEditorPaste" class="btn-secondary btn-compact" disabled title="Kopierte Note(n) einfügen (Strg+V)">📌</button>
+            </div>
+
+            <div class="editor-group">
+                <button id="btnEditorCleanup" class="btn-secondary btn-compact" title="Lese- und Spielfehler automatisch bereinigen">🧹</button>
+                <button id="btnEditorClear" class="btn-secondary btn-compact" title="Notenblatt leeren">✕</button>
+                <button id="btnEditorSaveLibrary" class="btn-primary btn-compact" title="Unter Aufzeichnungen in der App speichern">💾 Speichern</button>
+                <button id="btnEditorDownloadMidi" class="btn-secondary btn-compact" title="Als .mid herunterladen">⬇ .mid</button>
+                <button id="btnEditorExportPng" class="btn-secondary btn-compact" title="Als Notenblatt (.png) exportieren">🖼 PNG</button>
+            </div>
+        </div>
+    </section>
+
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.19.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.21.1</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -615,6 +619,13 @@
             <button type="button" id="btnOpenChangelog" class="btn-secondary btn-compact" title="Änderungsprotokoll (Changelog) anzeigen">📋 Changelog</button>
         </div>
     </footer>
+
+    <div class="update-toast hidden" id="updateToast" role="status" aria-live="polite">
+        <span id="updateToastText" class="update-toast-text">🆕 Neue Version verfügbar!</span>
+        <button type="button" id="btnUpdateToastApply" class="btn-primary btn-compact">🔄 Update laden</button>
+        <button type="button" id="btnUpdateToastChangelog" class="btn-secondary btn-compact" title="Änderungsprotokoll anzeigen">📋</button>
+        <button type="button" id="btnUpdateToastDismiss" class="btn-secondary btn-icon" title="Ausblenden">✕</button>
+    </div>
 
     <div class="modal-overlay hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
         <div class="modal-card">
@@ -652,6 +663,24 @@
                         <button type="button" id="btnCalibrateSilence" class="btn-secondary btn-compact" title="2 Sekunden Raumstille messen und Schwelle automatisch setzen">🎙 2s Stille messen</button>
                     </div>
                     <span id="silenceCalibStatus" class="feedback-audio-status hidden"></span>
+                </div>
+
+                <div class="setting-item">
+                    <label for="selectGainPreset">Mikrofon-Gain (Empfindlichkeit)</label>
+                    <div class="clap-setting-controls">
+                        <select id="selectGainPreset" title="Auto-Gain oder festen Verstärkungs-Faktor wählen">
+                            <option value="auto" selected>🎯 Auto-Gain (eingemessen)</option>
+                            <option value="1">Fest: 1× (Leise / E-Cello)</option>
+                            <option value="2">Fest: 2× (Nah)</option>
+                            <option value="3">Fest: 3× (Standard)</option>
+                            <option value="5">Fest: 5× (Klavier / Abstand)</option>
+                            <option value="7">Fest: 7× (Leises Klavier)</option>
+                            <option value="9">Fest: 9× (Sehr empfindlich)</option>
+                            <option value="12">Fest: 12× (Maximum)</option>
+                        </select>
+                        <button type="button" id="btnOpenAutoGainSettings" class="btn-secondary btn-compact" title="Auto-Gain Assistent starten">🎯 Einmessen</button>
+                    </div>
+                    <span id="settingsGainStatus" class="feedback-audio-status">Aktiv: 3,0×</span>
                 </div>
 
                 <div class="setting-item">
@@ -1075,6 +1104,20 @@
                     <label class="menu-bpm-label">BPM <input type="number" id="inputMenuBpm" min="30" max="240" value="80"></label>
                     <button type="button" id="btnMenuPlayBuffer" class="btn-secondary btn-compact" disabled>🔊 Anhören</button>
                 </div>
+                <div class="mobile-menu-tools-row">
+                    <button type="button" id="btnMenuAutoGain" class="btn-secondary btn-compact" title="Auto-Gain Assistent zum Einmessen wiederholen">🎯 Auto-Gain</button>
+                    <select id="selectMenuGainPreset" class="btn-secondary btn-compact" title="Alternativ festen Gain-Wert wählen">
+                        <option value="auto" selected>Gain: Auto</option>
+                        <option value="1">Gain: Fest 1×</option>
+                        <option value="2">Gain: Fest 2×</option>
+                        <option value="3">Gain: Fest 3×</option>
+                        <option value="5">Gain: Fest 5×</option>
+                        <option value="7">Gain: Fest 7×</option>
+                        <option value="9">Gain: Fest 9×</option>
+                        <option value="12">Gain: Fest 12×</option>
+                    </select>
+                    <span id="menuGainStatusBadge" class="menu-mode-tag">3,0×</span>
+                </div>
             </div>
 
             <div class="mobile-menu-section">
@@ -1087,6 +1130,42 @@
                     <button type="button" id="btnMenuShowTutorial" class="btn-secondary btn-compact">🎓 Modus-Anleitung</button>
                     <button type="button" id="btnMenuOpenFeedback" class="btn-secondary btn-compact">💬 Feedback</button>
                     <button type="button" id="btnMenuOpenHelp" class="btn-secondary btn-compact">❓ Hilfe</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="autoGainModal" role="dialog" aria-modal="true" aria-labelledby="autoGainModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="autoGainModalTitle">🎯 Auto-Gain · Mikrofon einmessen</h2>
+                <button type="button" id="btnCloseAutoGain" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <p class="profile-intro-text">
+                Stelle dein Handy oder iPad am <strong>gewünschten Ort</strong> (z. B. Notenständer oder Klavier) auf. <strong>Spiele zuerst ein paar Töne (4 s)</strong> und sei danach <strong>kurz ruhig (2,5 s)</strong> – die App stellt Gain und Rauschfilter dann optimal ein.
+            </p>
+            <div class="autogain-status-box">
+                <div id="autoGainPhaseText" class="autogain-phase-text">Einmessung startet …</div>
+                <div class="autogain-progress-track">
+                    <div id="autoGainProgressBar" class="autogain-progress-fill"></div>
+                </div>
+                <div id="autoGainResultText" class="autogain-result-text hidden"></div>
+            </div>
+            <div class="autogain-alt-row">
+                <label for="selectModalFixedGain">Oder festen Gain wählen:</label>
+                <select id="selectModalFixedGain">
+                    <option value="auto" selected>🎯 Auto-Gain</option>
+                    <option value="1">Fest 1×</option>
+                    <option value="2">Fest 2×</option>
+                    <option value="3">Fest 3× (Standard)</option>
+                    <option value="5">Fest 5× (Klavier / Abstand)</option>
+                    <option value="7">Fest 7× (Empfindlich)</option>
+                    <option value="9">Fest 9× (Sehr empfindlich)</option>
+                    <option value="12">Fest 12× (Max)</option>
+                </select>
+                <div class="autogain-actions-row">
+                    <button type="button" id="btnAutoGainRetry" class="btn-secondary hidden">🔄 Wiederholen</button>
+                    <button type="button" id="btnAutoGainCancel" class="btn-secondary">Abbrechen</button>
                 </div>
             </div>
         </div>

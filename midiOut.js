@@ -307,7 +307,22 @@ export class MidiOutputEngine {
         const oscs = new Array();
         const inst = this.instrument;
 
-        if (inst === 'piano' || inst === 'marimba') {
+        if (inst === 'guitar') {
+            filter.frequency.setValueAtTime(Math.min(5000, freq * 5.0), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.6), now + 0.28);
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            o1.type = 'triangle';
+            o2.type = 'sawtooth';
+            const g2 = ctx.createGain();
+            g2.gain.setValueAtTime(0.28, now);
+            o1.frequency.setValueAtTime(freq, now);
+            o2.frequency.setValueAtTime(freq, now);
+            o1.connect(filter);
+            o2.connect(g2);
+            g2.connect(filter);
+            oscs.push(o1, o2);
+        } else if (inst === 'piano' || inst === 'marimba') {
             const osc = ctx.createOscillator();
             osc.type = inst === 'marimba' ? 'sine' : 'triangle';
             osc.frequency.setValueAtTime(freq, now);

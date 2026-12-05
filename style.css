@@ -872,10 +872,15 @@ canvas {
     }
 }
 
-/* Editor-Modus: Großes Notenblatt + kompakte Steuerleiste am unteren Rand */
+/* Editor-Modus: Großes Notenblatt + schlanke Steuerleiste fest am unteren Bildschirmrand */
 .app-container.mode-editor {
     justify-content: flex-start;
-    gap: 10px;
+    gap: 8px;
+    padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+}
+
+body.mode-editor-active .app-footer {
+    display: none;
 }
 
 .app-container.mode-editor .stage-top {
@@ -912,42 +917,83 @@ canvas {
 .editor-bar {
     flex-shrink: 0;
     width: 100%;
-    max-width: 1120px;
+    max-width: none;
     background: var(--bg-panel);
-    border: 1px solid #444c56;
-    border-radius: 12px;
-    padding: 8px 12px;
+    border-top: 1px solid #2d333b;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-radius: 0;
+    padding: 5px max(12px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.28);
 }
 
 .editor-bar-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    row-gap: 5px;
+    column-gap: 6px;
     flex-wrap: wrap;
 }
 
 .editor-group {
     display: flex;
     align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    gap: 4px;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+}
+
+.editor-bar .editor-group {
+    padding-right: 6px;
+    border-right: 1px solid #2d333b;
+}
+
+.editor-bar .editor-group:last-child {
+    padding-right: 0;
+    border-right: none;
+}
+
+.editor-bar .btn-compact,
+.editor-bar .btn-editor-tool,
+.editor-group select {
+    padding: 4px 7px;
+    font-size: 12px;
+    line-height: 1.2;
+    border-radius: 7px;
+    white-space: nowrap;
 }
 
 .editor-group select {
-    padding: 5px 8px;
-    font-size: 13px;
-    max-width: 175px;
+    max-width: 125px;
+}
+
+@media (max-width: 1440px) {
+    .editor-bar .editor-status-pill {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .editor-bar-row {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+    }
 }
 
 .editor-status-pill {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--text-muted);
-    padding: 5px 9px;
+    padding: 4px 7px;
     background: #121417;
     border: 1px solid #2d333b;
     border-radius: 6px;
-    max-width: 215px;
+    max-width: 155px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -993,6 +1039,10 @@ canvas {
 #profileModal,
 #changelogModal {
     z-index: 1100;
+}
+
+#autoGainModal {
+    z-index: 1150;
 }
 
 .modal-card {
@@ -3017,6 +3067,86 @@ body.device-mobile .app-container.mode-melody .melody-controls {
         grid-template-columns: 1fr;
     }
 }
+
+/* Auto-Gain Popup */
+.autogain-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.autogain-status-box {
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.autogain-phase-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.autogain-progress-track {
+    width: 100%;
+    height: 10px;
+    background: #1e2229;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.autogain-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    transition: width 0.1s linear;
+}
+
+.autogain-result-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-good);
+}
+
+.autogain-alt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Schwebende Update-Benachrichtigung bei Hintergrundprüfung */
+.update-toast {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 1250;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: min(520px, calc(100vw - 24px));
+    background: #172030;
+    border: 1px solid var(--accent-blue);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    font-size: 13px;
+    color: var(--text-main);
+}
+
+.update-toast-text {
+    font-weight: 600;
+    color: #fde68a;
+}
+
 
 
 

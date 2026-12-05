@@ -674,6 +674,156 @@ canvas {
     color: var(--text-muted);
 }
 
+.melody-feedback-trend {
+    font-size: 12px;
+    color: var(--accent-blue);
+}
+
+.melody-trainer-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.melody-loop-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 8px;
+    padding: 2px 6px;
+}
+
+.loop-num-label {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.loop-num-label input {
+    width: 46px;
+    background: #2d333b;
+    color: var(--text-main);
+    border: 1px solid #444c56;
+    border-radius: 5px;
+    padding: 3px 4px;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* Stimmgerät-Modus: Extra großer Tuner + 4 Leersaiten-Karten */
+.app-container.mode-tuner #fretboardWrapper {
+    display: none !important;
+}
+
+.app-container.mode-tuner #tunerDisplay {
+    max-width: 820px;
+}
+
+.tuner-strings-panel {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(140px, 1fr));
+    gap: 12px;
+    width: 100%;
+    max-width: 820px;
+}
+
+.tuner-string-card {
+    background: var(--bg-panel);
+    border: 2px solid #2d333b;
+    border-radius: 14px;
+    padding: 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+
+.tuner-string-card:hover {
+    border-color: var(--accent-blue);
+}
+
+.tuner-string-card.is-active {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 18px rgba(59, 130, 246, 0.25);
+}
+
+.tuner-string-card.is-tuned {
+    border-color: var(--color-good);
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.25);
+}
+
+.tuner-string-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.tuner-string-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.tuner-string-hz {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.tuner-string-meter {
+    position: relative;
+    height: 10px;
+    background: #121417;
+    border: 1px solid #2d333b;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.tuner-string-center-mark {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    transform: translateX(-50%);
+    background: rgba(16, 185, 129, 0.65);
+}
+
+.tuner-string-indicator {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    width: 10px;
+    border-radius: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #4b5563;
+    opacity: 0;
+    transition: left 0.08s linear, opacity 0.12s;
+}
+
+.tuner-string-indicator.visible {
+    opacity: 1;
+}
+
+.tuner-string-status {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+@media (max-width: 700px) {
+    .tuner-strings-panel {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
 .app-container.mode-melody #tunerDisplay {
     order: 2;
     max-width: none;

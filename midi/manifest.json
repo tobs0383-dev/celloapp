@@ -46,12 +46,39 @@
   },
   {
     "category": "Tonleitern",
+    "name": "D-Dur (2 Oktaven, 1. Lage)",
+    "path": "midi/tonleitern/d_dur.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Tonleitern",
     "name": "G-Dur (2 Oktaven)",
     "path": "midi/tonleitern/g_dur.mid",
     "mode": "position",
     "pos": 1,
     "minFret": 1,
-    "maxFret": 7
+    "maxFret": 10
+  },
+  {
+    "category": "Tonleitern",
+    "name": "F-Dur (2 Oktaven)",
+    "path": "midi/tonleitern/f_dur.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 8
+  },
+  {
+    "category": "Tonleitern",
+    "name": "A-Dur (2 Oktaven)",
+    "path": "midi/tonleitern/a_dur.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 12
   },
   {
     "category": "Tonleitern",
@@ -60,7 +87,52 @@
     "mode": "position",
     "pos": 1,
     "minFret": 1,
-    "maxFret": 7
+    "maxFret": 12
+  },
+  {
+    "category": "Tonleitern",
+    "name": "C-Moll (harmonisch, 1. Lage)",
+    "path": "midi/tonleitern/c_moll_harm.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Tonleitern",
+    "name": "D-Moll (harmonisch, 1. Lage)",
+    "path": "midi/tonleitern/d_moll_harm.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Tonleitern",
+    "name": "G-Moll (natürlich)",
+    "path": "midi/tonleitern/g_moll.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 10
+  },
+  {
+    "category": "Tonleitern",
+    "name": "A-Moll Blues-Tonleiter",
+    "path": "midi/tonleitern/a_moll_blues.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 12
+  },
+  {
+    "category": "Tonleitern",
+    "name": "Chromatisch (1. Lage · C2–D4)",
+    "path": "midi/tonleitern/chromatisch_1_lage.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
   },
   {
     "category": "Arpeggios",
@@ -73,12 +145,75 @@
   },
   {
     "category": "Arpeggios",
+    "name": "D-Dur Dreiklang (2 Oktaven, 1. Lage)",
+    "path": "midi/arpeggios/d_dur_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Arpeggios",
+    "name": "F-Dur Dreiklang (2 Oktaven)",
+    "path": "midi/arpeggios/f_dur_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 8
+  },
+  {
+    "category": "Arpeggios",
     "name": "G-Dur Dreiklang (2 Oktaven)",
     "path": "midi/arpeggios/g_dur_arpeggio.mid",
     "mode": "position",
     "pos": 1,
     "minFret": 1,
-    "maxFret": 7
+    "maxFret": 10
+  },
+  {
+    "category": "Arpeggios",
+    "name": "C-Moll Dreiklang (2 Oktaven, 1. Lage)",
+    "path": "midi/arpeggios/c_moll_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Arpeggios",
+    "name": "D-Moll Dreiklang (2 Oktaven, 1. Lage)",
+    "path": "midi/arpeggios/d_moll_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Arpeggios",
+    "name": "A-Moll Dreiklang (2 Oktaven)",
+    "path": "midi/arpeggios/a_moll_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 12
+  },
+  {
+    "category": "Arpeggios",
+    "name": "D7 Dominantseptakkord (1. Lage)",
+    "path": "midi/arpeggios/d7_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 5
+  },
+  {
+    "category": "Arpeggios",
+    "name": "G7 Dominantseptakkord (2 Oktaven)",
+    "path": "midi/arpeggios/g7_arpeggio.mid",
+    "mode": "position",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 10
   },
   {
     "category": "Melodien",
@@ -174,6 +309,78 @@
     "category": "Filmmusik",
     "name": "Dies Irae (Trailer-Motiv · Public Domain)",
     "path": "midi/filmmusik/dies_irae.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Mars, der Kriegsbringer (Holst · Die Planeten)",
+    "path": "midi/filmmusik/holst_mars.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Walkürenritt (Richard Wagner · Public Domain)",
+    "path": "midi/filmmusik/walkuerenritt.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Nimrod (Elgar · Enigma-Variationen)",
+    "path": "midi/filmmusik/elgar_nimrod.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "7. Sinfonie · Allegretto (Beethoven)",
+    "path": "midi/filmmusik/beethoven_7_allegretto.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Clair de Lune (Claude Debussy)",
+    "path": "midi/filmmusik/clair_de_lune.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Gymnopédie Nr. 1 (Erik Satie)",
+    "path": "midi/filmmusik/gymnopedie_1.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Lacrimosa (Mozart · Requiem)",
+    "path": "midi/filmmusik/mozart_lacrimosa.mid",
+    "mode": "melody",
+    "pos": 1,
+    "minFret": 1,
+    "maxFret": 6
+  },
+  {
+    "category": "Filmmusik",
+    "name": "Cavalleria Rusticana · Intermezzo (Mascagni)",
+    "path": "midi/filmmusik/cavalleria_intermezzo.mid",
     "mode": "melody",
     "pos": 1,
     "minFret": 1,

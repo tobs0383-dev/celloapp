@@ -58,12 +58,27 @@ exercises = [
 
     # TONLEITERN
     {"category": "Tonleitern", "name": "C-Dur (2 Oktaven, 1. Lage)", "path": "midi/tonleitern/c_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 6, "notes": [36, 38, 40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60]},
-    {"category": "Tonleitern", "name": "G-Dur (2 Oktaven)", "path": "midi/tonleitern/g_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 7, "notes": [43, 45, 47, 48, 50, 52, 54, 55, 57, 59, 60, 62, 64, 66, 67]},
-    {"category": "Tonleitern", "name": "A-Moll (natürlich)", "path": "midi/tonleitern/a_moll.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 7, "notes": [45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69]},
+    {"category": "Tonleitern", "name": "D-Dur (2 Oktaven, 1. Lage)", "path": "midi/tonleitern/d_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [38, 40, 42, 43, 45, 47, 49, 50, 52, 54, 55, 57, 59, 61, 62]},
+    {"category": "Tonleitern", "name": "G-Dur (2 Oktaven)", "path": "midi/tonleitern/g_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 10, "notes": [43, 45, 47, 48, 50, 52, 54, 55, 57, 59, 60, 62, 64, 66, 67]},
+    {"category": "Tonleitern", "name": "F-Dur (2 Oktaven)", "path": "midi/tonleitern/f_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 8, "notes": [41, 43, 45, 46, 48, 50, 52, 53, 55, 57, 58, 60, 62, 64, 65]},
+    {"category": "Tonleitern", "name": "A-Dur (2 Oktaven)", "path": "midi/tonleitern/a_dur.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 12, "notes": [45, 47, 49, 50, 52, 54, 56, 57, 59, 61, 62, 64, 66, 68, 69]},
+    {"category": "Tonleitern", "name": "A-Moll (natürlich)", "path": "midi/tonleitern/a_moll.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 12, "notes": [45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69]},
+    {"category": "Tonleitern", "name": "C-Moll (harmonisch, 1. Lage)", "path": "midi/tonleitern/c_moll_harm.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [36, 38, 39, 41, 43, 44, 47, 48, 50, 51, 53, 55, 56, 59, 60]},
+    {"category": "Tonleitern", "name": "D-Moll (harmonisch, 1. Lage)", "path": "midi/tonleitern/d_moll_harm.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [38, 40, 41, 43, 45, 46, 49, 50, 52, 53, 55, 57, 58, 61, 62]},
+    {"category": "Tonleitern", "name": "G-Moll (natürlich)", "path": "midi/tonleitern/g_moll.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 10, "notes": [43, 45, 46, 48, 50, 51, 53, 55, 57, 58, 60, 62, 63, 65, 67]},
+    {"category": "Tonleitern", "name": "A-Moll Blues-Tonleiter", "path": "midi/tonleitern/a_moll_blues.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 12, "notes": [45, 48, 50, 51, 52, 55, 57, 60, 62, 63, 64, 67, 69]},
+    {"category": "Tonleitern", "name": "Chromatisch (1. Lage · C2–D4)", "path": "midi/tonleitern/chromatisch_1_lage.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": list(range(36, 63))},
 
     # ARPEGGIOS
     {"category": "Arpeggios", "name": "C-Dur Dreiklang (2 Oktaven)", "path": "midi/arpeggios/c_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 6, "notes": [36, 40, 43, 48, 52, 55, 60, 55, 52, 48, 43, 40, 36]},
-    {"category": "Arpeggios", "name": "G-Dur Dreiklang (2 Oktaven)", "path": "midi/arpeggios/g_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 7, "notes": [43, 47, 50, 55, 59, 62, 67, 62, 59, 55, 50, 47, 43]},
+    {"category": "Arpeggios", "name": "D-Dur Dreiklang (2 Oktaven, 1. Lage)", "path": "midi/arpeggios/d_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [38, 42, 45, 50, 54, 57, 62, 57, 54, 50, 45, 42, 38]},
+    {"category": "Arpeggios", "name": "F-Dur Dreiklang (2 Oktaven)", "path": "midi/arpeggios/f_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 8, "notes": [41, 45, 48, 53, 57, 60, 65, 60, 57, 53, 48, 45, 41]},
+    {"category": "Arpeggios", "name": "G-Dur Dreiklang (2 Oktaven)", "path": "midi/arpeggios/g_dur_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 10, "notes": [43, 47, 50, 55, 59, 62, 67, 62, 59, 55, 50, 47, 43]},
+    {"category": "Arpeggios", "name": "C-Moll Dreiklang (2 Oktaven, 1. Lage)", "path": "midi/arpeggios/c_moll_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [36, 39, 43, 48, 51, 55, 60, 55, 51, 48, 43, 39, 36]},
+    {"category": "Arpeggios", "name": "D-Moll Dreiklang (2 Oktaven, 1. Lage)", "path": "midi/arpeggios/d_moll_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [38, 41, 45, 50, 53, 57, 62, 57, 53, 50, 45, 41, 38]},
+    {"category": "Arpeggios", "name": "A-Moll Dreiklang (2 Oktaven)", "path": "midi/arpeggios/a_moll_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 12, "notes": [45, 48, 52, 57, 60, 64, 69, 64, 60, 57, 52, 48, 45]},
+    {"category": "Arpeggios", "name": "D7 Dominantseptakkord (1. Lage)", "path": "midi/arpeggios/d7_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 5, "notes": [38, 42, 45, 48, 50, 54, 57, 60, 62, 60, 57, 54, 50, 48, 45, 42, 38]},
+    {"category": "Arpeggios", "name": "G7 Dominantseptakkord (2 Oktaven)", "path": "midi/arpeggios/g7_arpeggio.mid", "mode": "position", "pos": 1, "minFret": 1, "maxFret": 10, "notes": [43, 47, 50, 53, 55, 59, 62, 65, 67, 65, 62, 59, 55, 53, 50, 47, 43]},
 
     # MELODIEN (KLASSIK / TRADITIONAL)
     {"category": "Melodien", "name": "Alle meine Entchen", "path": "midi/melodien/alle_meine_entchen.mid", "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 100, "notes": [48, 50, 52, 53, 55, 55, 57, 57, 57, 57, 55, 57, 57, 57, 57, 55, 53, 53, 53, 53, 52, 52, 55, 55, 55, 55, 48]},
@@ -170,6 +185,96 @@ exercises = [
         "notes": [
             (53, 1), (52, 1), (53, 1), (50, 1), (52, 1), (48, 1), (50, 2),
             (53, 1), (53, 1), (55, 1), (53, 1), (52, 1), (50, 1), (52, 1), (50, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Mars, der Kriegsbringer (Holst · Die Planeten)",
+        "path": "midi/filmmusik/holst_mars.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 138,
+        "notes": [
+            (43, 0.5), (43, 0.5), (43, 0.5), (43, 1), (50, 0.5), (49, 0.5), (43, 1),
+            (43, 0.5), (43, 0.5), (43, 0.5), (43, 1), (44, 0.5), (43, 0.5), (43, 1),
+            (43, 0.5), (43, 0.5), (43, 0.5), (50, 1), (49, 1), (43, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Walkürenritt (Richard Wagner · Public Domain)",
+        "path": "midi/filmmusik/walkuerenritt.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 126,
+        "notes": [
+            (42, 0.5), (47, 0.5), (42, 0.5), (50, 1.5), (47, 1.5),
+            (50, 0.5), (47, 0.5), (50, 0.5), (54, 1.5), (50, 1.5),
+            (54, 0.5), (50, 0.5), (54, 0.5), (57, 1.5), (45, 1.5),
+            (49, 0.5), (45, 0.5), (49, 0.5), (52, 1.5), (49, 1.5)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Nimrod (Elgar · Enigma-Variationen)",
+        "path": "midi/filmmusik/elgar_nimrod.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 54,
+        "notes": [
+            (40, 1.5), (50, 1), (48, 1),
+            (45, 1.5), (55, 1), (53, 1),
+            (52, 1.5), (50, 1), (52, 1),
+            (48, 1.5), (47, 1), (48, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "7. Sinfonie · Allegretto (Beethoven)",
+        "path": "midi/filmmusik/beethoven_7_allegretto.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 72,
+        "notes": [
+            (52, 2), (52, 1), (52, 1), (52, 2), (53, 1), (52, 1),
+            (50, 2), (52, 1), (53, 1), (52, 2),
+            (55, 2), (55, 1), (55, 1), (55, 2), (57, 1), (55, 1),
+            (53, 2), (52, 1), (50, 1), (52, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Clair de Lune (Claude Debussy)",
+        "path": "midi/filmmusik/clair_de_lune.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 58,
+        "notes": [
+            (57, 1.5), (54, 1.5), (52, 1), (54, 0.5), (52, 0.5), (50, 1),
+            (52, 0.5), (50, 0.5), (49, 1), (50, 0.5), (49, 0.5),
+            (47, 1.5), (49, 0.5), (47, 0.5), (45, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Gymnopédie Nr. 1 (Erik Satie)",
+        "path": "midi/filmmusik/gymnopedie_1.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 76,
+        "notes": [
+            (54, 1), (57, 1), (55, 1), (54, 1), (49, 1), (47, 1), (49, 1), (50, 1), (45, 3),
+            (54, 1), (57, 1), (55, 1), (54, 1), (49, 1), (47, 1), (49, 1), (50, 1), (52, 3)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Lacrimosa (Mozart · Requiem)",
+        "path": "midi/filmmusik/mozart_lacrimosa.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 60,
+        "notes": [
+            (45, 1), (46, 0.5), (45, 1), (49, 0.5), (50, 1), (52, 0.5), (53, 1.5),
+            (52, 1), (55, 1), (53, 1.5), (57, 1), (56, 0.5), (58, 1), (57, 1.5),
+            (55, 0.5), (53, 1), (52, 2)
+        ]
+    },
+    {
+        "category": "Filmmusik",
+        "name": "Cavalleria Rusticana · Intermezzo (Mascagni)",
+        "path": "midi/filmmusik/cavalleria_intermezzo.mid",
+        "mode": "melody", "pos": 1, "minFret": 1, "maxFret": 6, "bpm": 64,
+        "notes": [
+            (48, 1), (57, 1.5), (55, 0.5), (53, 1), (55, 1), (52, 1),
+            (53, 1.5), (50, 0.5), (48, 2), (46, 1), (43, 1.5), (41, 0.5),
+            (40, 1), (41, 1), (43, 1), (45, 2)
         ]
     },
 

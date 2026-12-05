@@ -29,6 +29,19 @@ export class UIController {
                 this.cb.onChangeNoiseGate(Number(e.target.value));
             });
         }
+
+        const btnCalibrateSilence = document.getElementById('btnCalibrateSilence');
+        if (btnCalibrateSilence) {
+            btnCalibrateSilence.addEventListener('click', () => this.cb.onCalibrateSilence());
+        }
+
+        const btnToggleVibratoSmooth = document.getElementById('btnToggleVibratoSmooth');
+        if (btnToggleVibratoSmooth) {
+            btnToggleVibratoSmooth.addEventListener('click', () => {
+                const enabled = this.cb.onToggleVibratoSmooth();
+                this.setVibratoSmoothState(enabled);
+            });
+        }
         
         const btnBeep = document.getElementById('btnToggleBeep');
         if (btnBeep) {
@@ -147,6 +160,43 @@ export class UIController {
 
         document.querySelectorAll('.btn-melody-view').forEach(btn => {
             btn.addEventListener('click', () => this.cb.onChangeMelodyView(btn.dataset.melodyView));
+        });
+
+        const btnMelodyTargetTone = document.getElementById('btnMelodyTargetTone');
+        if (btnMelodyTargetTone) {
+            btnMelodyTargetTone.addEventListener('click', () => this.cb.onPlayMelodyTargetTone());
+        }
+
+        const btnMelodyLoop = document.getElementById('btnMelodyLoop');
+        if (btnMelodyLoop) {
+            btnMelodyLoop.addEventListener('click', () => this.cb.onToggleMelodyLoop());
+        }
+
+        const inputLoopStart = document.getElementById('inputLoopStart');
+        const inputLoopEnd = document.getElementById('inputLoopEnd');
+        const onLoopRangeChange = () => {
+            if (inputLoopStart && inputLoopEnd) {
+                this.cb.onChangeMelodyLoopRange(Number(inputLoopStart.value), Number(inputLoopEnd.value));
+            }
+        };
+        if (inputLoopStart) inputLoopStart.addEventListener('change', onLoopRangeChange);
+        if (inputLoopEnd) inputLoopEnd.addEventListener('change', onLoopRangeChange);
+
+        const btnMelodyTempoTrainer = document.getElementById('btnMelodyTempoTrainer');
+        if (btnMelodyTempoTrainer) {
+            btnMelodyTempoTrainer.addEventListener('click', () => this.cb.onToggleTempoTrainer());
+        }
+
+        const btnMelodyOctave = document.getElementById('btnMelodyOctave');
+        if (btnMelodyOctave) {
+            btnMelodyOctave.addEventListener('click', () => this.cb.onToggleOctaveMatch());
+        }
+
+        document.querySelectorAll('.tuner-string-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const midi = Number(card.dataset.stringMidi);
+                if (midi) this.cb.onPlayReferenceString(midi);
+            });
         });
 
         const selectMidiInst = document.getElementById('selectMidiInstrument');
@@ -457,6 +507,132 @@ export class UIController {
         });
     }
 
+    setMelodyTrainerUI({
+        loopEnabled = false,
+        loopStart = 1,
+        loopEnd = 8,
+        maxNotes = 1,
+        tempoTrainer = false,
+        octaveMatch = false
+    } = {}) {
+        const btnLoop = document.getElementById('btnMelodyLoop');
+        if (btnLoop) {
+            btnLoop.textContent = loopEnabled ? '🔁 Loop: AN' : '🔁 Loop: AUS';
+            btnLoop.classList.toggle('active', loopEnabled);
+        }
+        const inStart = document.getElementById('inputLoopStart');
+        const inEnd = document.getElementById('inputLoopEnd');
+        if (inStart) {
+            inStart.max = Math.max(1, maxNotes);
+            inStart.value = loopStart;
+        }
+        if (inEnd) {
+            inEnd.max = Math.max(1, maxNotes);
+            inEnd.value = loopEnd;
+        }
+
+        const btnTempo = document.getElementById('btnMelodyTempoTrainer');
+        if (btnTempo) {
+            btnTempo.textContent = tempoTrainer ? '📈 +5 BPM: AN' : '📈 +5 BPM: AUS';
+            btnTempo.classList.toggle('active', tempoTrainer);
+        }
+
+        const btnOct = document.getElementById('btnMelodyOctave');
+        if (btnOct) {
+            btnOct.textContent = octaveMatch ? '🎯 Oktav-Match: AN' : '🎯 Oktav-Match: AUS';
+            btnOct.classList.toggle('active', octaveMatch);
+        }
+    }
+
+    setMelodyFeedbackTrend(history = new Array()) {
+        const el = document.getElementById('melodyFeedbackTrend');
+        if (!el) return;
+        if (!history || history.length === 0) {
+            el.classList.add('hidden');
+            el.textContent = '';
+            return;
+        }
+        const vals = history.map(h => `${Number(h.avgPercent).toFixed(1).replace('.', ',')} %`);
+        const best = Math.min(...history.map(h => Number(h.avgPercent)));
+        const bestStr = best.toFixed(1).replace('.', ',');
+        el.textContent = history.length > 1
+            ? `Verlauf: ${vals.join(' → ')} (Bestwert: ${bestStr} %)`
+            : `Erster Durchlauf gespeichert (${vals[0]})`;
+        el.classList.remove('hidden');
+    }
+
+    setSilenceCalibrationState(isBusy, statusText = null, resetSelectValue = null) {
+        const btn = document.getElementById('btnCalibrateSilence');
+        const el = document.getElementById('silenceCalibStatus');
+        const sel = document.getElementById('selectNoiseGate');
+        if (btn) {
+            btn.disabled = isBusy;
+            btn.textContent = isBusy ? '⏳ Messe Stille (2s)...' : '🎙 2s Stille messen';
+        }
+        if (sel && resetSelectValue !== null) {
+            sel.value = String(resetSelectValue);
+        }
+        if (el) {
+            if (statusText) {
+                el.textContent = statusText;
+                el.classList.remove('hidden');
+            } else {
+                el.classList.add('hidden');
+                el.textContent = '';
+            }
+        }
+    }
+
+    setVibratoSmoothState(enabled) {
+        const btn = document.getElementById('btnToggleVibratoSmooth');
+        if (!btn) return;
+        btn.textContent = enabled ? '〰️ Vibrato-Glättung: AN' : '〰️ Vibrato-Glättung: AUS';
+        btn.classList.toggle('active', enabled);
+    }
+
+    updateTunerStringsPanel({ refFreq = 442, detectedMidi = null, cents = 0, tunedMap = {} } = {}) {
+        const stringMidis = Array.of(36, 43, 50, 57);
+        for (const m of stringMidis) {
+            const hzEl = document.querySelector(`[data-string-hz="${m}"]`);
+            if (hzEl) {
+                const hz = (refFreq * Math.pow(2, (m - 69) / 12)).toFixed(1).replace('.', ',');
+                hzEl.textContent = `${hz} Hz`;
+            }
+
+            const card = document.querySelector(`.tuner-string-card[data-string-midi="${m}"]`);
+            const indicator = document.querySelector(`[data-string-indicator="${m}"]`);
+            const statusEl = document.querySelector(`[data-string-status="${m}"]`);
+            const isActive = (detectedMidi === m);
+            const isTunedNow = isActive && Math.abs(cents) <= 12;
+            const isEverTuned = Boolean(tunedMap[m]);
+
+            if (card) {
+                card.classList.toggle('is-active', isActive && !isTunedNow);
+                card.classList.toggle('is-tuned', isTunedNow || (!isActive && isEverTuned));
+            }
+            if (indicator) {
+                indicator.classList.toggle('visible', isActive);
+                if (isActive) {
+                    const clamped = Math.max(-50, Math.min(50, cents));
+                    indicator.style.left = `${50 + clamped}%`;
+                    indicator.style.backgroundColor = isTunedNow ? '#10b981' : (Math.abs(cents) <= 25 ? '#f59e0b' : '#ef4444');
+                }
+            }
+            if (statusEl) {
+                if (isActive) {
+                    statusEl.textContent = isTunedNow ? `✓ Sauber (${cents >= 0 ? '+' : ''}${cents}c)` : `${cents >= 0 ? '+' : ''}${cents} Cent`;
+                    statusEl.style.color = isTunedNow ? 'var(--color-good)' : 'var(--text-main)';
+                } else if (isEverTuned) {
+                    statusEl.textContent = '✓ Gestimmt (Tippen = Ton)';
+                    statusEl.style.color = 'var(--color-good)';
+                } else {
+                    statusEl.textContent = 'Tippen = Referenzton';
+                    statusEl.style.color = 'var(--text-muted)';
+                }
+            }
+        }
+    }
+
     setPlayRecordAudioState(hasAudio, isPlaying) {
         const btn = document.getElementById('btnRecPlayAudio');
         if (!btn) return;
@@ -678,6 +854,7 @@ export class UIController {
         const recordBar = document.getElementById('recordBar');
         const melodyBar = document.getElementById('melodyBar');
         const melodyFeedbackBox = document.getElementById('melodyFeedbackBox');
+        const tunerStringsPanel = document.getElementById('tunerStringsPanel');
         const editorSheetWrapper = document.getElementById('editorSheetWrapper');
         const editorBar = document.getElementById('editorBar');
         const radio = document.querySelector(`input[name="playMode"][value="${mode}"]`);
@@ -686,8 +863,10 @@ export class UIController {
             appContainer.classList.toggle('mode-record', mode === 'record');
             appContainer.classList.toggle('mode-melody', mode === 'melody');
             appContainer.classList.toggle('mode-editor', mode === 'editor');
+            appContainer.classList.toggle('mode-tuner', mode === 'tuner');
         }
 
+        if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
         if (editorSheetWrapper) editorSheetWrapper.classList.toggle('hidden', mode !== 'editor');
         if (editorBar) editorBar.classList.toggle('hidden', mode !== 'editor');
 

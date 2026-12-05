@@ -88,6 +88,14 @@ class CelloApp {
 
         this.mode = 'position';
         this.melodyViewMode = 'cello'; // 'cello' | 'guitar' | 'piano'
+        this.currentExerciseKey = '';
+        this.melodyLoopEnabled = false;
+        this.melodyLoopStart = 1;
+        this.melodyLoopEnd = 8;
+        this.melodyTempoTrainer = false;
+        this.melodyOctaveMatch = false;
+        this.tunerTunedStrings = {};
+        this.vibratoSmoothing = false;
         this.currentNotes = new Array();
         this.melodyIndex = 0;
         this.currentNoteSamples = new Array();
@@ -123,7 +131,16 @@ class CelloApp {
                 }
             },
             onChangeMicProfile: (profile) => this.audioEngine.setInputProfile(profile),
-            onChangeNoiseGate: (scale) => this.audioEngine.setNoiseGate(scale),
+            onChangeNoiseGate: (scale) => {
+                this.audioEngine.setNoiseGate(scale);
+                this.ui.setSilenceCalibrationState(false, null);
+            },
+            onCalibrateSilence: () => this.calibrateSilenceThreshold(),
+            onToggleVibratoSmooth: () => {
+                this.vibratoSmoothing = !this.vibratoSmoothing;
+                this.audioEngine.setVibratoSmoothing(this.vibratoSmoothing);
+                return this.vibratoSmoothing;
+            },
             onToggleBeep: () => (this.beepEnabled = !this.beepEnabled),
             onToggleClapControl: () => {
                 this.clapDetector.enabled = !this.clapDetector.enabled;
@@ -160,6 +177,15 @@ class CelloApp {
             onTogglePlayMelody: (bpm) => this.togglePlayMelody(bpm),
             onRestartMelody: () => this.restartMelody(),
             onChangeMelodyView: (viewMode) => this.setMelodyViewMode(viewMode),
+            onPlayMelodyTargetTone: () => {
+                const target = this.currentNotes[this.melodyIndex];
+                if (target !== undefined) this.audioEngine.playReferenceTone(target, 0.9);
+            },
+            onToggleMelodyLoop: () => this.toggleMelodyLoop(),
+            onChangeMelodyLoopRange: (startVal, endVal) => this.setMelodyLoopRange(startVal, endVal),
+            onToggleTempoTrainer: () => this.toggleMelodyTempoTrainer(),
+            onToggleOctaveMatch: () => this.toggleMelodyOctaveMatch(),
+            onPlayReferenceString: (midi) => this.audioEngine.playReferenceTone(midi, 1.0),
             onToggleAudioRecord: () => this.toggleAudioRecording(),
             onUploadAudioRecord: (note) => this.uploadAudioRecording(note),
             onDownloadAudioRecord: () => this.audioRecorder.downloadWav('cello_ipad_test'),
@@ -173,7 +199,12 @@ class CelloApp {
             onUseBufferedAudioInFeedback: () => this.useBufferedAudioInFeedback(),
             onClearFeedbackAudio: () => this.clearFeedbackAudio(),
             onSubmitFeedback: (data) => this.submitFeedback(data),
-            onChangeRefFreq: (freq) => this.audioEngine.setReferenceFrequency(freq),
+            onChangeRefFreq: (freq) => {
+                this.audioEngine.setReferenceFrequency(freq);
+                if (this.mode === 'tuner') {
+                    this.ui.updateTunerStringsPanel({ refFreq: freq, tunedMap: this.tunerTunedStrings });
+                }
+            },
             onChangeMode: (mode) => this.setMode(mode),
             onSelectExercise: (idx) => { if (this.midiHandler.manifest[idx]) this.loadManifestEntry(this.midiHandler.manifest[idx]); },
             onUploadMidi: (file) => this.handleMidiUpload(file),
@@ -203,7 +234,55 @@ class CelloApp {
         });
 
         this.bindEditorInteractionEvents();
+        this.setupAudioLifecycleGuards();
         this.init();
+    }
+
+    setupAudioLifecycleGuards() {
+        const resumeAll = () => this.ensureAllAudioResumed();
+        document.addEventListener('pointerdown', resumeAll, { passive: true });
+        document.addEventListener('touchstart', resumeAll, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                resumeAll();
+                if (this.audioEngine.isRunning && !this.audioEngine.isStreamHealthy()) {
+                    this.audioEngine.stop();
+                    this.rollingAudio.detach();
+                    this.ui.setAudioButtonState(false);
+                    this.ui.resetDisplay();
+                    this.ui.setTargetHint('Mikrofon nach Hintergrundpause getrennt – bitte neu starten');
+                }
+            }
+        });
+    }
+
+    ensureAllAudioResumed() {
+        this.audioEngine.ensureResumed();
+        const contexts = Array.of(
+            this.metronome?.audioCtx,
+            this.recorder?.playAudioCtx,
+            this.melodyPlayer?.playAudioCtx,
+            this.editorPlayer?.playAudioCtx,
+            this.wavPlayer?.audioCtx
+        );
+        for (const ctx of contexts) {
+            if (ctx && ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
+        }
+    }
+
+    async calibrateSilenceThreshold() {
+        if (!this.audioEngine.isRunning) {
+            await this.toggleAudio('');
+        }
+        if (!this.audioEngine.isRunning) {
+            this.ui.setSilenceCalibrationState(false, '❌ Mikrofon nicht aktiv');
+            return;
+        }
+        this.ui.setSilenceCalibrationState(true, '🤫 Bitte 2 Sekunden ruhig bleiben …');
+        const res = await this.audioEngine.calibrateNoiseFloor(2000);
+        this.ui.setSilenceCalibrationState(false, `✅ Kalibriert (Schwelle: ${res.threshold.toFixed(4)})`, '1.0');
     }
 
     async init() {
@@ -800,12 +879,16 @@ class CelloApp {
     async loadManifestEntry(entry) {
         this.stopAllPlayback();
         const parsed = await this.midiHandler.loadMidiFromUrl(entry.path);
+        this.currentExerciseKey = entry.path || entry.name || '';
         this.currentNotes = parsed.notes;
         this.currentMelodyNoteObjects = parsed.noteObjects || parsed.notes.map(m => ({ midi: m, durationBeats: 1 }));
         if (entry.mode === 'melody' && parsed.bpm >= 30 && parsed.bpm <= 240) {
             this.metronome.setBpm(parsed.bpm);
             this.ui.setBpmValue(parsed.bpm);
         }
+        this.melodyLoopStart = 1;
+        this.melodyLoopEnd = Math.max(1, this.currentNotes.length);
+        this.syncMelodyTrainerControls();
         this.resetPlayState();
         this.fretUI.setPositionContext(entry.pos || 1, entry.minFret || 1, entry.maxFret || 6);
 
@@ -821,8 +904,12 @@ class CelloApp {
         try {
             this.stopAllPlayback();
             const parsed = await this.midiHandler.parseMidiFile(file);
+            this.currentExerciseKey = `upload:${file.name}`;
             this.currentNotes = parsed.notes;
             this.currentMelodyNoteObjects = parsed.noteObjects || parsed.notes.map(m => ({ midi: m, durationBeats: 1 }));
+            this.melodyLoopStart = 1;
+            this.melodyLoopEnd = Math.max(1, this.currentNotes.length);
+            this.syncMelodyTrainerControls();
             this.resetPlayState();
             this.updateEngineContext();
             this.renderVisuals();
@@ -869,13 +956,95 @@ class CelloApp {
     setMelodyViewMode(viewMode) {
         if (viewMode !== 'cello' && viewMode !== 'guitar' && viewMode !== 'piano') return;
         this.melodyViewMode = viewMode;
+        this.melodyOctaveMatch = (viewMode === 'guitar' || viewMode === 'piano');
+        this.audioEngine.setOctaveMatch(this.melodyOctaveMatch);
         this.ui.setMelodyViewState(viewMode);
+        this.syncMelodyTrainerControls();
         this.updateEngineContext();
         this.renderVisuals();
     }
 
+    getMelodyRangeIndices() {
+        const len = this.currentNotes.length;
+        if (len === 0) return { start: 0, end: 0 };
+        if (!this.melodyLoopEnabled) return { start: 0, end: len - 1 };
+        const start = Math.max(0, Math.min(len - 1, (this.melodyLoopStart || 1) - 1));
+        const end = Math.max(start, Math.min(len - 1, (this.melodyLoopEnd || len) - 1));
+        return { start, end };
+    }
+
+    syncMelodyTrainerControls() {
+        this.ui.setMelodyTrainerUI({
+            loopEnabled: this.melodyLoopEnabled,
+            loopStart: this.melodyLoopStart,
+            loopEnd: this.melodyLoopEnd,
+            maxNotes: Math.max(1, this.currentNotes.length),
+            tempoTrainer: this.melodyTempoTrainer,
+            octaveMatch: this.melodyOctaveMatch
+        });
+    }
+
+    toggleMelodyLoop() {
+        this.melodyLoopEnabled = !this.melodyLoopEnabled;
+        this.syncMelodyTrainerControls();
+        this.resetPlayState();
+        this.updateEngineContext();
+        this.renderVisuals();
+    }
+
+    setMelodyLoopRange(startVal, endVal) {
+        const maxLen = Math.max(1, this.currentNotes.length);
+        const s = Math.max(1, Math.min(maxLen, Math.round(startVal) || 1));
+        const e = Math.max(s, Math.min(maxLen, Math.round(endVal) || maxLen));
+        this.melodyLoopStart = s;
+        this.melodyLoopEnd = e;
+        this.syncMelodyTrainerControls();
+        if (this.melodyLoopEnabled) {
+            this.resetPlayState();
+            this.updateEngineContext();
+            this.renderVisuals();
+        }
+    }
+
+    toggleMelodyTempoTrainer() {
+        this.melodyTempoTrainer = !this.melodyTempoTrainer;
+        this.syncMelodyTrainerControls();
+    }
+
+    toggleMelodyOctaveMatch() {
+        this.melodyOctaveMatch = !this.melodyOctaveMatch;
+        this.audioEngine.setOctaveMatch(this.melodyOctaveMatch);
+        this.syncMelodyTrainerControls();
+    }
+
+    loadMelodyProgress(key) {
+        if (!key) return new Array();
+        try {
+            const store = JSON.parse(localStorage.getItem('cello_melody_progress_v1') || '{}');
+            return Array.isArray(store[key]) ? store[key] : new Array();
+        } catch (_) {
+            return new Array();
+        }
+    }
+
+    saveMelodyProgress(key, avgPercent) {
+        if (!key) return new Array();
+        try {
+            const store = JSON.parse(localStorage.getItem('cello_melody_progress_v1') || '{}');
+            const list = Array.isArray(store[key]) ? store[key] : new Array();
+            list.push({ avgPercent, ts: Date.now() });
+            const trimmed = list.slice(-5);
+            store[key] = trimmed;
+            localStorage.setItem('cello_melody_progress_v1', JSON.stringify(store));
+            return trimmed;
+        } catch (_) {
+            return new Array();
+        }
+    }
+
     resetPlayState() {
-        this.melodyIndex = 0;
+        const range = this.getMelodyRangeIndices();
+        this.melodyIndex = range.start;
         this.currentNoteSamples = new Array();
         this.melodyRunResults = new Array();
         this.melodyRunFinished = false;
@@ -886,6 +1055,7 @@ class CelloApp {
         this.silenceFrames = 0;
         this.lastCelebratedMidi = null;
         this.ui.setMelodyRunFeedback({ finished: false });
+        this.ui.setMelodyFeedbackTrend(this.loadMelodyProgress(this.currentExerciseKey));
     }
 
     completeMelodyRun() {
@@ -894,7 +1064,8 @@ class CelloApp {
         this.melodySilenceFrames = 0;
         this.waitingForRetrigger = false;
 
-        const valid = this.melodyRunResults.filter(Boolean);
+        const range = this.getMelodyRangeIndices();
+        const valid = this.melodyRunResults.slice(range.start, range.end + 1).filter(Boolean);
         if (valid.length === 0) {
             this.updateEngineContext();
             return;
@@ -917,6 +1088,18 @@ class CelloApp {
             noteFormatter: (midi) => this.midiHandler.midiToNoteName(midi),
             colorResolver: (cents) => this.fretUI.getIntonationColor(cents)
         });
+
+        if (!this.melodyLoopEnabled && this.currentExerciseKey) {
+            const trend = this.saveMelodyProgress(this.currentExerciseKey, avgPercent);
+            this.ui.setMelodyFeedbackTrend(trend);
+        }
+
+        if (this.melodyTempoTrainer) {
+            const curBpm = Number(document.getElementById('inputBpm')?.value) || this.metronome.bpm || 80;
+            const nextBpm = Math.min(240, curBpm + 5);
+            this.metronome.setBpm(nextBpm);
+            this.ui.setBpmValue(nextBpm);
+        }
         this.updateEngineContext();
     }
 
@@ -949,6 +1132,13 @@ class CelloApp {
         this.mode = newMode;
         if (newMode === 'editor' && this.editorNotes.length === 0 && this.recorder.recordedNotes.length > 0) {
             this.syncEditorFromRecorder();
+        }
+        if (newMode === 'tuner') {
+            this.tunerTunedStrings = {};
+            this.ui.updateTunerStringsPanel({
+                refFreq: this.audioEngine.referenceA4,
+                tunedMap: this.tunerTunedStrings
+            });
         }
         this.resetPlayState();
         this.syncClapSuppression();
@@ -1374,19 +1564,31 @@ class CelloApp {
     }
 
     updateEngineContext() {
+        if (this.mode === 'tuner') {
+            this.audioEngine.setFilterContext('position', Array.of(36, 43, 50, 57), null);
+            this.ui.setTargetHint(`Stimmgerät: C2 · G2 · D3 · A3 (Kammerton ${this.audioEngine.referenceA4} Hz)`);
+            this.ui.updateTunerStringsPanel({
+                refFreq: this.audioEngine.referenceA4,
+                tunedMap: this.tunerTunedStrings
+            });
+            return;
+        }
+
+        const range = this.getMelodyRangeIndices();
         const targetMidi = (this.mode === 'melody')
-            ? (this.melodyRunFinished ? this.currentNotes[0] : this.currentNotes[this.melodyIndex])
+            ? (this.melodyRunFinished ? this.currentNotes[range.start] : this.currentNotes[this.melodyIndex])
             : null;
         const filterMode = (this.mode === 'melody') ? 'melody' : 'position';
         this.audioEngine.setFilterContext(filterMode, this.currentNotes, targetMidi);
 
         if (this.mode === 'melody' && this.melodyRunFinished) {
+            const loopSuffix = this.melodyLoopEnabled ? ` (Loop ${range.start + 1}–${range.end + 1})` : '';
             if (this.melodySilenceEvalActive) {
-                this.ui.setTargetHint('Durchlauf ausgewertet – Neu anspielen oder ↺ Neustart');
-                this.ui.setMelodyStatus(`Durchlauf fertig (${this.currentNotes.length} / ${this.currentNotes.length}) · Auswertung aktiv`);
+                this.ui.setTargetHint(`Durchlauf ausgewertet${loopSuffix} – Neu anspielen oder ↺ Neustart`);
+                this.ui.setMelodyStatus(`Durchlauf fertig${loopSuffix} · Auswertung aktiv`);
             } else {
                 this.ui.setTargetHint('Letzte Note getroffen – kurz absetzen für Auswertung');
-                this.ui.setMelodyStatus(`Durchlauf fertig (${this.currentNotes.length} / ${this.currentNotes.length}) · Stille abwarten …`);
+                this.ui.setMelodyStatus(`Durchlauf fertig${loopSuffix} · Stille abwarten …`);
             }
             return;
         }
@@ -1405,12 +1607,13 @@ class CelloApp {
                 posHint = f ? ` | Saite ${this.fretUI.strings[f.stringIndex].name}, Finger ${f.finger}` : '';
             }
             const retriggerText = this.waitingForRetrigger ? '  ↻ (Neu ansetzen)' : '';
-            const nextMidi = (this.currentNotes.length > 1 && this.melodyIndex + 1 < this.currentNotes.length)
+            const nextMidi = (this.melodyIndex < range.end)
                 ? this.currentNotes[this.melodyIndex + 1]
                 : null;
             const nextText = nextMidi !== null ? ` · Danach: ${this.midiHandler.midiToNoteName(nextMidi)}` : ' · Letzte Note';
+            const loopHint = this.melodyLoopEnabled ? ` [Loop ${range.start + 1}–${range.end + 1}]` : '';
             this.ui.setTargetHint(`Ziel: ${this.midiHandler.midiToNoteName(targetMidi)}${posHint}${retriggerText}`);
-            this.ui.setMelodyStatus(`Note ${this.melodyIndex + 1} / ${this.currentNotes.length}${nextText}`);
+            this.ui.setMelodyStatus(`Note ${this.melodyIndex + 1} / ${this.currentNotes.length}${nextText}${loopHint}`);
         } else {
             this.ui.setTargetHint(`Lagen-Filter: ${Array.from(new Set(this.currentNotes)).length} Töne aktiv`);
         }
@@ -1452,11 +1655,20 @@ class CelloApp {
 
             this.checkMetronomeSilenceAutoStop(nowMs);
             this.ui.updateTunerDisplay('--', 0, 'silent');
+            if (this.mode === 'tuner') {
+                this.ui.updateTunerStringsPanel({
+                    refFreq: this.audioEngine.referenceA4,
+                    detectedMidi: null,
+                    cents: 0,
+                    tunedMap: this.tunerTunedStrings
+                });
+            }
             this.renderVisuals(null, 0);
             return;
         }
 
         const { midi, cents } = result;
+        const shownCents = result.displayCents !== undefined ? result.displayCents : cents;
         const noteStr = this.midiHandler.midiToNoteName(midi);
         const isGood = Math.abs(cents) <= 12;
 
@@ -1466,14 +1678,16 @@ class CelloApp {
         }
 
         if (this.mode === 'melody' && this.melodyRunFinished) {
+            const range = this.getMelodyRangeIndices();
+            const restartMidi = this.currentNotes[range.start];
             if (!this.melodySilenceEvalActive) {
                 this.melodySilenceFrames = 0;
-                this.ui.updateTunerDisplay(noteStr, cents, 'normal');
-                this.renderVisuals(midi, cents);
+                this.ui.updateTunerDisplay(noteStr, shownCents, 'normal');
+                this.renderVisuals(midi, shownCents);
                 return;
             }
-            // Nach 1,2s Auswertungs-Stille startet erneutes sauberes Anspielen des ersten Tons den nächsten Durchlauf
-            if ((nowMs - this.melodySilenceEnteredMs) >= 1200 && midi === this.currentNotes[0] && isGood) {
+            // Nach 1,2s Auswertungs-Stille startet erneutes sauberes Anspielen des Starttons den nächsten Durchlauf
+            if ((nowMs - this.melodySilenceEnteredMs) >= 1200 && midi === restartMidi && isGood) {
                 if (this.lastStableMidi === midi) {
                     this.holdFrames++;
                 } else {
@@ -1482,32 +1696,32 @@ class CelloApp {
                     this.currentNoteSamples = new Array();
                 }
                 this.currentNoteSamples.push(cents);
-                this.ui.updateTunerDisplay(noteStr, cents, 'normal');
+                this.ui.updateTunerDisplay(noteStr, shownCents, 'normal');
                 if (this.holdFrames >= this.requiredHoldFrames) {
                     const samples = this.currentNoteSamples.slice();
                     this.resetPlayState();
                     this.holdFrames = 0;
                     const avgCents = samples.reduce((a, b) => a + b, 0) / samples.length;
                     const avgAbsCents = samples.reduce((a, b) => a + Math.abs(b), 0) / samples.length;
-                    this.melodyRunResults[0] = { index: 0, midi, avgCents, avgAbsCents, sampleCount: samples.length };
+                    this.melodyRunResults[range.start] = { index: range.start, midi, avgCents, avgAbsCents, sampleCount: samples.length };
                     this.triggerHitFeedback(midi);
-                    if (this.currentNotes.length === 1) {
+                    if (range.start >= range.end) {
                         this.completeMelodyRun();
                     } else {
-                        this.melodyIndex = 1;
-                        if (this.currentNotes[1] === midi) {
+                        this.melodyIndex = range.start + 1;
+                        if (this.currentNotes[this.melodyIndex] === midi) {
                             this.waitingForRetrigger = true;
                             this.silenceFrames = 0;
                         }
                         this.updateEngineContext();
                     }
                 }
-                this.renderVisuals(midi, cents);
+                this.renderVisuals(midi, shownCents);
                 return;
             }
             this.holdFrames = 0;
-            this.ui.updateTunerDisplay(noteStr, cents, 'normal');
-            this.renderVisuals(midi, cents);
+            this.ui.updateTunerDisplay(noteStr, shownCents, 'normal');
+            this.renderVisuals(midi, shownCents);
             return;
         }
 
@@ -1519,12 +1733,12 @@ class CelloApp {
             } else if (isGood) {
                 this.silenceFrames = 0;
             }
-            this.ui.updateTunerDisplay(noteStr, cents, 'retrigger');
-            this.renderVisuals(midi, cents);
+            this.ui.updateTunerDisplay(noteStr, shownCents, 'retrigger');
+            this.renderVisuals(midi, shownCents);
             return;
         }
 
-        this.ui.updateTunerDisplay(noteStr, cents, 'normal');
+        this.ui.updateTunerDisplay(noteStr, shownCents, 'normal');
 
         if (this.mode === 'melody' && midi === this.currentNotes[this.melodyIndex]) {
             this.currentNoteSamples.push(cents);
@@ -1537,6 +1751,20 @@ class CelloApp {
             this.holdFrames = 1;
         }
 
+        if (this.mode === 'tuner') {
+            if (this.holdFrames >= this.requiredHoldFrames && isGood && !this.tunerTunedStrings[midi]) {
+                this.tunerTunedStrings[midi] = true;
+                this.triggerHitFeedback(midi);
+            }
+            this.ui.updateTunerStringsPanel({
+                refFreq: this.audioEngine.referenceA4,
+                detectedMidi: midi,
+                cents: shownCents,
+                tunedMap: this.tunerTunedStrings
+            });
+            return;
+        }
+
         if (this.holdFrames >= this.requiredHoldFrames) {
             if (this.mode === 'record' && this.recorder.isRecording) {
                 this.recorder.processNote(midi, this.metronome.getCurrentTime(), cents);
@@ -1546,6 +1774,7 @@ class CelloApp {
                 this.ui.setEditorStatus(`🔴 Aufnahme läuft (+${this.editorRecorder.recordedNotes.length + (this.editorRecorder.activeNote ? 1 : 0)} Noten)`);
             } else if (this.mode === 'melody' && isGood) {
                 this.holdFrames = 0;
+                const range = this.getMelodyRangeIndices();
                 const finishedMidi = this.currentNotes[this.melodyIndex];
                 const samples = this.currentNoteSamples.length > 0 ? this.currentNoteSamples : Array.of(cents);
                 const avgCents = samples.reduce((a, b) => a + b, 0) / samples.length;
@@ -1560,7 +1789,7 @@ class CelloApp {
                 this.currentNoteSamples = new Array();
                 this.triggerHitFeedback(finishedMidi);
 
-                if (this.melodyIndex + 1 < this.currentNotes.length) {
+                if (this.melodyIndex < range.end) {
                     this.melodyIndex++;
                     if (this.currentNotes[this.melodyIndex] === finishedMidi) {
                         this.waitingForRetrigger = true;
@@ -1586,7 +1815,7 @@ class CelloApp {
             }
         }
 
-        this.renderVisuals(midi, cents);
+        this.renderVisuals(midi, shownCents);
     }
 
     renderVisuals(detectedMidi = null, cents = 0) {

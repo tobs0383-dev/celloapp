@@ -199,6 +199,12 @@ export class CelloAudioEngine {
 
         this.pitchHistory = new Array();
         this.historySize = 4;
+        this.allowOctaveMatch = false;
+        this.vibratoSmoothing = false;
+        this.lastDisplayMidi = null;
+        this.displayCentBuffer = new Array();
+        this.isCalibratingNoise = false;
+        this.calibrationRmsSamples = new Array();
     }
 
     setReferenceFrequency(freq) {
@@ -238,6 +244,94 @@ export class CelloAudioEngine {
     setStabilityLevel(level) {
         const val = Number(level);
         this.historySize = Math.max(2, Math.min(10, Math.round(val / 2)));
+    }
+
+    setOctaveMatch(enabled) {
+        this.allowOctaveMatch = Boolean(enabled);
+        this.pitchHistory = new Array();
+    }
+
+    setVibratoSmoothing(enabled) {
+        this.vibratoSmoothing = Boolean(enabled);
+        this.displayCentBuffer = new Array();
+        this.lastDisplayMidi = null;
+    }
+
+    isStreamHealthy() {
+        if (!this.isRunning || !this.mediaStream) return false;
+        const tracks = this.mediaStream.getAudioTracks();
+        return tracks.length > 0 && tracks.some(t => t.readyState === 'live');
+    }
+
+    async ensureResumed() {
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+            try {
+                await this.audioCtx.resume();
+            } catch (_) {}
+        }
+    }
+
+    calibrateNoiseFloor(durationMs = 2000) {
+        return new Promise((resolve) => {
+            this.calibrationRmsSamples = new Array();
+            this.isCalibratingNoise = true;
+            setTimeout(() => {
+                this.isCalibratingNoise = false;
+                const samples = this.calibrationRmsSamples.slice().sort((a, b) => a - b);
+                this.calibrationRmsSamples = new Array();
+                if (samples.length === 0) {
+                    resolve({ threshold: this.rmsThreshold, noiseRms: 0 });
+                    return;
+                }
+                const p95Idx = Math.min(samples.length - 1, Math.floor(samples.length * 0.95));
+                const p95 = samples[p95Idx];
+                this.baseRmsThreshold = Math.max(0.004, Math.min(0.08, Number((p95 * 1.45).toFixed(4))));
+                this.noiseGateScale = 1.0;
+                this.rmsThreshold = this.baseRmsThreshold;
+                resolve({ threshold: this.rmsThreshold, noiseRms: p95 });
+            }, durationMs);
+        });
+    }
+
+    playReferenceTone(midi, durationSec = 0.9) {
+        try {
+            const ctx = (this.audioCtx && this.audioCtx.state !== 'closed')
+                ? this.audioCtx
+                : new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            const freq = this.midiToFreq(midi);
+            const osc = ctx.createOscillator();
+            const sub = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            sub.type = 'triangle';
+            sub.frequency.setValueAtTime(freq, now);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(Math.min(3500, freq * 3.8), now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.16, now + 0.04);
+            gain.gain.setValueAtTime(0.15, Math.max(now + 0.05, now + durationSec - 0.12));
+            gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+            osc.connect(filter);
+            sub.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now);
+            sub.start(now);
+            osc.stop(now + durationSec + 0.02);
+            sub.stop(now + durationSec + 0.02);
+        } catch (e) {
+            console.warn('Referenzton fehlgeschlagen:', e);
+        }
     }
 
     setFilterContext(mode, midiPool, singleTarget = null) {
@@ -404,6 +498,8 @@ export class CelloAudioEngine {
             }
         } else {
             this.pitchHistory = new Array();
+            this.displayCentBuffer = new Array();
+            this.lastDisplayMidi = null;
             this.onPitchDetected(null);
         }
 
@@ -418,6 +514,10 @@ export class CelloAudioEngine {
         }
         rms = Math.sqrt(rms / SIZE);
 
+        if (this.isCalibratingNoise) {
+            this.calibrationRmsSamples.push(rms);
+        }
+
         if (this.onLevelUpdate) {
             const percent = Math.min(100, Math.round(rms * 350));
             this.onLevelUpdate(percent);
@@ -425,9 +525,17 @@ export class CelloAudioEngine {
 
         if (rms < this.rmsThreshold) return -1;
 
-        const candidates = (this.mode === 'melody' && this.targetMidiNote !== null)
-            ? Array.of(this.targetMidiNote)
-            : this.allowedMidiNotes;
+        let candidates;
+        if (this.mode === 'melody' && this.targetMidiNote !== null) {
+            if (this.allowOctaveMatch) {
+                candidates = Array.of(this.targetMidiNote - 12, this.targetMidiNote, this.targetMidiNote + 12)
+                    .filter(m => m >= 28 && m <= 96);
+            } else {
+                candidates = Array.of(this.targetMidiNote);
+            }
+        } else {
+            candidates = this.allowedMidiNotes;
+        }
 
         let minFreq = 60;
         let maxFreq = 900;
@@ -497,9 +605,18 @@ export class CelloAudioEngine {
     }
 
     evaluateIntonation(detectedFreq) {
-        const candidates = (this.mode === 'melody' && this.targetMidiNote !== null)
-            ? Array.of(this.targetMidiNote)
-            : this.allowedMidiNotes;
+        let candidates;
+        const isMelodySingle = (this.mode === 'melody' && this.targetMidiNote !== null);
+        if (isMelodySingle) {
+            if (this.allowOctaveMatch) {
+                candidates = Array.of(this.targetMidiNote - 12, this.targetMidiNote, this.targetMidiNote + 12)
+                    .filter(m => m >= 28 && m <= 96);
+            } else {
+                candidates = Array.of(this.targetMidiNote);
+            }
+        } else {
+            candidates = this.allowedMidiNotes;
+        }
 
         let closestMidi = candidates[0] || 36;
         let smallestCentDiff = Infinity;
@@ -513,10 +630,28 @@ export class CelloAudioEngine {
             }
         }
 
+        const reportedMidi = isMelodySingle ? this.targetMidiNote : closestMidi;
+        const rawCents = Math.round(smallestCentDiff);
+        let displayCents = rawCents;
+
+        if (this.vibratoSmoothing) {
+            if (this.lastDisplayMidi !== reportedMidi) {
+                this.lastDisplayMidi = reportedMidi;
+                this.displayCentBuffer = new Array();
+            }
+            this.displayCentBuffer.push(rawCents);
+            if (this.displayCentBuffer.length > 9) {
+                this.displayCentBuffer.shift();
+            }
+            const sum = this.displayCentBuffer.reduce((a, b) => a + b, 0);
+            displayCents = Math.round(sum / this.displayCentBuffer.length);
+        }
+
         return {
             frequency: detectedFreq,
-            midi: closestMidi,
-            cents: Math.round(smallestCentDiff)
+            midi: reportedMidi,
+            cents: rawCents,
+            displayCents
         };
     }
 

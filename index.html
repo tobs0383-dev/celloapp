@@ -22,6 +22,8 @@
         </div>
 
         <div class="mode-switch">
+            <input type="radio" id="modeTuner" name="playMode" value="tuner">
+            <label for="modeTuner">🎚 Stimmgerät</label>
             <input type="radio" id="modePosition" name="playMode" value="position" checked>
             <label for="modePosition">Lage</label>
             <input type="radio" id="modeMelody" name="playMode" value="melody">
@@ -114,10 +116,58 @@
             </section>
         </div>
 
+        <section class="tuner-strings-panel hidden" id="tunerStringsPanel">
+            <button type="button" class="tuner-string-card" data-string-midi="36" title="Klicken für Referenzton C2">
+                <div class="tuner-string-head">
+                    <span class="tuner-string-name">C-Saite · C2</span>
+                    <span class="tuner-string-hz" data-string-hz="36">65,7 Hz</span>
+                </div>
+                <div class="tuner-string-meter">
+                    <div class="tuner-string-center-mark"></div>
+                    <div class="tuner-string-indicator" data-string-indicator="36"></div>
+                </div>
+                <div class="tuner-string-status" data-string-status="36">Tippen = Referenzton</div>
+            </button>
+            <button type="button" class="tuner-string-card" data-string-midi="43" title="Klicken für Referenzton G2">
+                <div class="tuner-string-head">
+                    <span class="tuner-string-name">G-Saite · G2</span>
+                    <span class="tuner-string-hz" data-string-hz="43">98,4 Hz</span>
+                </div>
+                <div class="tuner-string-meter">
+                    <div class="tuner-string-center-mark"></div>
+                    <div class="tuner-string-indicator" data-string-indicator="43"></div>
+                </div>
+                <div class="tuner-string-status" data-string-status="43">Tippen = Referenzton</div>
+            </button>
+            <button type="button" class="tuner-string-card" data-string-midi="50" title="Klicken für Referenzton D3">
+                <div class="tuner-string-head">
+                    <span class="tuner-string-name">D-Saite · D3</span>
+                    <span class="tuner-string-hz" data-string-hz="50">147,5 Hz</span>
+                </div>
+                <div class="tuner-string-meter">
+                    <div class="tuner-string-center-mark"></div>
+                    <div class="tuner-string-indicator" data-string-indicator="50"></div>
+                </div>
+                <div class="tuner-string-status" data-string-status="50">Tippen = Referenzton</div>
+            </button>
+            <button type="button" class="tuner-string-card" data-string-midi="57" title="Klicken für Referenzton A3">
+                <div class="tuner-string-head">
+                    <span class="tuner-string-name">A-Saite · A3</span>
+                    <span class="tuner-string-hz" data-string-hz="57">221,0 Hz</span>
+                </div>
+                <div class="tuner-string-meter">
+                    <div class="tuner-string-center-mark"></div>
+                    <div class="tuner-string-indicator" data-string-indicator="57"></div>
+                </div>
+                <div class="tuner-string-status" data-string-status="57">Tippen = Referenzton</div>
+            </button>
+        </section>
+
         <section class="melody-feedback-box hidden" id="melodyFeedbackBox">
             <div class="melody-feedback-summary">
                 <span class="melody-feedback-title">📊 Durchlauf-Feedback</span>
                 <span class="melody-feedback-avg" id="melodyFeedbackAvg">Noch kein Durchlauf abgeschlossen – spiele die Melodie einmal komplett durch.</span>
+                <span class="melody-feedback-trend hidden" id="melodyFeedbackTrend"></span>
             </div>
             <div class="melody-feedback-worst hidden" id="melodyFeedbackWorst"></div>
         </section>
@@ -154,6 +204,7 @@
                     <option value="organ">⛪ Orgel</option>
                     <option value="marimba">🪘 Marimba</option>
                 </select>
+                <button id="btnMelodyTargetTone" class="btn-secondary btn-compact" title="Aktuellen Zielton kurz vorspielen">🔊 Zielton</button>
                 <button id="btnMelodyRestart" class="btn-secondary" title="Melodie von vorn beginnen">↺ Neustart</button>
                 <div class="melody-view-switch" id="melodyViewSwitch" title="Darstellung im Melodie-Modus wählen">
                     <button type="button" class="btn-melody-view active" data-melody-view="cello">🎻 Cello + Noten</button>
@@ -161,7 +212,16 @@
                     <button type="button" class="btn-melody-view" data-melody-view="piano">🎹 Klavier + Noten</button>
                 </div>
             </div>
-            <span id="melodyStatusText"></span>
+            <div class="melody-trainer-controls">
+                <div class="melody-loop-box" title="Nur einen Abschnitt (Note A bis B) wiederholen">
+                    <button type="button" id="btnMelodyLoop" class="btn-secondary btn-compact">🔁 Loop: AUS</button>
+                    <label class="loop-num-label">A <input type="number" id="inputLoopStart" value="1" min="1" max="999"></label>
+                    <label class="loop-num-label">B <input type="number" id="inputLoopEnd" value="8" min="1" max="999"></label>
+                </div>
+                <button type="button" id="btnMelodyTempoTrainer" class="btn-secondary btn-compact" title="Tempo nach jedem Durchlauf automatisch um +5 BPM steigern">📈 +5 BPM: AUS</button>
+                <button type="button" id="btnMelodyOctave" class="btn-secondary btn-compact" title="Tonerkennung auf ±1 Oktave erweitern (ideal für Gitarre & Klavier)">🎯 Oktav-Match: AUS</button>
+                <span id="melodyStatusText"></span>
+            </div>
         </section>
 
         <section class="sheet-music-container hidden" id="sheetContainer">
@@ -213,7 +273,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.8.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.9.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -249,12 +309,21 @@
 
                 <div class="setting-item">
                     <label for="selectNoiseGate">Stille-Schwellenwert (Rauschfilter)</label>
-                    <select id="selectNoiseGate" title="Ab welcher Lautstärke Töne bei Stille ignoriert werden">
-                        <option value="0.6">Leise / empfindlich</option>
-                        <option value="1.0" selected>Standard</option>
-                        <option value="1.8">Hoch (lauter Raum)</option>
-                        <option value="2.8">Sehr hoch</option>
-                    </select>
+                    <div class="clap-setting-controls">
+                        <select id="selectNoiseGate" title="Ab welcher Lautstärke Töne bei Stille ignoriert werden">
+                            <option value="0.6">Leise / empfindlich</option>
+                            <option value="1.0" selected>Standard</option>
+                            <option value="1.8">Hoch (lauter Raum)</option>
+                            <option value="2.8">Sehr hoch</option>
+                        </select>
+                        <button type="button" id="btnCalibrateSilence" class="btn-secondary btn-compact" title="2 Sekunden Raumstille messen und Schwelle automatisch setzen">🎙 2s Stille messen</button>
+                    </div>
+                    <span id="silenceCalibStatus" class="feedback-audio-status hidden"></span>
+                </div>
+
+                <div class="setting-item">
+                    <span>Vibrato-Glättung (Anzeige)</span>
+                    <button id="btnToggleVibratoSmooth" class="btn-secondary" title="Glättet Nadel & <>-Anzeige leicht bei Cello-Vibrato">〰️ Vibrato-Glättung: AUS</button>
                 </div>
 
                 <div class="setting-item">
@@ -416,13 +485,13 @@
                 </div>
 
                 <div class="help-panel hidden" data-help-panel="modes">
-                    <h3>Modi: Lage & Melodie</h3>
+                    <h3>Modi: Lage, Stimmgerät &amp; Melodie</h3>
                     <div class="help-faq">
                         <div class="help-card">
-                            <strong>📍 Modus „Lage“ & Griffbrett</strong>
+                            <strong>📍 Modus „Lage“ &amp; 🎚 „Stimmgerät“</strong>
                             <ul>
-                                <li>Auf dem Griffbrett siehst du alle Töne der gewählten Lage als blaue Punkte.</li>
-                                <li><strong>Abgeschwächte, gestrichelte Punkte</strong> markieren Töne, die nur gestreckt erreichbar sind (4+ Finger).</li>
+                                <li>Auf dem Griffbrett siehst du alle Töne der gewählten Lage als blaue Punkte (gestrichelt = gestreckt erreichbar).</li>
+                                <li>Im Modus <strong>🎚 Stimmgerät</strong> stimmst du die 4 leeren Saiten (<strong>C2, G2, D3, A3</strong>) mit Live-Hz/Cent-Anzeige und grünem Haken ab 5 stabilen Frames. Tippe auf eine Saiten-Karte, um ihren Referenzton anzuspielen.</li>
                                 <li>Der erkannte Ton erscheint als grüner Leuchtring (sauber) bzw. als <strong>&lt;</strong> (zu tief) oder <strong>&gt;</strong> (zu hoch) – bei nur leichter Abweichung optisch abgeschwächt.</li>
                             </ul>
                         </div>
@@ -443,7 +512,8 @@
                                 <li>Oben siehst du breit die Notation (oder Tabulatur), darunter das Instrument und den Tuner sowie ganz unten die <strong>📊 Durchlauf-Feedback</strong>-Box.</li>
                                 <li><strong>Darstellung umschalten:</strong> Wähle direkt in der Melodie-Leiste zwischen <strong>🎻 Cello + Noten</strong> (Bassschlüssel), <strong>🎸 Gitarre + Tab</strong> (6-saitiges Griffbrett + Tabulatur) und <strong>🎹 Klavier + Noten</strong> (Tastatur + Violin-/Bass-System).</li>
                                 <li>Der aktuelle Zielton leuchtet <strong>kräftig orange</strong>, der <strong>als nächstes erwartete Ton</strong> wird als Vorschau in einem <strong>schwächeren Orange (→)</strong> markiert.</li>
-                                <li>Nach einem kompletten Durchlauf zeigt die Feedback-Box die durchschnittliche Abweichung in <strong>%</strong> sowie die <strong>3 Noten mit der höchsten Abweichung</strong>; sobald Stille herrscht, färben sich alle Punkte/Tasten und Noten nach der Lage-Farblogik (Blau / Grün / Orange / Rot).</li>
+                                <li>Nach einem kompletten Durchlauf zeigt die Feedback-Box die durchschnittliche Abweichung in <strong>%</strong>, die <strong>3 Noten mit der höchsten Abweichung</strong> sowie deinen <strong>Lern-Verlauf der letzten 5 Durchläufe</strong> pro Stück; sobald Stille herrscht, färben sich alle Punkte/Tasten und Noten nach der Lage-Farblogik.</li>
+                                <li><strong>Übe-Trainer:</strong> Nutze <strong>🔊 Zielton</strong> (spielt den erwarteten Ton vor), <strong>🔁 Loop A–B</strong> (z. B. Note 1 bis 8 in Endlosschleife), <strong>📈 +5 BPM</strong> (steigert das Tempo automatisch nach jedem Durchlauf) und <strong>🎯 Oktav-Match</strong> (erkennt bei Gitarre &amp; Klavier auch ±1 Oktave).</li>
                                 <li>In der Übungsauswahl stehen neben Klassik auch rechtefreie Beispiele aus <strong>Pop, Rock, Techno, Filmmusik</strong> und <strong>Memes</strong> bereit; über <strong>🎹 Melodie anhören</strong> spielst du sie mit einem der 6 Instrumente ab.</li>
                             </ul>
                         </div>
@@ -505,7 +575,7 @@
                         <div class="help-card">
                             <strong>⚙️ Einstellungen & Audio-Diagnose</strong>
                             <ul>
-                                <li>Enthält Audio-Eingang, Mikrofon-Profil (<em>E-Cello / Akustik / Weit</em>), <strong>Stille-Schwellenwert (Rauschfilter)</strong> gegen tiefe Geistertöne bei Stille, Kammerton (<em>440 / 442 Hz</em>), Erkennungs-Stabilität, Bestätigungston, Klatsch-Empfindlichkeit, <em>.mid</em>-Import sowie <strong>🎙️ Audio-Test</strong> für unkomprimierte WAV-Aufnahmen.</li>
+                                <li>Enthält Audio-Eingang, Mikrofon-Profil (<em>E-Cello / Akustik / Weit</em>), <strong>Stille-Schwellenwert</strong> inkl. <strong>🎙 2s Stille messen</strong> (misst automatisch den Raumpegel), <strong>〰️ Vibrato-Glättung</strong> für eine ruhigere Cent-Anzeige beim Vibrato, Kammerton (<em>440 / 442 Hz</em>), Erkennungs-Stabilität, Bestätigungston, Klatsch-Empfindlichkeit, <em>.mid</em>-Import sowie <strong>🎙️ Audio-Test</strong>.</li>
                             </ul>
                         </div>
 

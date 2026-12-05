@@ -2,6 +2,29 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.9.0] – 2026-12-05
+### Hinzugefügt
+- **Eigener Modus `🎚 Stimmgerät`:** Großes 4-Saiten-Panel (`C2`, `G2`, `D3`, `A3`) mit Live-Abweichungsbalken, Prozent-/Cent-Logik, grünem Haken bei stabil gestimmter Saite und Referenzton-Wiedergabe per Klick/Tap.
+- **Melodie-Trainer & Lern-Verlauf:**
+  - **Lern-Fortschritt pro Stück:** Speichert automatisch die letzten 5 Durchläufe in `localStorage` (`cello_melody_progress_v1`) und zeigt den Trend direkt in der Durchlauf-Feedback-Box.
+  - **`🔊 Zielton`:** Spielt den aktuell erwarteten Zielton jederzeit als Referenz vor.
+  - **`🔁 Loop A–B`:** Endlosschleife für beliebige Notenbereiche (von–bis) zum gezielten Üben schwerer Stellen.
+  - **`📈 +5 BPM`:** Automatische Tempo-Steigerung um +5 BPM nach jedem abgeschlossenen Durchlauf.
+  - **`🎯 Oktav-Match` (Gitarre & Klavier):** Echte ±1-Oktaven-Erkennung in der Audio-Engine (`CelloAudioEngine.setOctaveMatch`), die sich in der Gitarren- und Klavier-Ansicht automatisch aktiviert und umschaltbar bleibt.
+- **Mikrofon- & iOS-Komfort:**
+  - **`🎙 2s Stille messen`:** Misst 2 Sekunden Raumgeräusche und setzt den Stille-Schwellenwert automatisch über das 95.-Perzentil (`noiseFloorRms * 1.45`).
+  - **`〰️ Vibrato-Glättung`:** Optionaler Anzeige-Filter in den Einstellungen für eine ruhigere Nadel- und `<>`-Darstellung beim Vibrato ohne Verzögerung der Tonerkennung.
+  - **iOS/iPadOS Audio-Lifecycle-Guard:** Reaktiviert `AudioContext`s automatisch bei Berührung (`pointerdown`/`touchstart`) und beim Zurückkehren aus dem Hintergrund (`visibilitychange`).
+
+## [1.8.3] – 2026-12-05
+### Hinzugefügt
+- **8 weitere gemeinfreie Filmmusik-Klassiker (`Filmmusik`):** *Mars, der Kriegsbringer (Holst)*, *Walkürenritt (Wagner)*, *Nimrod (Elgar)*, *7. Sinfonie Allegretto (Beethoven)*, *Clair de Lune (Debussy)*, *Gymnopédie Nr. 1 (Satie)*, *Lacrimosa (Mozart)* und *Cavalleria Rusticana · Intermezzo (Mascagni)*.
+
+## [1.8.2] – 2026-12-05
+### Hinzugefügt
+- **Neue Tonleitern:** *D-Dur*, *F-Dur*, *A-Dur*, *C-Moll (harmonisch)*, *D-Moll (harmonisch)*, *G-Moll (natürlich)*, *A-Moll Blues-Tonleiter* sowie *Chromatisch (1. Lage · C2–D4)*.
+- **Neue Arpeggios:** *D-Dur*, *F-Dur*, *C-Moll*, *D-Moll*, *A-Moll* (jeweils 2 Oktaven) sowie die Dominantseptakkorde *D7* und *G7*.
+
 ## [1.8.1] – 2026-12-05
 ### Hinzugefügt
 - **Gemeinfreie Game-Musik (`Game-Musik`):** *Korobeiniki (Traditionell)*, *Tanz der Zuckerfee (Tschaikowski)*, *Toreador-Marsch (Bizet)*, *Mondscheinsonate 1. Satz (Beethoven)*, *Eine Nacht auf dem kahlen Berge (Mussorgski)*, *Toccata und Fuge d-Moll (Bach)*, *Csikós Post (Necke)* und *Can-Can (Offenbach)* als kurze Melodien hinzugefügt.

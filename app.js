@@ -452,9 +452,6 @@ class CelloApp {
         this.frogLadderInstrument = (this.profileStore?.getPlayedInstrument?.() === 'guitar') ? 'guitar' : 'cello';
         this.frogLadderGame = new FrogLadderGame(document.getElementById('frogLadderCanvas'), {
             midiToNoteName: (m) => this.midiHandler.midiToNoteName(m),
-            onCatch: () => {
-                if (this.beepEnabled) this.audioEngine.playSuccessBeep();
-            },
             onGameOver: (stats) => {
                 this.ui.showFrogLadderGameOver({
                     ...stats,
@@ -535,6 +532,7 @@ class CelloApp {
             this.editorPlayer?.playAudioCtx,
             this.wavPlayer?.audioCtx,
             this.noteFlightAudio?.audioCtx,
+            this.frogLadderGame?.soundFx?.audioCtx,
             this.midiOut?.audioCtx
         );
         for (const ctx of contexts) {
@@ -3261,6 +3259,7 @@ class CelloApp {
     async startFrogLadderSession({ useMic = null } = {}) {
         const wantMic = (useMic === null) ? this.lastFrogLadderUsedMic : Boolean(useMic);
         this.lastFrogLadderUsedMic = wantMic;
+        this.frogLadderGame?.soundFx?.ensureResumed();
         if (wantMic && !this.audioEngine.isRunning) {
             await this.toggleAudio('', { deferAutoGain: true });
             if (!this.audioEngine.isRunning) {

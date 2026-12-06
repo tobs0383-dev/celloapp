@@ -1,4 +1,5 @@
 import { roundRectPath } from './noteFlightThemes.js';
+import { FrogSoundEngine } from './frogLadderAudio.js';
 
 const CELLO_STRINGS = Array.of(
     { name: 'A', openMidi: 57 },
@@ -249,6 +250,8 @@ export class FrogLadderGame {
         this.activePointerId = null;
         this.pointerControlUntilMs = 0;
 
+        this.soundFx = new FrogSoundEngine();
+
         this.bindPointerControls();
     }
 
@@ -381,6 +384,7 @@ export class FrogLadderGame {
         this.tongueTargetX = this.tongueTipX;
         this.tongueVisible = false;
 
+        this.soundFx.ensureResumed();
         this.spawnNextFly(now);
         this.bannerText = `🐸 Tonleiter: ${this.activeScale.label} · 2 Minuten!`;
         this.bannerUntilMs = now + 2600;
@@ -467,11 +471,17 @@ export class FrogLadderGame {
             silentFrames: 0,
             lastRel: 0
         };
+        this.soundFx.playFlyBuzz();
     }
 
     finishRound() {
         this.stopLoop();
         const tier = getFrogOutcomeTier(this.score, this.fliesCaught);
+        if (tier.key === 'satt' || tier.key === 'gluecklich_fett') {
+            this.soundFx.playBelch();
+        } else {
+            this.soundFx.playFailCartoon();
+        }
         if (this.onGameOver) {
             this.onGameOver({
                 score: this.score,
@@ -645,6 +655,7 @@ export class FrogLadderGame {
             color: '#6ee7b7',
             life: 1.2
         });
+        this.soundFx.playYum();
         if (this.onCatch) this.onCatch({ fly, score: this.score, fliesCaught: this.fliesCaught });
     }
 
@@ -656,6 +667,7 @@ export class FrogLadderGame {
         this.streak = 0;
         this.sadUntilMs = now + 650;
         this.nextFlyAtMs = now + 750;
+        this.soundFx.playCheekyLaugh();
 
         let quip;
         if (fly.tooLongFrames === 0 && fly.tooShortFrames === 0) {
@@ -878,84 +890,153 @@ export class FrogLadderGame {
         const fx = (this.ladderLeftX + this.ladderRightX) / 2;
         const fy = this.frogY - 8;
         const chomp = now < this.chompUntilMs;
-        const chubbiness = Math.min(14, this.fliesCaught * 0.8);
+        const tier = getFrogOutcomeTier(this.score, this.fliesCaught);
+        const fatRatio = Math.max(0, Math.min(1, this.fliesCaught / 18));
+        const bodyRx = 16 + fatRatio * 28; // Dünn (16) -> rund & dick vollgefressen (44)
+        const bodyRy = 23 + fatRatio * 7;
+        const legRx = 9 + fatRatio * 7;
+        const legRy = 5 + fatRatio * 4;
+        const legOffsetX = Math.max(15, bodyRx * 0.72);
+        const isStarving = this.fliesCaught < 4;
+        const isStuffed = tier.key === 'gluecklich_fett';
+        const isSattOrMore = tier.key === 'satt' || isStuffed;
+        const shiverX = (this.fliesCaught === 0 && !this.tongueVisible) ? Math.sin(now * 0.04) * 1.4 : 0;
 
         ctx.save();
-        ctx.translate(fx, fy);
+        ctx.translate(fx + shiverX, fy);
 
-        // Hinterbeine auf der Sprosse
-        ctx.fillStyle = '#f5eedc';
-        ctx.strokeStyle = '#1b1713';
-        ctx.lineWidth = 3;
+        // Hinterbeine auf der Sprosse (wachsen mit)
         [-1, 1].forEach((side) => {
+            ctx.fillStyle = '#f5eedc';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.ellipse(side * 22, 16, 13, 8, side * 0.3, 0, Math.PI * 2);
+            ctx.ellipse(side * legOffsetX, 16, legRx, legRy, side * 0.3, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = '#15803d';
+            ctx.fillStyle = isStarving ? '#4d7c0f' : '#15803d';
             ctx.beginPath();
-            ctx.ellipse(side * 22, 16, 10, 6, side * 0.3, 0, Math.PI * 2);
+            ctx.ellipse(side * legOffsetX, 16, legRx - 2.5, legRy - 1.5, side * 0.3, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = '#f5eedc';
         });
 
-        // Frosch-Körper (wächst sanft mit jedem Fang!)
+        // Frosch-Körper (startet dünn & hungrig, wird mit jedem Fang dicker bis vollgefressen!)
         ctx.fillStyle = '#f5eedc';
         ctx.strokeStyle = '#1b1713';
         ctx.lineWidth = 3.2;
         ctx.beginPath();
-        ctx.ellipse(0, 4, 28 + chubbiness, 23 + chubbiness * 0.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 4, bodyRx + 4, bodyRy + 4, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#22c55e';
+        ctx.fillStyle = isStarving ? '#65a30d' : '#22c55e';
         ctx.beginPath();
-        ctx.ellipse(0, 4, 24 + chubbiness, 19 + chubbiness * 0.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 4, bodyRx, bodyRy, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Heller Bauch
-        ctx.fillStyle = '#bef264';
+        // Bauch (schmal & knochig beim Hungern -> prall & hellgrün beim Vollfressen)
+        const bellyRx = Math.max(8, bodyRx * 0.68);
+        const bellyRy = Math.max(10, bodyRy * 0.62);
+        ctx.fillStyle = isStarving ? '#a3e635' : (isStuffed ? '#d9f99d' : '#bef264');
         ctx.beginPath();
-        ctx.ellipse(4, 9, 16 + chubbiness * 0.65, 11 + chubbiness * 0.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(3, 8, bellyRx, bellyRy, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Kulleraugen oben rechts
-        [-2, 12].forEach((ex) => {
-            ctx.beginPath();
-            ctx.arc(ex, -16, 9, 0, Math.PI * 2);
-            ctx.fillStyle = '#22c55e';
+        // Sichtbare Rippen bei hungrigem/dünnem Frosch (0..3 Fliegen)
+        if (isStarving) {
+            ctx.strokeStyle = 'rgba(27, 23, 19, 0.72)';
+            ctx.lineWidth = 1.8;
+            [-3, 4, 11].forEach((ry) => {
+                ctx.beginPath();
+                ctx.moveTo(-bellyRx * 0.55, ry);
+                ctx.lineTo(bellyRx * 0.75, ry);
+                ctx.stroke();
+            });
+        }
+
+        // Kleine Goldkrone wenn vollgefressen ("glücklicher fetter Frosch")
+        if (isStuffed) {
+            ctx.fillStyle = '#fbbf24';
             ctx.strokeStyle = '#1b1713';
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-10, -bodyRy - 2);
+            ctx.lineTo(-8, -bodyRy - 15);
+            ctx.lineTo(-2, -bodyRy - 7);
+            ctx.lineTo(2, -bodyRy - 17);
+            ctx.lineTo(6, -bodyRy - 7);
+            ctx.lineTo(12, -bodyRy - 15);
+            ctx.lineTo(14, -bodyRy - 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // Kulleraugen (groß & flehend wenn hungrig, selig lächelnd wenn pappsatt)
+        const eyeY = -bodyRy + 5;
+        [-2, 11].forEach((ex) => {
+            ctx.beginPath();
+            ctx.arc(ex, eyeY, isStarving ? 9.5 : 8.8, 0, Math.PI * 2);
+            ctx.fillStyle = isStarving ? '#65a30d' : '#22c55e';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2.4;
             ctx.fill();
             ctx.stroke();
 
-            ctx.beginPath();
-            ctx.arc(ex, -16, 6.2, 0, Math.PI * 2);
-            ctx.fillStyle = '#ffffff';
-            ctx.fill();
+            if (isStuffed && !this.tongueVisible && !chomp) {
+                ctx.strokeStyle = '#1b1713';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.arc(ex, eyeY + 1, 4.5, Math.PI * 1.15, Math.PI * 1.85);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.arc(ex, eyeY, isStarving ? 6.6 : 6.0, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
 
-            ctx.beginPath();
-            ctx.arc(ex + 2, -16, 2.7, 0, Math.PI * 2);
-            ctx.fillStyle = '#111827';
-            ctx.fill();
+                ctx.beginPath();
+                ctx.arc(ex + 1.8, eyeY, isStarving ? 3.2 : 2.6, 0, Math.PI * 2);
+                ctx.fillStyle = '#111827';
+                ctx.fill();
+            }
         });
 
-        // Mund (offen beim Schmatzen oder Zunge ausfahren, sonst Grinsen)
+        // Rosige Bäckchen wenn satt oder vollgefressen
+        if (isSattOrMore) {
+            ctx.fillStyle = isStuffed ? 'rgba(244, 63, 94, 0.45)' : 'rgba(244, 63, 94, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(Math.min(bodyRx - 6, 18), 2, 6, 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Mund (offen beim Schmatzen/Zunge, hängend bei Hunger, rundes Grinsen ab Satt)
+        const mouthAnchorX = Math.max(11, Math.min(bodyRx - 2, 18));
         ctx.strokeStyle = '#1b1713';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         if (chomp || this.tongueVisible) {
-            ctx.ellipse(18, 0, 8, 6, 0, 0, Math.PI * 2);
+            ctx.ellipse(mouthAnchorX, 0, 8, 6, 0, 0, Math.PI * 2);
             ctx.fillStyle = '#be123c';
             ctx.fill();
             ctx.stroke();
-        } else if (now < this.sadUntilMs) {
-            ctx.arc(15, 6, 7, Math.PI * 1.1, Math.PI * 1.9);
+        } else if (now < this.sadUntilMs || this.fliesCaught === 0) {
+            ctx.arc(mouthAnchorX - 2, 6, 6.5, Math.PI * 1.15, Math.PI * 1.88);
             ctx.stroke();
         } else {
-            ctx.arc(14, -2, 9, 0.15 * Math.PI, 0.75 * Math.PI);
+            ctx.arc(mouthAnchorX - 3, -1, 8 + fatRatio * 4, 0.12 * Math.PI, 0.82 * Math.PI);
             ctx.stroke();
+        }
+
+        // Dezenter "*knurr*"-Hinweis bei 0 gefangenen Fliegen
+        if (this.fliesCaught === 0 && !this.tongueVisible) {
+            ctx.font = '800 11px sans-serif';
+            ctx.fillStyle = '#fde68a';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3;
+            ctx.strokeText('*knurr…*', 2, -bodyRy - 12);
+            ctx.fillText('*knurr…*', 2, -bodyRy - 12);
         }
 
         ctx.restore();

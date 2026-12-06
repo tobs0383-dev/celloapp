@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.35.1] – 2026-12-06
+### Neu & Verbessert
+- **Cartoon-Soundeffekte & Hunger-Wachstum für „🐸 Frosch-Leiter“ (`frogLadderAudio.js`, `frogLadderGame.js`):**
+  - **Je 3 zufällige Sound-Variationen:** Kurzes Fliegen-Surren (*„bsss“*) beim Erscheinen, fröhliches *„Yum!“* beim Verspeisen und freches Kichern/Lachen beim Entkommen einer Fliege.
+  - **Sichtbare Bauch-Progression:** Der Frosch beginnt dünn und hungrig (inkl. sichtbarer Rippen und `*knurr…*`), nimmt mit jeder gefangenen Fliege sichtbar zu und wird am Ende zum dicken, vollgefressenen Königsfrosch mit Krone.
+  - **Passendes Rundenende-Audio:** Ein satter/vollgefressener Frosch rülpst nach den 2 Minuten zufrieden (3 Variationen), bei einem noch hungrigen/verhungernden Frosch ertönt eine Cartoon-Fehlschlag-Melodie (3 Variationen).
+
 ## [1.35.0] – 2026-12-06
 ### Neu
 - **Neues Fingerbrett-Spiel „🐸 Frosch-Leiter“ (`frogLadderGame.js`, `index.html`, `style.css`, `uicontroller.js`, `app.js`):**

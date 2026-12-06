@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cello-coach-v86';
+const CACHE_NAME = 'cello-coach-v87';
 
 const CORE_ASSETS = Array.of(
     './index.html',
@@ -20,6 +20,7 @@ const CORE_ASSETS = Array.of(
     './noteFlightAudio.js',
     './chordNinjaGame.js',
     './frogLadderGame.js',
+    './frogLadderAudio.js',
     './midiOut.js',
     './submissionBundle.js',
     './versionChecker.js',

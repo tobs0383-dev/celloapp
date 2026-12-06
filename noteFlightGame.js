@@ -26,7 +26,7 @@ import {
 const TOLERANCE_STEPS = Array.of(40, 32, 25, 18, 12);
 
 export class NoteFlightGame {
-    constructor(canvas, { midiToNoteName = null, onGatePass = null, onHit = null, onGameOver = null, onRunComplete = null, themeId = 'random' } = {}) {
+    constructor(canvas, { midiToNoteName = null, onGatePass = null, onHit = null, onGameOver = null, onRunComplete = null, onRenderFretHelp = null, themeId = 'random' } = {}) {
         this.canvas = canvas;
         this.ctx = canvas ? canvas.getContext('2d') : null;
         this.midiToNoteName = midiToNoteName || ((m) => `M${m}`);
@@ -34,6 +34,7 @@ export class NoteFlightGame {
         this.onHit = onHit;
         this.onGameOver = onGameOver;
         this.onRunComplete = onRunComplete;
+        this.onRenderFretHelp = onRenderFretHelp;
 
         this.width = 1280;
         this.height = 720;
@@ -75,9 +76,14 @@ export class NoteFlightGame {
         this.invulnUntilMs = 0;
         this.hitFlashUntilMs = 0;
         this.healFlashUntilMs = 0;
+        this.reboundTimer = 0;
+        this.reboundDuration = 0.42;
+        this.reboundDistancePx = 0;
+        this.birdRecoilX = 0;
 
         // Live-Pitch
         this.lastPitchMs = 0;
+        this.lastDetectedMidi = null;
         this.lastDetectedCents = 0;
         this.hasLivePitch = false;
 
@@ -265,6 +271,9 @@ export class NoteFlightGame {
         this.invulnUntilMs = 0;
         this.hitFlashUntilMs = 0;
         this.healFlashUntilMs = 0;
+        this.reboundTimer = 0;
+        this.reboundDistancePx = 0;
+        this.birdRecoilX = 0;
         this.particles = new Array();
         this.floatingTexts = new Array();
 
@@ -275,6 +284,7 @@ export class NoteFlightGame {
         this.targetCameraMidi = firstMidi;
         this.hasLivePitch = false;
         this.lastPitchMs = 0;
+        this.lastDetectedMidi = null;
         this.lastDetectedCents = 0;
 
         this.spawnRunGates(1);
@@ -296,11 +306,19 @@ export class NoteFlightGame {
             x: startX + idx * this.gateSpacingPx,
             gapHalf: this.getGapHalfPx(this.toleranceCents),
             variant: idx % 3,
-            state: 'listening', // 'listening' | 'passed' | 'hit'
+            state: 'listening', // 'listening' | 'passed'
             stateUntilMs: 0,
+            failAttempts: 0,
+            collidedOnce: false,
+            lastHitAtMs: 0,
+            hitSide: null,
             quip: quips[idx % quips.length],
             praiseQuip: ''
         }));
+    }
+
+    getActiveListeningGate() {
+        return this.gates.find(g => g.state === 'listening') || null;
     }
 
     startLoop() {
@@ -337,6 +355,7 @@ export class NoteFlightGame {
             return;
         }
         this.targetBirdMidi = res.midi + (Number(res.cents) || 0) / 100;
+        this.lastDetectedMidi = Math.round(res.midi);
         this.lastDetectedCents = Math.round(Number(res.cents) || 0);
         this.lastPitchMs = now;
         this.hasLivePitch = true;
@@ -394,34 +413,46 @@ export class NoteFlightGame {
         }
         this.birdY = Math.max(58, Math.min(this.height - 48, this.midiToY(this.birdMidi)));
 
-        // Tore nach links scrollen (4 Geschwindigkeitsstufen + moderates Lauf-Scaling)
+        // Bei Kollisions-Abprall zurückfedern, sonst normal weiter nach links scrollen
         const tierBoostPx = [0, 34, 72, 114][Math.max(0, Math.min(3, this.speedTier - 1))] || 0;
         const speed = this.scrollSpeedPx + tierBoostPx + Math.min(60, (this.runNumber - 1) * 12);
-        for (const gate of this.gates) {
-            gate.x -= speed * dt;
-        }
+        if (this.reboundTimer > 0) {
+            const prevRatio = this.reboundTimer / this.reboundDuration;
+            this.reboundTimer = Math.max(0, this.reboundTimer - dt);
+            const nextRatio = this.reboundTimer / this.reboundDuration;
+            const backStepPx = this.reboundDistancePx * (prevRatio * prevRatio - nextRatio * nextRatio);
+            for (const gate of this.gates) {
+                gate.x += backStepPx;
+            }
+            this.birdRecoilX = -Math.sin(nextRatio * Math.PI) * 26;
+        } else {
+            this.birdRecoilX = 0;
+            for (const gate of this.gates) {
+                gate.x -= speed * dt;
+            }
 
-        // Kollision & Tordurchflug prüfen
-        const birdLeft = this.birdX - this.birdRadius + 3;
-        const birdRight = this.birdX + this.birdRadius - 3;
-        const birdTop = this.birdY - this.birdRadius + 2;
-        const birdBottom = this.birdY + this.birdRadius - 2;
+            // Kollision & Tordurchflug prüfen
+            const birdLeft = this.birdX - this.birdRadius + 3;
+            const birdRight = this.birdX + this.birdRadius - 3;
+            const birdTop = this.birdY - this.birdRadius + 2;
+            const birdBottom = this.birdY + this.birdRadius - 2;
 
-        for (const gate of this.gates) {
-            if (gate.state !== 'listening') continue;
-            const gateLeft = gate.x - 42;
-            const gateRight = gate.x + 42;
-            const { gapTop, gapBottom } = this.getGateGeometry(gate);
+            for (const gate of this.gates) {
+                if (gate.state !== 'listening') continue;
+                const gateLeft = gate.x - 42;
+                const gateRight = gate.x + 42;
+                const { gapTop, gapBottom } = this.getGateGeometry(gate);
 
-            if (birdRight >= gateLeft && birdLeft <= gateRight) {
-                const hitTop = birdTop < gapTop;
-                const hitBottom = birdBottom > gapBottom;
-                if ((hitTop || hitBottom) && now > this.invulnUntilMs) {
-                    this.triggerGateHit(gate, now);
-                    break;
+                if (birdRight >= gateLeft && birdLeft <= gateRight) {
+                    const hitTop = birdTop < gapTop;
+                    const hitBottom = birdBottom > gapBottom;
+                    if ((hitTop || hitBottom) && now > this.invulnUntilMs) {
+                        this.triggerGateHit(gate, hitTop, hitBottom, now);
+                        break;
+                    }
+                } else if (birdLeft > gateRight) {
+                    this.triggerGatePass(gate, now);
                 }
-            } else if (birdLeft > gateRight) {
-                this.triggerGatePass(gate, now);
             }
         }
 
@@ -447,8 +478,9 @@ export class NoteFlightGame {
         this.passedTotal += 1;
         this.score += 10 * this.runNumber;
 
-        const wasFullHealth = this.damageLevel === 0;
-        const healed = this.damageLevel > 0;
+        const cleanFirstTry = !gate.collidedOnce;
+        const wasFullHealth = cleanFirstTry && this.damageLevel === 0;
+        const healed = cleanFirstTry && this.damageLevel > 0;
         if (healed) {
             this.damageLevel = Math.max(0, this.damageLevel - 1);
             this.healFlashUntilMs = now + 700;
@@ -497,7 +529,7 @@ export class NoteFlightGame {
             y: gy - 42,
             text: praisedAndBoosted
                 ? `🔥 3er-Serie! +${10 * this.runNumber + 15 * this.runNumber} · Tempo St.${this.speedTier}`
-                : (healed ? `👏 +${10 * this.runNumber} · 💚 Geheilt!` : `👏 +${10 * this.runNumber}`),
+                : (healed ? `👏 +${10 * this.runNumber} · 💚 Geheilt!` : (cleanFirstTry ? `👏 +${10 * this.runNumber}` : `👏 Geschafft! +${10 * this.runNumber}`)),
             color: praisedAndBoosted ? '#fde047' : (healed ? '#6ee7b7' : '#fde68a'),
             life: 1.35
         });
@@ -507,56 +539,83 @@ export class NoteFlightGame {
         }
     }
 
-    triggerGateHit(gate, now) {
-        gate.state = 'hit';
-        gate.stateUntilMs = now + 2000;
-        this.damageLevel += 1;
-        const wasBoosted = this.speedTier > 1;
-        this.speedTier = 1;
-        this.fullHealthStreak = 0;
-        this.invulnUntilMs = now + 850;
-        this.hitFlashUntilMs = now + 520;
+    triggerGateHit(gate, hitTop, hitBottom, now) {
+        gate.failAttempts += 1;
+        gate.lastHitAtMs = now;
+        gate.hitSide = hitTop ? 'top' : 'bottom';
+        const isFirstGateCollision = !gate.collidedOnce;
 
-        // Crash-Effekt um die Note herum
-        const cCols = this.theme?.particles?.crash || ['#ef4444', '#f59e0b', '#ffffff'];
-        for (let i = 0; i < 22; i++) {
+        const cCols = isFirstGateCollision
+            ? (this.theme?.particles?.crash || ['#ef4444', '#f59e0b', '#ffffff'])
+            : ['#38bdf8', '#fde047', '#ffffff'];
+        const pCount = isFirstGateCollision ? 22 : 12;
+        for (let i = 0; i < pCount; i++) {
             const ang = Math.random() * Math.PI * 2;
-            const spd = 90 + Math.random() * 185;
+            const spd = (isFirstGateCollision ? 90 : 65) + Math.random() * 145;
             this.particles.push({
                 x: this.birdX,
                 y: this.birdY,
                 vx: Math.cos(ang) * spd,
                 vy: Math.sin(ang) * spd,
-                life: 0.55 + Math.random() * 0.35,
-                maxLife: 0.9,
+                life: 0.45 + Math.random() * 0.3,
+                maxLife: 0.85,
                 color: cCols[i % cCols.length],
-                size: 4 + Math.random() * 5,
+                size: 3.5 + Math.random() * 4.5,
                 kind: 'crash'
             });
         }
 
-        const labelByHit = {
-            1: '🩹 Kleines Pflaster!',
-            2: '🩹 Zweites Pflaster!',
-            3: '🤕 Verband! Vorsicht!',
-            4: '💥 Absturz!'
-        };
-        this.floatingTexts.push({
-            x: this.birdX,
-            y: this.birdY - 40,
-            text: (labelByHit[this.damageLevel] || '💥 Treffer!') + (wasBoosted && this.damageLevel < 4 ? ' · Tempo → St. 1' : ''),
-            color: '#fca5a5',
-            life: 1.4
-        });
+        if (isFirstGateCollision) {
+            gate.collidedOnce = true;
+            this.damageLevel += 1;
+            const wasBoosted = this.speedTier > 1;
+            this.speedTier = 1;
+            this.fullHealthStreak = 0;
+            this.hitFlashUntilMs = now + 520;
 
-        if (this.onHit) {
-            this.onHit({ gate, damageLevel: this.damageLevel });
+            const labelByHit = {
+                1: '🩹 Kleines Pflaster!',
+                2: '🩹 Zweites Pflaster!',
+                3: '🤕 Verband! Vorsicht!',
+                4: '💥 Absturz!'
+            };
+            this.floatingTexts.push({
+                x: this.birdX,
+                y: this.birdY - 40,
+                text: (labelByHit[this.damageLevel] || '💥 Treffer!') + (wasBoosted && this.damageLevel < 4 ? ' · Tempo → St. 1' : ''),
+                color: '#fca5a5',
+                life: 1.4
+            });
+
+            if (this.onHit) {
+                this.onHit({ gate, damageLevel: this.damageLevel });
+            }
+
+            if (this.damageLevel >= 4) {
+                this.crashing = true;
+                this.crashVy = -190;
+                return;
+            }
+        } else {
+            // Unverwundbar für alle weiteren Fehlversuche an DIESEM Tor
+            this.hitFlashUntilMs = now + 260;
+            this.floatingTexts.push({
+                x: this.birdX,
+                y: this.birdY - 40,
+                text: gate.failAttempts >= 3
+                    ? `🎻 Versuch ${gate.failAttempts} · Griffbrett-Hilfe!`
+                    : `🛡️ Geschützt · Versuch ${gate.failAttempts}`,
+                color: '#93c5fd',
+                life: 1.35
+            });
         }
 
-        if (this.damageLevel >= 4) {
-            this.crashing = true;
-            this.crashVy = -190;
-        }
+        // Sanfter Rückprall, um dasselbe Tor erneut anzufliegen
+        const targetGateX = Math.max(gate.x + 175, this.birdX + 245);
+        this.reboundDistancePx = Math.max(175, targetGateX - gate.x);
+        this.reboundDuration = 0.42;
+        this.reboundTimer = this.reboundDuration;
+        this.invulnUntilMs = now + 520;
     }
 
     updateParticles(dt) {
@@ -604,8 +663,14 @@ export class NoteFlightGame {
         // Partikel & schwebende Texte
         this.drawParticles(ctx);
 
-        // Geflügelte Note ("Spielfigur") inkl. Genre-Accessoires & Pflaster / Verband
+        // Geflügelte Note ("Spielfigur") inkl. Genre-Accessoires, Schutzschild & Korrekturpfeilen
         this.drawNoteHero(ctx, now);
+
+        // Beim 3. fehlgeschlagenen Versuch: Melodie-Modus Griffbrett einblenden
+        const activeGate = this.getActiveListeningGate();
+        if (activeGate && activeGate.failAttempts >= 3 && !this.crashing) {
+            this.drawMelodyFretboardOverlay(ctx, activeGate, W, H);
+        }
 
         // Papier-Cutout- / Genre-Collage-Rahmen
         drawThemeFrame(ctx, this.theme, W, H);
@@ -627,7 +692,8 @@ export class NoteFlightGame {
 
         // Sanftes vertikales Durchflug-Leuchten im Korridor (ohne Kasten-Rahmen!)
         const isPassed = gate.state === 'passed';
-        const isHit = gate.state === 'hit';
+        const isRecentlyHit = gate.collidedOnce && !isPassed && (now - gate.lastHitAtMs) < 1900;
+        const isHit = gate.state === 'hit' || isRecentlyHit;
         const bp = this.theme.badgePalette;
         const glowGrad = ctx.createRadialGradient(gx, effectiveCenterY, 8, gx, effectiveCenterY, Math.max(55, gate.gapHalf * 1.15));
         if (isPassed) {
@@ -715,8 +781,10 @@ export class NoteFlightGame {
     }
 
     drawNoteHero(ctx, now) {
-        const x = this.birdX;
+        const x = this.birdX + this.birdRecoilX;
         const y = this.birdY;
+        const activeGate = this.getActiveListeningGate();
+        const isGateProtected = Boolean(activeGate && activeGate.collidedOnce && !this.crashing);
         const isHitFlashing = now < this.hitFlashUntilMs;
         const isBlink = now < this.invulnUntilMs && Math.floor(now / 85) % 2 === 1;
 
@@ -874,6 +942,147 @@ export class NoteFlightGame {
         drawThemeHeroSpeedVisual(ctx, this.theme, this.speedTier, now, 'front');
 
         ctx.restore();
+
+        // Schutzschild-Aura (unverwundbar bis Tor durchflogen wurde)
+        if (isGateProtected) {
+            ctx.save();
+            const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+            ctx.beginPath();
+            ctx.arc(x, y, 36 + pulse * 4, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 4]);
+            ctx.lineDashOffset = -now * 0.03;
+            ctx.strokeStyle = `rgba(125, 211, 252, ${0.55 + pulse * 0.35})`;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Korrektur-Pfeile über oder unter der Note nach Kollision
+        if (activeGate && activeGate.failAttempts >= 1 && !this.crashing) {
+            this.drawPitchCorrectionArrows(ctx, x, y, activeGate, now);
+        }
+    }
+
+    drawPitchCorrectionArrows(ctx, x, y, gate, now) {
+        const diff = gate.midi - this.birdMidi;
+        const pulse = Math.sin(now * 0.012) * 3.5;
+        let dir = 'ok';
+        if (diff > 0.18 || (Math.abs(diff) <= 0.18 && !this.hasLivePitch && gate.hitSide === 'bottom')) {
+            dir = 'up';
+        } else if (diff < -0.18 || (Math.abs(diff) <= 0.18 && !this.hasLivePitch && gate.hitSide === 'top')) {
+            dir = 'down';
+        }
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (dir === 'up') {
+            const baseY = Math.max(82, y - 54 - Math.abs(pulse));
+            for (let i = 0; i < 2; i++) {
+                const ay = baseY - i * 13;
+                ctx.beginPath();
+                ctx.moveTo(x - 13, ay + 7);
+                ctx.lineTo(x, ay - 6);
+                ctx.lineTo(x + 13, ay + 7);
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#1b1713';
+                ctx.stroke();
+                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = i === 0 ? '#fde047' : '#38bdf8';
+                ctx.stroke();
+            }
+            ctx.font = '800 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const pw = 76;
+            const py = baseY - 30;
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.8;
+            roundRectPath(ctx, x - pw / 2, py - 10, pw, 20, 9);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.fillText('▲ HÖHER', x, py);
+        } else if (dir === 'down') {
+            const baseY = Math.min(this.height - 62, y + 54 + Math.abs(pulse));
+            for (let i = 0; i < 2; i++) {
+                const ay = baseY + i * 13;
+                ctx.beginPath();
+                ctx.moveTo(x - 13, ay - 7);
+                ctx.lineTo(x, ay + 6);
+                ctx.lineTo(x + 13, ay - 7);
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#1b1713';
+                ctx.stroke();
+                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = i === 0 ? '#fde047' : '#38bdf8';
+                ctx.stroke();
+            }
+            ctx.font = '800 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const pw = 76;
+            const py = baseY + 30;
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.8;
+            roundRectPath(ctx, x - pw / 2, py - 10, pw, 20, 9);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.fillText('▼ TIEFER', x, py);
+        } else {
+            const py = Math.max(78, y - 52);
+            ctx.font = '800 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const pw = 88;
+            ctx.fillStyle = '#064e3b';
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1.8;
+            roundRectPath(ctx, x - pw / 2, py - 10, pw, 20, 9);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ecfdf5';
+            ctx.fillText('✓ HALTEN!', x, py);
+        }
+        ctx.restore();
+    }
+
+    drawMelodyFretboardOverlay(ctx, gate, W, H) {
+        if (!this.onRenderFretHelp) return;
+        const now = performance.now();
+        const detectedMidi = (this.hasLivePitch && (now - this.lastPitchMs < 500)) ? this.lastDetectedMidi : null;
+        const fretCanvas = this.onRenderFretHelp(gate.midi, detectedMidi, this.lastDetectedCents);
+        if (!fretCanvas) return;
+
+        const cardW = 600;
+        const cardH = 248;
+        const cardX = Math.max(360, Math.round((W - cardW) / 2 + 75));
+        const cardY = H - cardH - 18;
+
+        ctx.save();
+        // Paper-Cutout-Karte unten (lässt Spielfigur links und Tor-Mitte frei)
+        ctx.fillStyle = '#f5eedc';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 3;
+        roundRectPath(ctx, cardX - 4, cardY - 4, cardW + 8, cardH + 8, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#14171d';
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 12);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '800 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🎻 Melodie-Griffbrett · Gesuchter Ton: ${gate.label} (Versuch ${gate.failAttempts})`, cardX + 14, cardY + 17);
+
+        ctx.drawImage(fretCanvas, cardX + 8, cardY + 30, cardW - 16, cardH - 36);
+        ctx.restore();
     }
 
     drawSmallPlaster(ctx, x, y, rot) {
@@ -932,7 +1141,8 @@ export class NoteFlightGame {
         const heartsLeft = Math.max(0, 4 - this.damageLevel);
         const statusIcon = this.damageLevel === 0 ? '💚 Fit' : (this.damageLevel === 1 ? '🩹 1. Pflaster' : (this.damageLevel === 2 ? '🩹 2. Pflaster' : (this.damageLevel === 3 ? '🤕 Verband!' : '💥 Absturz')));
         const tierIcon = ['👟', '⚡', '🏎️', '🦸'][Math.max(0, Math.min(3, this.speedTier - 1))] || '⚡';
-        const hudText = `${this.theme.emoji} Noten-Flug · Lauf ${this.runNumber} · ±${this.toleranceCents}c · ${tierIcon} St.${this.speedTier}/4 · Ziel: ${targetLabel} (${centStr}) · ${statusIcon} (${heartsLeft}/4) · Score: ${this.score}`;
+        const shieldTag = nextGate?.collidedOnce ? ` · 🛡️ V.${nextGate.failAttempts + 1}` : '';
+        const hudText = `${this.theme.emoji} Noten-Flug · Lauf ${this.runNumber} · ±${this.toleranceCents}c · ${tierIcon} St.${this.speedTier}/4 · Ziel: ${targetLabel} (${centStr})${shieldTag} · ${statusIcon} (${heartsLeft}/4) · Score: ${this.score}`;
 
         ctx.save();
         ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -1025,14 +1235,18 @@ export class NoteFlightGame {
         // Mini-Spielfigur links (nutzt drawNoteHero über leichte Skalierung)
         const savedX = this.birdX;
         const savedY = this.birdY;
+        const savedRecoil = this.birdRecoilX;
         const savedDmg = this.damageLevel;
         const savedCrash = this.crashing;
         const savedTier = this.speedTier;
+        const savedGates = this.gates;
         this.birdX = W * 0.17;
         this.birdY = H * 0.49;
+        this.birdRecoilX = 0;
         this.damageLevel = 0;
         this.crashing = false;
         this.speedTier = 1;
+        this.gates = [];
         ctx.save();
         ctx.translate(this.birdX, this.birdY);
         ctx.scale(0.85, 0.85);
@@ -1041,9 +1255,11 @@ export class NoteFlightGame {
         ctx.restore();
         this.birdX = savedX;
         this.birdY = savedY;
+        this.birdRecoilX = savedRecoil;
         this.damageLevel = savedDmg;
         this.crashing = savedCrash;
         this.speedTier = savedTier;
+        this.gates = savedGates;
 
         drawThemeFrame(ctx, this.theme, W, H);
         ctx.restore();

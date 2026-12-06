@@ -1,0 +1,1434 @@
+import { roundRectPath } from './noteFlightThemes.js';
+
+const CELLO_STRINGS = Array.of(
+    { name: 'A', openMidi: 57 },
+    { name: 'D', openMidi: 50 },
+    { name: 'G', openMidi: 43 },
+    { name: 'C', openMidi: 36 }
+);
+
+const GUITAR_STRINGS = Array.of(
+    { name: 'e', openMidi: 64 },
+    { name: 'B', openMidi: 59 },
+    { name: 'G', openMidi: 55 },
+    { name: 'D', openMidi: 50 },
+    { name: 'A', openMidi: 45 },
+    { name: 'E', openMidi: 40 }
+);
+
+// Cello 1. Lage (inkl. Leersaiten 0 und Bünde 1..5)
+const CELLO_SCALE_CATALOG = Array.of(
+    {
+        id: 'cello_cdur',
+        label: 'C-Dur (1. Lage)',
+        notes: [
+            { midi: 36, stringIndex: 3, fret: 0 }, { midi: 38, stringIndex: 3, fret: 2 }, { midi: 40, stringIndex: 3, fret: 4 }, { midi: 41, stringIndex: 3, fret: 5 },
+            { midi: 43, stringIndex: 2, fret: 0 }, { midi: 45, stringIndex: 2, fret: 2 }, { midi: 47, stringIndex: 2, fret: 4 }, { midi: 48, stringIndex: 2, fret: 5 },
+            { midi: 50, stringIndex: 1, fret: 0 }, { midi: 52, stringIndex: 1, fret: 2 }, { midi: 53, stringIndex: 1, fret: 3 }, { midi: 55, stringIndex: 1, fret: 5 },
+            { midi: 57, stringIndex: 0, fret: 0 }, { midi: 59, stringIndex: 0, fret: 2 }, { midi: 60, stringIndex: 0, fret: 3 }
+        ]
+    },
+    {
+        id: 'cello_gdur',
+        label: 'G-Dur (1. Lage)',
+        notes: [
+            { midi: 36, stringIndex: 3, fret: 0 }, { midi: 38, stringIndex: 3, fret: 2 }, { midi: 40, stringIndex: 3, fret: 4 },
+            { midi: 43, stringIndex: 2, fret: 0 }, { midi: 45, stringIndex: 2, fret: 2 }, { midi: 47, stringIndex: 2, fret: 4 }, { midi: 48, stringIndex: 2, fret: 5 },
+            { midi: 50, stringIndex: 1, fret: 0 }, { midi: 52, stringIndex: 1, fret: 2 }, { midi: 54, stringIndex: 1, fret: 4 }, { midi: 55, stringIndex: 1, fret: 5 },
+            { midi: 57, stringIndex: 0, fret: 0 }, { midi: 59, stringIndex: 0, fret: 2 }, { midi: 60, stringIndex: 0, fret: 3 }, { midi: 62, stringIndex: 0, fret: 5 }
+        ]
+    },
+    {
+        id: 'cello_ddur',
+        label: 'D-Dur (1. Lage)',
+        notes: [
+            { midi: 38, stringIndex: 3, fret: 2 }, { midi: 40, stringIndex: 3, fret: 4 },
+            { midi: 43, stringIndex: 2, fret: 0 }, { midi: 45, stringIndex: 2, fret: 2 }, { midi: 47, stringIndex: 2, fret: 4 },
+            { midi: 50, stringIndex: 1, fret: 0 }, { midi: 52, stringIndex: 1, fret: 2 }, { midi: 54, stringIndex: 1, fret: 4 }, { midi: 55, stringIndex: 1, fret: 5 },
+            { midi: 57, stringIndex: 0, fret: 0 }, { midi: 59, stringIndex: 0, fret: 2 }, { midi: 61, stringIndex: 0, fret: 4 }, { midi: 62, stringIndex: 0, fret: 5 }
+        ]
+    },
+    {
+        id: 'cello_fdur',
+        label: 'F-Dur (1. Lage)',
+        notes: [
+            { midi: 36, stringIndex: 3, fret: 0 }, { midi: 38, stringIndex: 3, fret: 2 }, { midi: 40, stringIndex: 3, fret: 4 }, { midi: 41, stringIndex: 3, fret: 5 },
+            { midi: 43, stringIndex: 2, fret: 0 }, { midi: 45, stringIndex: 2, fret: 2 }, { midi: 46, stringIndex: 2, fret: 3 }, { midi: 48, stringIndex: 2, fret: 5 },
+            { midi: 50, stringIndex: 1, fret: 0 }, { midi: 52, stringIndex: 1, fret: 2 }, { midi: 53, stringIndex: 1, fret: 3 }, { midi: 55, stringIndex: 1, fret: 5 },
+            { midi: 57, stringIndex: 0, fret: 0 }, { midi: 58, stringIndex: 0, fret: 1 }, { midi: 60, stringIndex: 0, fret: 3 }
+        ]
+    },
+    {
+        id: 'cello_amoll',
+        label: 'A-Moll (1. Lage)',
+        notes: [
+            { midi: 36, stringIndex: 3, fret: 0 }, { midi: 38, stringIndex: 3, fret: 2 }, { midi: 40, stringIndex: 3, fret: 4 },
+            { midi: 43, stringIndex: 2, fret: 0 }, { midi: 45, stringIndex: 2, fret: 2 }, { midi: 47, stringIndex: 2, fret: 4 }, { midi: 48, stringIndex: 2, fret: 5 },
+            { midi: 50, stringIndex: 1, fret: 0 }, { midi: 52, stringIndex: 1, fret: 2 }, { midi: 53, stringIndex: 1, fret: 3 }, { midi: 55, stringIndex: 1, fret: 5 },
+            { midi: 57, stringIndex: 0, fret: 0 }, { midi: 59, stringIndex: 0, fret: 2 }, { midi: 60, stringIndex: 0, fret: 3 }
+        ]
+    }
+);
+
+// Gitarre: Start ab 5. Bund auf der tiefen E-Saite (A2 = MIDI 45), Bünde 4..8
+const GUITAR_SCALE_CATALOG = Array.of(
+    {
+        id: 'guitar_am_pent',
+        label: 'A-Moll Pentatonik (ab 5. Bund E-Saite)',
+        notes: [
+            { midi: 45, stringIndex: 5, fret: 5 }, { midi: 48, stringIndex: 5, fret: 8 },
+            { midi: 50, stringIndex: 4, fret: 5 }, { midi: 52, stringIndex: 4, fret: 7 },
+            { midi: 55, stringIndex: 3, fret: 5 }, { midi: 57, stringIndex: 3, fret: 7 },
+            { midi: 60, stringIndex: 2, fret: 5 }, { midi: 62, stringIndex: 2, fret: 7 },
+            { midi: 64, stringIndex: 1, fret: 5 }, { midi: 67, stringIndex: 1, fret: 8 },
+            { midi: 69, stringIndex: 0, fret: 5 }, { midi: 72, stringIndex: 0, fret: 8 }
+        ]
+    },
+    {
+        id: 'guitar_am_nat',
+        label: 'A-Moll / C-Dur (5. Lage ab A2)',
+        notes: [
+            { midi: 45, stringIndex: 5, fret: 5 }, { midi: 47, stringIndex: 5, fret: 7 }, { midi: 48, stringIndex: 5, fret: 8 },
+            { midi: 50, stringIndex: 4, fret: 5 }, { midi: 52, stringIndex: 4, fret: 7 }, { midi: 53, stringIndex: 4, fret: 8 },
+            { midi: 55, stringIndex: 3, fret: 5 }, { midi: 57, stringIndex: 3, fret: 7 },
+            { midi: 59, stringIndex: 2, fret: 4 }, { midi: 60, stringIndex: 2, fret: 5 }, { midi: 62, stringIndex: 2, fret: 7 },
+            { midi: 64, stringIndex: 1, fret: 5 }, { midi: 65, stringIndex: 1, fret: 6 }, { midi: 67, stringIndex: 1, fret: 8 },
+            { midi: 69, stringIndex: 0, fret: 5 }, { midi: 71, stringIndex: 0, fret: 7 }, { midi: 72, stringIndex: 0, fret: 8 }
+        ]
+    },
+    {
+        id: 'guitar_adur',
+        label: 'A-Dur (5. Lage ab A2)',
+        notes: [
+            { midi: 45, stringIndex: 5, fret: 5 }, { midi: 47, stringIndex: 5, fret: 7 },
+            { midi: 49, stringIndex: 4, fret: 4 }, { midi: 50, stringIndex: 4, fret: 5 }, { midi: 52, stringIndex: 4, fret: 7 },
+            { midi: 54, stringIndex: 3, fret: 4 }, { midi: 56, stringIndex: 3, fret: 6 }, { midi: 57, stringIndex: 3, fret: 7 },
+            { midi: 59, stringIndex: 2, fret: 4 }, { midi: 61, stringIndex: 2, fret: 6 }, { midi: 62, stringIndex: 2, fret: 7 },
+            { midi: 64, stringIndex: 1, fret: 5 }, { midi: 66, stringIndex: 1, fret: 7 },
+            { midi: 68, stringIndex: 0, fret: 4 }, { midi: 69, stringIndex: 0, fret: 5 }, { midi: 71, stringIndex: 0, fret: 7 }
+        ]
+    },
+    {
+        id: 'guitar_dmoll',
+        label: 'D-Moll (5. Lage ab A2)',
+        notes: [
+            { midi: 45, stringIndex: 5, fret: 5 }, { midi: 46, stringIndex: 5, fret: 6 }, { midi: 48, stringIndex: 5, fret: 8 },
+            { midi: 50, stringIndex: 4, fret: 5 }, { midi: 52, stringIndex: 4, fret: 7 }, { midi: 53, stringIndex: 4, fret: 8 },
+            { midi: 55, stringIndex: 3, fret: 5 }, { midi: 57, stringIndex: 3, fret: 7 }, { midi: 58, stringIndex: 3, fret: 8 },
+            { midi: 60, stringIndex: 2, fret: 5 }, { midi: 62, stringIndex: 2, fret: 7 },
+            { midi: 64, stringIndex: 1, fret: 5 }, { midi: 65, stringIndex: 1, fret: 6 }, { midi: 67, stringIndex: 1, fret: 8 },
+            { midi: 69, stringIndex: 0, fret: 5 }, { midi: 70, stringIndex: 0, fret: 6 }, { midi: 72, stringIndex: 0, fret: 8 }
+        ]
+    }
+);
+
+export const FROG_DIFFICULTIES = {
+    easy: { id: 'easy', label: '🐢 Gemütlich (4,5 s · ±40 Cent · Bund-Hilfe)', flyTimeoutMs: 4500, toleranceCents: 40, holdMs: 320, showFretHint: true },
+    normal: { id: 'normal', label: '🐸 Normal (3,0 s · ±28 Cent)', flyTimeoutMs: 3000, toleranceCents: 28, holdMs: 420, showFretHint: false },
+    hard: { id: 'hard', label: '⚡ Flink (2,2 s · ±18 Cent)', flyTimeoutMs: 2200, toleranceCents: 18, holdMs: 500, showFretHint: false }
+};
+
+export const FROG_ROUND_DURATION_MS = 120000; // Exakt 2 Minuten
+
+const QUIPS_TOO_LONG = Array.of(
+    '😝 Nanana, Zunge zu lang!',
+    '😜 Ha! Drüber geschnappt!',
+    '🐝 Zu hoch – vorbei geschossen!',
+    '😛 Viel zu lang, Froschi!'
+);
+
+const QUIPS_TOO_SHORT = Array.of(
+    '😝 Zu kurz, schnapp daneben!',
+    '🐝 Nanana, daneben – zu kurz!',
+    '😜 Knapp verfehlt – zu tief!',
+    '😛 Streck dich mehr, zu kurz!'
+);
+
+const QUIPS_SILENT = Array.of(
+    '😴 Eingeschlafen? Ich flieg weg!',
+    '🐝 Tschüssi, zu langsam!',
+    '😜 Keinen Ton gespielt – weg bin ich!'
+);
+
+export function getFrogOutcomeTier(score = 0, fliesCaught = 0) {
+    if (score >= 220 || fliesCaught >= 18) {
+        return {
+            key: 'gluecklich_fett',
+            emoji: '👑',
+            title: 'Glücklicher, fetter Frosch!',
+            subtitle: 'Pappsatt, kugelrund und selig – dein Fingerbrett sitzt perfekt!'
+        };
+    }
+    if (score >= 120 || fliesCaught >= 11) {
+        return {
+            key: 'satt',
+            emoji: '😋',
+            title: 'Satter Frosch!',
+            subtitle: 'Schön gefuttert! Dein Frosch lehnt sich zufrieden zurück.'
+        };
+    }
+    if (score >= 45 || fliesCaught >= 4) {
+        return {
+            key: 'hungrig',
+            emoji: '🥺',
+            title: 'Hungriger Frosch!',
+            subtitle: 'Der Bauch knurrt noch ein wenig – noch eine Runde füttern?'
+        };
+    }
+    return {
+        key: 'verhungernd',
+        emoji: '😵',
+        title: 'Verhungernder Frosch!',
+        subtitle: 'Ohje, fast alle Fliegen sind entkommen – schnell ans Fingerbrett!'
+    };
+}
+
+export class FrogLadderGame {
+    constructor(canvas, { midiToNoteName = null, onCatch = null, onEscape = null, onGameOver = null } = {}) {
+        this.canvas = canvas;
+        this.ctx = canvas ? canvas.getContext('2d') : null;
+        this.midiToNoteName = midiToNoteName || ((m) => `M${m}`);
+        this.onCatch = onCatch;
+        this.onEscape = onEscape;
+        this.onGameOver = onGameOver;
+
+        this.width = 1280;
+        this.height = 720;
+
+        this.instrument = 'cello'; // 'cello' | 'guitar'
+        this.difficultyId = 'normal';
+        this.scaleMode = 'random';
+        this.activeScale = CELLO_SCALE_CATALOG[0];
+
+        this.running = false;
+        this.rafId = null;
+        this.lastFrameMs = 0;
+
+        // 2-Minuten-Spielzustand
+        this.roundStartedAtMs = 0;
+        this.remainingMs = FROG_ROUND_DURATION_MS;
+        this.score = 0;
+        this.fliesCaught = 0;
+        this.fliesEscaped = 0;
+        this.streak = 0;
+        this.bestStreak = 0;
+
+        // Leiter & Frosch-Position
+        this.ladderLeftX = 120;
+        this.ladderRightX = 248;
+        this.fretAreaStartX = 330;
+        this.fretAreaEndX = 1140;
+
+        this.frogRung = 1.5;
+        this.targetFrogRung = 1.5;
+        this.frogY = 360;
+        this.chompUntilMs = 0;
+        this.sadUntilMs = 0;
+
+        // Zunge
+        this.tongueTipX = this.ladderRightX - 18;
+        this.tongueTargetX = this.ladderRightX - 18;
+        this.tongueVisible = false;
+        this.tongueTooLongRatio = 0;
+
+        // Aktuelle Fliege & Sprechblasen
+        this.activeFly = null;
+        this.escapingFlies = new Array();
+        this.nextFlyAtMs = 0;
+        this.particles = new Array();
+        this.floatingTexts = new Array();
+        this.bannerText = '';
+        this.bannerUntilMs = 0;
+
+        // Live-Tonhöhe + Touch/Maus
+        this.liveFloatMidi = null;
+        this.liveMidi = null;
+        this.liveCents = 0;
+        this.lastPitchMs = 0;
+        this.pointerDown = false;
+        this.activePointerId = null;
+        this.pointerControlUntilMs = 0;
+
+        this.bindPointerControls();
+    }
+
+    getScaleCatalog(inst = this.instrument) {
+        return inst === 'guitar' ? GUITAR_SCALE_CATALOG : CELLO_SCALE_CATALOG;
+    }
+
+    configure({ instrument = null, difficultyId = null, scaleMode = null } = {}) {
+        if (instrument === 'guitar' || instrument === 'cello') {
+            this.instrument = instrument;
+        }
+        if (difficultyId && FROG_DIFFICULTIES[difficultyId]) {
+            this.difficultyId = difficultyId;
+        }
+        if (scaleMode) {
+            this.scaleMode = scaleMode;
+        }
+        this.pickActiveScale({ forceFirstGuitarNote: false });
+    }
+
+    pickActiveScale() {
+        const cat = this.getScaleCatalog();
+        if (this.scaleMode && this.scaleMode !== 'random') {
+            const found = cat.find(s => s.id === this.scaleMode);
+            if (found) {
+                this.activeScale = found;
+                return;
+            }
+        }
+        const idx = Math.floor(Math.random() * cat.length);
+        this.activeScale = cat[idx] || cat[0];
+    }
+
+    getStrings() {
+        return this.instrument === 'guitar' ? GUITAR_STRINGS : CELLO_STRINGS;
+    }
+
+    getFretBounds() {
+        if (this.instrument === 'guitar') {
+            return { minFret: 4, maxFret: 8, anchorFret: 5 };
+        }
+        return { minFret: 0, maxFret: 5, anchorFret: 0 };
+    }
+
+    getRungY(stringIndex) {
+        const count = this.getStrings().length;
+        const topY = count === 6 ? 132 : 158;
+        const bottomY = count === 6 ? 610 : 582;
+        if (count <= 1) return (topY + bottomY) / 2;
+        const step = (bottomY - topY) / (count - 1);
+        return topY + stringIndex * step;
+    }
+
+    fretToX(fret) {
+        const { minFret, maxFret } = this.getFretBounds();
+        const span = Math.max(1, maxFret - minFret);
+        const norm = (fret - minFret) / span;
+        return this.fretAreaStartX + 46 + norm * (this.fretAreaEndX - this.fretAreaStartX - 92);
+    }
+
+    bindPointerControls() {
+        if (!this.canvas) return;
+        const mapPointer = (clientX) => {
+            const rect = this.canvas.getBoundingClientRect();
+            if (!rect.width || !this.activeFly) return;
+            const canvasX = ((clientX - rect.left) / rect.width) * this.width;
+            const flyX = this.activeFly.targetX;
+            const pxPerSemitone = 95;
+            const offsetSemis = (canvasX - flyX) / pxPerSemitone;
+            const simFloatMidi = this.activeFly.midi + Math.max(-6, Math.min(6, offsetSemis));
+            const rounded = Math.round(simFloatMidi);
+            const cents = Math.round((simFloatMidi - rounded) * 100);
+            const now = performance.now();
+            this.liveFloatMidi = simFloatMidi;
+            this.liveMidi = rounded;
+            this.liveCents = cents;
+            this.lastPitchMs = now;
+            this.pointerControlUntilMs = now + 260;
+        };
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+            if (!this.running) return;
+            this.pointerDown = true;
+            this.activePointerId = e.pointerId;
+            try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            mapPointer(e.clientX);
+        });
+        this.canvas.addEventListener('pointermove', (e) => {
+            if (!this.running || !this.pointerDown || e.pointerId !== this.activePointerId) return;
+            mapPointer(e.clientX);
+        });
+        const release = (e) => {
+            if (!this.pointerDown || e.pointerId !== this.activePointerId) return;
+            this.pointerDown = false;
+            this.activePointerId = null;
+        };
+        this.canvas.addEventListener('pointerup', release);
+        this.canvas.addEventListener('pointercancel', release);
+    }
+
+    startNewGame({ instrument = null, difficultyId = null, scaleMode = null } = {}) {
+        this.configure({ instrument, difficultyId, scaleMode });
+        this.pickActiveScale();
+
+        const now = performance.now();
+        this.roundStartedAtMs = now;
+        this.remainingMs = FROG_ROUND_DURATION_MS;
+        this.score = 0;
+        this.fliesCaught = 0;
+        this.fliesEscaped = 0;
+        this.streak = 0;
+        this.bestStreak = 0;
+        this.firstGuitarSpawnDone = false;
+
+        this.activeFly = null;
+        this.escapingFlies = new Array();
+        this.particles = new Array();
+        this.floatingTexts = new Array();
+        this.chompUntilMs = 0;
+        this.sadUntilMs = 0;
+        this.liveFloatMidi = null;
+        this.liveMidi = null;
+        this.liveCents = 0;
+        this.lastPitchMs = 0;
+
+        this.frogRung = this.instrument === 'guitar' ? 5 : 1;
+        this.targetFrogRung = this.frogRung;
+        this.frogY = this.getRungY(this.frogRung);
+        this.tongueTipX = this.ladderRightX - 18;
+        this.tongueTargetX = this.tongueTipX;
+        this.tongueVisible = false;
+
+        this.spawnNextFly(now);
+        this.bannerText = `🐸 Tonleiter: ${this.activeScale.label} · 2 Minuten!`;
+        this.bannerUntilMs = now + 2600;
+        this.startLoop();
+    }
+
+    startLoop() {
+        this.stopLoop();
+        this.running = true;
+        this.lastFrameMs = performance.now();
+        const tick = (now) => {
+            if (!this.running) return;
+            const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameMs) / 1000));
+            this.lastFrameMs = now;
+            this.update(dt, now);
+            this.render(now);
+            if (this.running) {
+                this.rafId = requestAnimationFrame(tick);
+            }
+        };
+        this.rafId = requestAnimationFrame(tick);
+    }
+
+    stopLoop() {
+        this.running = false;
+        if (this.rafId) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+    }
+
+    onPitchSample(res) {
+        const now = performance.now();
+        if (this.pointerDown || now < this.pointerControlUntilMs) return;
+        if (!res || !Number.isFinite(res.midi)) return;
+        const cents = Number(res.cents) || 0;
+        this.liveFloatMidi = res.midi + cents / 100;
+        this.liveMidi = Math.round(res.midi);
+        this.liveCents = Math.round(cents);
+        this.lastPitchMs = now;
+    }
+
+    spawnNextFly(now = performance.now()) {
+        const pool = this.activeScale?.notes || CELLO_SCALE_CATALOG[0].notes;
+        let pick = null;
+
+        // Bei Gitarre starten wir sauber auf dem 5. Bund der tiefen E-Saite (A2)
+        if (this.instrument === 'guitar' && !this.firstGuitarSpawnDone) {
+            this.firstGuitarSpawnDone = true;
+            pick = pool.find(n => n.stringIndex === 5 && n.fret === 5) || pool[0];
+        } else {
+            const candidates = pool.length > 1 && this.activeFly
+                ? pool.filter(n => n.midi !== this.activeFly.midi)
+                : pool;
+            pick = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+        }
+
+        const diff = FROG_DIFFICULTIES[this.difficultyId] || FROG_DIFFICULTIES.normal;
+        const targetX = this.fretToX(pick.fret);
+        const targetY = this.getRungY(pick.stringIndex);
+
+        this.targetFrogRung = pick.stringIndex;
+        this.activeFly = {
+            id: `${now}_${pick.midi}`,
+            midi: pick.midi,
+            label: this.midiToNoteName(pick.midi),
+            stringIndex: pick.stringIndex,
+            stringName: this.getStrings()[pick.stringIndex]?.name || '',
+            fret: pick.fret,
+            startX: this.width + 70,
+            startY: targetY - 80 + (Math.random() * 160),
+            x: this.width + 70,
+            y: targetY,
+            targetX,
+            targetY,
+            spawnedAtMs: now,
+            flyInMs: 360,
+            hoverStartedAtMs: now + 360,
+            timeoutMs: diff.flyTimeoutMs,
+            holdMs: 0,
+            requiredHoldMs: diff.holdMs,
+            tooLongFrames: 0,
+            tooShortFrames: 0,
+            silentFrames: 0,
+            lastRel: 0
+        };
+    }
+
+    finishRound() {
+        this.stopLoop();
+        const tier = getFrogOutcomeTier(this.score, this.fliesCaught);
+        if (this.onGameOver) {
+            this.onGameOver({
+                score: this.score,
+                fliesCaught: this.fliesCaught,
+                fliesEscaped: this.fliesEscaped,
+                bestStreak: this.bestStreak,
+                scaleLabel: this.activeScale?.label || '',
+                tier
+            });
+        }
+    }
+
+    update(dt, now) {
+        this.remainingMs = Math.max(0, FROG_ROUND_DURATION_MS - (now - this.roundStartedAtMs));
+        if (this.remainingMs <= 0) {
+            this.finishRound();
+            return;
+        }
+
+        // Frosch gleitet/hüpft auf die aktuelle Leiter-Sprosse
+        this.frogRung += (this.targetFrogRung - this.frogRung) * Math.min(1, dt * 11);
+        this.frogY = this.getRungY(this.frogRung);
+
+        const mouthX = this.ladderRightX - 10;
+        if (this.pointerDown) {
+            this.lastPitchMs = now;
+        }
+        const isLive = (now - this.lastPitchMs) < 220 && this.liveFloatMidi !== null;
+        const diffCfg = FROG_DIFFICULTIES[this.difficultyId] || FROG_DIFFICULTIES.normal;
+
+        if (this.activeFly) {
+            const fly = this.activeFly;
+            const sinceSpawn = now - fly.spawnedAtMs;
+
+            if (sinceSpawn < fly.flyInMs) {
+                const t = sinceSpawn / fly.flyInMs;
+                const ease = 1 - Math.pow(1 - t, 3);
+                fly.x = fly.startX + (fly.targetX - fly.startX) * ease;
+                fly.y = fly.startY + (fly.targetY - fly.startY) * ease;
+            } else {
+                const hoverElapsed = now - fly.hoverStartedAtMs;
+                const remaining = fly.timeoutMs - hoverElapsed;
+                const buzz = Math.sin(now * 0.025) * 4;
+                const panic = remaining < 900 ? Math.sin(now * 0.08) * 5 : 0;
+                fly.x = fly.targetX + panic;
+                fly.y = fly.targetY + buzz;
+
+                // Zunge & Ton-Auswertung
+                if (isLive) {
+                    this.tongueVisible = true;
+                    const diffSemis = this.liveFloatMidi - fly.midi;
+                    const diffCents = Math.abs(diffSemis * 100);
+                    fly.lastRel = diffSemis;
+
+                    // Zungenlänge proportional zur Tonhöhe relativ zur Fliege
+                    const distToFly = fly.targetX - mouthX;
+                    if (diffCents <= diffCfg.toleranceCents) {
+                        // Ton stimmt! Zungenspitze klebt an der Fliege
+                        this.tongueTargetX = fly.x;
+                        this.tongueTooLongRatio = 0;
+                        fly.holdMs += dt * 1000;
+
+                        if (fly.holdMs >= fly.requiredHoldMs) {
+                            this.catchActiveFly(now);
+                            return;
+                        }
+                    } else if (diffSemis > 0) {
+                        // Zu hoch -> Zunge ist ZU LANG (schießt über die Fliege hinaus!)
+                        fly.tooLongFrames += 1;
+                        fly.holdMs = Math.max(0, fly.holdMs - dt * 650);
+                        const extra = Math.min(340, 46 + diffSemis * 78);
+                        this.tongueTargetX = Math.min(this.width - 36, fly.targetX + extra);
+                        this.tongueTooLongRatio = Math.min(1, extra / 220);
+                    } else {
+                        // Zu tief -> Zunge ist ZU KURZ (erreicht die Fliege nicht!)
+                        fly.tooShortFrames += 1;
+                        fly.holdMs = Math.max(0, fly.holdMs - dt * 650);
+                        const ratio = Math.max(0.14, 1 + diffSemis / 5.5);
+                        this.tongueTargetX = mouthX + Math.min(distToFly - 38, distToFly * ratio);
+                        this.tongueTooLongRatio = 0;
+                    }
+                } else {
+                    // Stille -> Zunge fährt wieder in den Mund ein!
+                    fly.silentFrames += 1;
+                    fly.holdMs = Math.max(0, fly.holdMs - dt * 900);
+                    this.tongueTargetX = mouthX;
+                    this.tongueTooLongRatio = 0;
+                    if (Math.abs(this.tongueTipX - mouthX) < 6) {
+                        this.tongueVisible = false;
+                    }
+                }
+
+                if (remaining <= 0) {
+                    this.escapeActiveFly(now);
+                }
+            }
+        } else {
+            this.tongueTargetX = mouthX;
+            if (Math.abs(this.tongueTipX - mouthX) < 6) {
+                this.tongueVisible = false;
+            }
+            if (this.nextFlyAtMs > 0 && now >= this.nextFlyAtMs) {
+                this.nextFlyAtMs = 0;
+                this.spawnNextFly(now);
+            }
+        }
+
+        // Weiche Zungen-Animation
+        const tongueLerp = isLive ? Math.min(1, dt * 20) : Math.min(1, dt * 15);
+        this.tongueTipX += (this.tongueTargetX - this.tongueTipX) * tongueLerp;
+
+        // Entkommene Fliegen mit Sprechblase
+        for (let i = this.escapingFlies.length - 1; i >= 0; i--) {
+            const ef = this.escapingFlies[i];
+            ef.x += ef.vx * dt;
+            ef.y += ef.vy * dt;
+            ef.vy -= 140 * dt;
+            ef.life -= dt;
+            if (ef.life <= 0) this.escapingFlies.splice(i, 1);
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 260 * dt;
+            p.life -= dt;
+            if (p.life <= 0) this.particles.splice(i, 1);
+        }
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = this.floatingTexts[i];
+            ft.y -= 36 * dt;
+            ft.life -= dt;
+            if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        }
+    }
+
+    catchActiveFly(now) {
+        const fly = this.activeFly;
+        if (!fly) return;
+        this.activeFly = null;
+        this.fliesCaught += 1;
+        this.streak += 1;
+        this.bestStreak = Math.max(this.bestStreak, this.streak);
+        const pts = 15 + Math.min(25, (this.streak - 1) * 3);
+        this.score += pts;
+        this.chompUntilMs = now + 450;
+        this.tongueVisible = false;
+        this.tongueTipX = this.ladderRightX - 10;
+        this.tongueTargetX = this.tongueTipX;
+        this.nextFlyAtMs = now + 380;
+
+        for (let i = 0; i < 16; i++) {
+            const ang = (Math.PI * 2 * i) / 16;
+            const spd = 70 + Math.random() * 140;
+            this.particles.push({
+                x: fly.x,
+                y: fly.y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 30,
+                size: 3 + Math.random() * 4,
+                color: i % 2 === 0 ? '#4ade80' : '#fde047',
+                life: 0.65,
+                maxLife: 0.65
+            });
+        }
+        this.floatingTexts.push({
+            x: fly.x,
+            y: fly.y - 30,
+            text: `😋 *SCHMATZ!* ${fly.label} +${pts}`,
+            color: '#6ee7b7',
+            life: 1.2
+        });
+        if (this.onCatch) this.onCatch({ fly, score: this.score, fliesCaught: this.fliesCaught });
+    }
+
+    escapeActiveFly(now) {
+        const fly = this.activeFly;
+        if (!fly) return;
+        this.activeFly = null;
+        this.fliesEscaped += 1;
+        this.streak = 0;
+        this.sadUntilMs = now + 650;
+        this.nextFlyAtMs = now + 750;
+
+        let quip;
+        if (fly.tooLongFrames === 0 && fly.tooShortFrames === 0) {
+            quip = QUIPS_SILENT[this.fliesEscaped % QUIPS_SILENT.length];
+        } else if (fly.tooLongFrames > fly.tooShortFrames || (fly.tooLongFrames === fly.tooShortFrames && fly.lastRel > 0)) {
+            quip = QUIPS_TOO_LONG[this.fliesEscaped % QUIPS_TOO_LONG.length];
+        } else {
+            quip = QUIPS_TOO_SHORT[this.fliesEscaped % QUIPS_TOO_SHORT.length];
+        }
+
+        this.escapingFlies.push({
+            x: fly.x,
+            y: fly.y,
+            vx: 190,
+            vy: -130,
+            quip,
+            life: 1.55,
+            maxLife: 1.55
+        });
+
+        if (this.onEscape) this.onEscape({ fly, quip });
+    }
+
+    render(now = performance.now()) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+        const W = this.width;
+        const H = this.height;
+
+        ctx.save();
+        this.drawPondBackdrop(ctx, W, H, now);
+        this.drawFingerboardLanes(ctx, W, H);
+        this.drawWoodenLadder(ctx, now);
+        this.drawTongue(ctx, now);
+        this.drawComicFrogOnLadder(ctx, now);
+        this.drawActiveFly(ctx, now);
+        this.drawEscapingFlies(ctx, now);
+        this.drawEffects(ctx);
+        this.drawComicFrame(ctx, W, H);
+        this.drawTopHud(ctx, W, now);
+
+        if (now < this.bannerUntilMs && this.bannerText) {
+            this.drawBanner(ctx, W);
+        }
+        ctx.restore();
+    }
+
+    drawPondBackdrop(ctx, W, H, now) {
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, '#0f272e');
+        grad.addColorStop(0.55, '#133a38');
+        grad.addColorStop(1, '#0c2420');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Weiche Mond-/Teich-Sonnen-Scheibe hinten rechts
+        const sun = ctx.createRadialGradient(W * 0.78, 175, 16, W * 0.78, 175, 220);
+        sun.addColorStop(0, 'rgba(253, 224, 71, 0.22)');
+        sun.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = sun;
+        ctx.fillRect(0, 0, W, H);
+
+        // Seerosenblätter & Schilf im Comic-Cutout-Stil unten
+        ctx.fillStyle = '#0f3d2e';
+        ctx.fillRect(0, H - 72, W, 72);
+        const pads = [140, 390, 670, 960, 1170];
+        pads.forEach((px, idx) => {
+            const py = H - 36 + (idx % 2) * 8;
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(px, py, 64, 15, 0, 0.25, Math.PI * 1.9);
+            ctx.fillStyle = idx % 2 === 0 ? '#15803d' : '#166534';
+            ctx.strokeStyle = '#f5eedc';
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        });
+
+        // Leichtes Wasser-Glitzern
+        ctx.fillStyle = 'rgba(110, 231, 183, 0.14)';
+        for (let i = 0; i < 6; i++) {
+            const wx = 340 + i * 165 + Math.sin(now * 0.001 + i) * 14;
+            ctx.fillRect(wx, H - 52 + (i % 2) * 18, 44, 3);
+        }
+    }
+
+    drawFingerboardLanes(ctx, W, H) {
+        const strings = this.getStrings();
+        const { minFret, maxFret } = this.getFretBounds();
+
+        // Vertikale Bund-Orientierungslinien im Teich
+        ctx.save();
+        for (let f = minFret; f <= maxFret; f++) {
+            const fx = this.fretToX(f);
+            const isAnchor = (this.instrument === 'guitar' && f === 5) || (this.instrument === 'cello' && f === 0);
+            ctx.strokeStyle = isAnchor ? 'rgba(250, 204, 21, 0.34)' : 'rgba(148, 163, 184, 0.18)';
+            ctx.lineWidth = isAnchor ? 3 : 1.5;
+            ctx.setLineDash(isAnchor ? [] : [5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(fx, 108);
+            ctx.lineTo(fx, H - 82);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.fillStyle = isAnchor ? '#fde047' : 'rgba(203, 213, 225, 0.65)';
+            ctx.font = isAnchor ? '800 13px sans-serif' : '700 12px sans-serif';
+            ctx.textAlign = 'center';
+            const label = f === 0 ? 'Leer (0)' : `Bund ${f}`;
+            ctx.fillText(label, fx, 94);
+        }
+
+        // Saiten-Spuren von jeder Leiter-Sprosse nach rechts
+        strings.forEach((str, idx) => {
+            const sy = this.getRungY(idx);
+            const isTargetLane = this.activeFly && this.activeFly.stringIndex === idx;
+            ctx.strokeStyle = isTargetLane ? 'rgba(253, 224, 71, 0.42)' : 'rgba(148, 163, 184, 0.22)';
+            ctx.lineWidth = isTargetLane ? 3 : 1.6 + idx * 0.35;
+            ctx.beginPath();
+            ctx.moveTo(this.ladderRightX, sy);
+            ctx.lineTo(this.fretAreaEndX + 20, sy);
+            ctx.stroke();
+        });
+        ctx.restore();
+    }
+
+    drawWoodenLadder(ctx) {
+        const strings = this.getStrings();
+        const topY = this.getRungY(0) - 42;
+        const botY = this.getRungY(strings.length - 1) + 42;
+
+        ctx.save();
+        // Paper-Cutout-Kontur + Holzbalken links & rechts
+        [this.ladderLeftX, this.ladderRightX].forEach((rx) => {
+            ctx.fillStyle = '#f5eedc';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3;
+            roundRectPath(ctx, rx - 12, topY - 4, 24, botY - topY + 8, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#b45309';
+            roundRectPath(ctx, rx - 8, topY, 16, botY - topY, 7);
+            ctx.fill();
+        });
+
+        // 4 (Cello) oder 6 (Gitarre) Sprossen = Saiten
+        strings.forEach((str, idx) => {
+            const sy = this.getRungY(idx);
+            const isActive = this.activeFly && this.activeFly.stringIndex === idx;
+            ctx.fillStyle = '#f5eedc';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2.5;
+            roundRectPath(ctx, this.ladderLeftX - 2, sy - 9, (this.ladderRightX - this.ladderLeftX) + 4, 18, 7);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isActive ? '#fbbf24' : '#d97706';
+            roundRectPath(ctx, this.ladderLeftX + 2, sy - 6, (this.ladderRightX - this.ladderLeftX) - 4, 12, 5);
+            ctx.fill();
+
+            // Saitenname links an der Sprosse
+            ctx.beginPath();
+            ctx.arc(this.ladderLeftX - 36, sy, 19, 0, Math.PI * 2);
+            ctx.fillStyle = isActive ? '#fde047' : '#f5eedc';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2.8;
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1b1713';
+            ctx.font = '900 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(str.name, this.ladderLeftX - 36, sy);
+        });
+        ctx.restore();
+    }
+
+    drawTongue(ctx, now) {
+        if (!this.tongueVisible) return;
+        const mouthX = this.ladderRightX - 8;
+        const mouthY = this.frogY - 6;
+        const tipX = Math.max(mouthX + 4, this.tongueTipX);
+        const wobble = this.tongueTooLongRatio > 0.1
+            ? Math.sin(now * 0.03) * 14 * this.tongueTooLongRatio
+            : Math.sin(now * 0.015) * 2;
+        const tipY = mouthY + wobble;
+
+        ctx.save();
+        // Äußerer Comic-Rand
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.quadraticCurveTo((mouthX + tipX) * 0.5, mouthY - wobble * 0.6, tipX, tipY);
+        ctx.stroke();
+
+        // Pinke Froschzunge
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.quadraticCurveTo((mouthX + tipX) * 0.5, mouthY - wobble * 0.6, tipX, tipY);
+        ctx.stroke();
+
+        // Klebrige Zungenspitze
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#f43f5e';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 2.5;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    drawComicFrogOnLadder(ctx, now) {
+        const fx = (this.ladderLeftX + this.ladderRightX) / 2;
+        const fy = this.frogY - 8;
+        const chomp = now < this.chompUntilMs;
+        const chubbiness = Math.min(14, this.fliesCaught * 0.8);
+
+        ctx.save();
+        ctx.translate(fx, fy);
+
+        // Hinterbeine auf der Sprosse
+        ctx.fillStyle = '#f5eedc';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 3;
+        [-1, 1].forEach((side) => {
+            ctx.beginPath();
+            ctx.ellipse(side * 22, 16, 13, 8, side * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.ellipse(side * 22, 16, 10, 6, side * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f5eedc';
+        });
+
+        // Frosch-Körper (wächst sanft mit jedem Fang!)
+        ctx.fillStyle = '#f5eedc';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 28 + chubbiness, 23 + chubbiness * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 24 + chubbiness, 19 + chubbiness * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Heller Bauch
+        ctx.fillStyle = '#bef264';
+        ctx.beginPath();
+        ctx.ellipse(4, 9, 16 + chubbiness * 0.65, 11 + chubbiness * 0.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kulleraugen oben rechts
+        [-2, 12].forEach((ex) => {
+            ctx.beginPath();
+            ctx.arc(ex, -16, 9, 0, Math.PI * 2);
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2.5;
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(ex, -16, 6.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(ex + 2, -16, 2.7, 0, Math.PI * 2);
+            ctx.fillStyle = '#111827';
+            ctx.fill();
+        });
+
+        // Mund (offen beim Schmatzen oder Zunge ausfahren, sonst Grinsen)
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (chomp || this.tongueVisible) {
+            ctx.ellipse(18, 0, 8, 6, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#be123c';
+            ctx.fill();
+            ctx.stroke();
+        } else if (now < this.sadUntilMs) {
+            ctx.arc(15, 6, 7, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.stroke();
+        } else {
+            ctx.arc(14, -2, 9, 0.15 * Math.PI, 0.75 * Math.PI);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    drawActiveFly(ctx, now) {
+        const fly = this.activeFly;
+        if (!fly) return;
+        const diffCfg = FROG_DIFFICULTIES[this.difficultyId] || FROG_DIFFICULTIES.normal;
+
+        ctx.save();
+        ctx.translate(fly.x, fly.y);
+
+        // Countdown-Ring (3s je nach Schwierigkeit)
+        const hoverElapsed = Math.max(0, now - fly.hoverStartedAtMs);
+        const timeFrac = Math.max(0, Math.min(1, 1 - hoverElapsed / fly.timeoutMs));
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * timeFrac);
+        ctx.strokeStyle = timeFrac < 0.30 ? '#ef4444' : '#fde047';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Halte-Fortschrittsring innen (wenn Ton erkannt & in Toleranz)
+        if (fly.holdMs > 0) {
+            const holdFrac = Math.min(1, fly.holdMs / fly.requiredHoldMs);
+            ctx.beginPath();
+            ctx.arc(0, 0, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * holdFrac);
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+        }
+
+        // Flatternde Comic-Flügel
+        const flap = Math.sin(now * 0.065) * 0.35;
+        [-1, 1].forEach((side) => {
+            ctx.save();
+            ctx.rotate(side * (0.4 + flap));
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(side * 12, -14, 12, 7, side * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        });
+
+        // Fliegenkörper + Stickerrand
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fillStyle = '#f5eedc';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 2.8;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+
+        // Notenname (und optional Bund-Hilfe auf Gemütlich)
+        const label = diffCfg.showFretHint ? `${fly.label}·B${fly.fret}` : fly.label;
+        ctx.fillStyle = '#fde047';
+        ctx.font = diffCfg.showFretHint ? '800 10px sans-serif' : '900 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 0, 1);
+
+        ctx.restore();
+    }
+
+    drawEscapingFlies(ctx, now) {
+        for (const ef of this.escapingFlies) {
+            const alpha = Math.max(0, Math.min(1, ef.life / (ef.maxLife || 1)));
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(ef.x, ef.y);
+
+            // Mini-Fliege flitzt davon
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#f5eedc';
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+
+            // Freche Sprechblase
+            ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const tw = ctx.measureText(ef.quip).width;
+            const bw = Math.max(120, tw + 24);
+            const bx = -bw / 2;
+            const by = -46;
+            ctx.fillStyle = '#fff8e7';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2.4;
+            roundRectPath(ctx, bx, by, bw, 30, 11);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#b91c1c';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ef.quip, 0, by + 15);
+            ctx.restore();
+        }
+    }
+
+    drawEffects(ctx) {
+        for (const p of this.particles) {
+            const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife || 1)));
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        for (const ft of this.floatingTexts) {
+            const alpha = Math.max(0, Math.min(1, ft.life / 1.1));
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = '800 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = '#090d16';
+            ctx.lineWidth = 4;
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+        }
+    }
+
+    drawComicFrame(ctx, W, H) {
+        ctx.save();
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, W - 10, H - 10);
+        ctx.strokeStyle = '#f5eedc';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(10, 10, W - 20, H - 20);
+        ctx.restore();
+    }
+
+    drawTopHud(ctx, W, now) {
+        const secTotal = Math.ceil(this.remainingMs / 1000);
+        const mins = Math.floor(secTotal / 60);
+        const secs = String(secTotal % 60).padStart(2, '0');
+        const instStr = this.instrument === 'guitar' ? '🎸 Gitarre (5. Bund)' : '🎻 Cello (1. Lage)';
+        const centStr = (this.liveMidi !== null && (now - this.lastPitchMs) < 350)
+            ? ` · ${this.midiToNoteName(this.liveMidi)} (${this.liveCents >= 0 ? '+' : ''}${this.liveCents}c)`
+            : '';
+        const hudText = `🐸 Frosch-Leiter · ⏱ ${mins}:${secs} · ${instStr} · ${this.activeScale?.label || ''}${centStr} · Gefangen: ${this.fliesCaught} · Score: ${this.score}`;
+
+        ctx.save();
+        ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const tw = ctx.measureText(hudText).width;
+        const pw = Math.min(W - 44, tw + 40);
+        const px = (W - pw) / 2;
+        const py = 18;
+        ctx.fillStyle = secTotal <= 10 ? 'rgba(127, 29, 29, 0.88)' : 'rgba(12, 24, 22, 0.86)';
+        ctx.strokeStyle = secTotal <= 10 ? '#fca5a5' : 'rgba(250, 204, 21, 0.6)';
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, px, py, pw, 38, 19);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hudText, W / 2, py + 19);
+        ctx.restore();
+    }
+
+    drawBanner(ctx, W) {
+        ctx.save();
+        ctx.font = '700 18px sans-serif';
+        const tw = ctx.measureText(this.bannerText).width;
+        const bw = Math.min(W - 180, tw + 44);
+        const bx = (W - bw) / 2;
+        const by = this.height - 54;
+        ctx.fillStyle = 'rgba(6, 46, 36, 0.94)';
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, bx, by, bw, 36, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ecfdf5';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.bannerText, W / 2, by + 18);
+        ctx.restore();
+    }
+
+    renderPreview(previewCanvas) {
+        if (!previewCanvas) return;
+        const ctx = previewCanvas.getContext('2d');
+        if (!ctx) return;
+        const W = previewCanvas.width || 540;
+        const H = previewCanvas.height || 168;
+        const now = performance.now();
+
+        ctx.save();
+        this.drawPondBackdrop(ctx, W, H, now);
+        ctx.strokeStyle = '#f5eedc';
+        ctx.lineWidth = 2;
+        // Mini-Leiter links
+        const rungs = this.instrument === 'guitar' ? 6 : 4;
+        for (let r = 0; r < rungs; r++) {
+            const ry = 32 + r * ((H - 64) / Math.max(1, rungs - 1));
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(58, ry - 3, 56, 6);
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.25)';
+            ctx.beginPath();
+            ctx.moveTo(114, ry);
+            ctx.lineTo(W - 32, ry);
+            ctx.stroke();
+        }
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(54, 18, 8, H - 36);
+        ctx.fillRect(108, 18, 8, H - 36);
+
+        // Mini-Zunge + Mini-Fliege
+        const targetY = 32 + ((H - 64) / Math.max(1, rungs - 1));
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(98, targetY);
+        ctx.lineTo(W * 0.64, targetY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(84, targetY, 18, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(W * 0.64, targetY, 12, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#fde047';
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.font = '800 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.instrument === 'guitar' ? 'A2' : 'E3', W * 0.64, targetY);
+        ctx.restore();
+    }
+
+    /**
+     * Zeichnet am Rundenende eines von 4 ausdrucksstarken Comic-Frosch-Porträts:
+     * verhungernd | hungrig | satt | gluecklich_fett
+     */
+    renderResultFrog(resultCanvas, tierKey = 'hungrig') {
+        if (!resultCanvas) return;
+        const ctx = resultCanvas.getContext('2d');
+        if (!ctx) return;
+        const W = resultCanvas.width || 440;
+        const H = resultCanvas.height || 185;
+        ctx.clearRect(0, 0, W, H);
+
+        // Teich-Bühne
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#0f272e');
+        bg.addColorStop(1, '#134e4a');
+        ctx.fillStyle = bg;
+        roundRectPath(ctx, 4, 4, W - 8, H - 8, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#f5eedc';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        const cx = W / 2;
+        const cy = H * 0.56;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Seerosenblatt unter dem Frosch
+        ctx.beginPath();
+        ctx.ellipse(0, 48, 118, 22, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#15803d';
+        ctx.strokeStyle = '#1b1713';
+        ctx.lineWidth = 3;
+        ctx.fill();
+        ctx.stroke();
+
+        if (tierKey === 'verhungernd') {
+            // Dünner, knochiger Frosch mit Schwindel-Augen & leerem Besteck
+            ctx.fillStyle = '#f5eedc';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(0, 12, 26, 36, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#65a30d';
+            ctx.beginPath();
+            ctx.ellipse(0, 12, 21, 32, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rippen-Linien
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 2;
+            [-4, 6, 16].forEach(ry => {
+                ctx.beginPath();
+                ctx.moveTo(-12, ry);
+                ctx.lineTo(12, ry);
+                ctx.stroke();
+            });
+
+            // Schwindel-Augen
+            [-14, 14].forEach(ex => {
+                ctx.beginPath();
+                ctx.arc(ex, -26, 11, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(ex - 4, -30); ctx.lineTo(ex + 4, -22);
+                ctx.moveTo(ex + 4, -30); ctx.lineTo(ex - 4, -22);
+                ctx.stroke();
+            });
+
+            // Leere Sprechblase "Hunger..."
+            ctx.fillStyle = '#fff8e7';
+            roundRectPath(ctx, 44, -68, 126, 32, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#b91c1c';
+            ctx.font = '800 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('😫 *Magen knurrt!*', 107, -48);
+        } else if (tierKey === 'hungrig') {
+            // Schlanker Frosch mit großen Bettel-Augen
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(0, 12, 36, 32, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#bef264';
+            ctx.beginPath();
+            ctx.ellipse(0, 18, 22, 18, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            [-16, 16].forEach(ex => {
+                ctx.beginPath();
+                ctx.arc(ex, -24, 12, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(ex, -23, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#111827';
+                ctx.fill();
+            });
+            ctx.beginPath();
+            ctx.arc(0, 2, 10, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff8e7';
+            roundRectPath(ctx, 48, -62, 122, 32, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#b45309';
+            ctx.font = '800 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🥺 Noch Nachschlag?', 109, -42);
+        } else if (tierKey === 'satt') {
+            // Runder, zufriedener Frosch
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(0, 10, 52, 38, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#bef264';
+            ctx.beginPath();
+            ctx.ellipse(0, 16, 36, 25, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            [-18, 18].forEach(ex => {
+                ctx.beginPath();
+                ctx.arc(ex, -28, 11, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(ex, -28, 4.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#111827';
+                ctx.fill();
+            });
+            ctx.beginPath();
+            ctx.arc(0, -10, 16, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ecfdf5';
+            roundRectPath(ctx, 56, -64, 112, 32, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#047857';
+            ctx.font = '800 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('😌 Schön satt!', 112, -44);
+        } else {
+            // Glücklicher, fetter Königsfrosch mit Krone & riesigem Kugelbauch!
+            ctx.fillStyle = '#f5eedc';
+            ctx.strokeStyle = '#1b1713';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.ellipse(0, 10, 76, 46, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.ellipse(0, 10, 71, 42, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#d9f99d';
+            ctx.beginPath();
+            ctx.ellipse(0, 16, 52, 30, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Kleine Goldkrone
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(-18, -42);
+            ctx.lineTo(-14, -60);
+            ctx.lineTo(-5, -48);
+            ctx.lineTo(0, -64);
+            ctx.lineTo(5, -48);
+            ctx.lineTo(14, -60);
+            ctx.lineTo(18, -42);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Selige Lach-Augen + rote Bäckchen
+            [-22, 22].forEach(ex => {
+                ctx.beginPath();
+                ctx.arc(ex, -26, 9, Math.PI * 1.1, Math.PI * 1.9);
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(ex * 1.6, -4, 9, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.beginPath();
+            ctx.arc(0, -10, 22, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef3c7';
+            roundRectPath(ctx, 64, -66, 132, 34, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#b45309';
+            ctx.font = '900 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('👑 QUAAAK! Pappsatt!', 130, -45);
+        }
+
+        ctx.restore();
+    }
+}

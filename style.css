@@ -1449,7 +1449,7 @@ body.mode-editor-active .app-footer {
     max-width: 220px;
 }
 
-.clap-setting-controls {
+.inline-setting-controls {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -3418,6 +3418,17 @@ body.device-mobile .app-container.mode-melody .melody-controls {
     transition: width 0.1s linear;
 }
 
+.autogain-progress-fill.is-waiting {
+    background: linear-gradient(90deg, #3b82f6, #f59e0b, #3b82f6);
+    background-size: 200% 100%;
+    animation: autoGainWaitPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes autoGainWaitPulse {
+    0%, 100% { opacity: 0.72; background-position: 0% 50%; }
+    50% { opacity: 1; background-position: 100% 50%; }
+}
+
 .autogain-result-text {
     font-size: 13px;
     font-weight: 600;
@@ -3501,12 +3512,32 @@ body.mode-akkordninja-active #editorTracksPanel,
 body.mode-akkordninja-active #editorSheetWrapper,
 body.mode-akkordninja-active #progressPanel,
 body.mode-akkordninja-active #audioMidiPanel,
-body.mode-akkordninja-active #teacherPanel {
+body.mode-akkordninja-active #teacherPanel,
+body.mode-froschleiter-active #winHeader,
+body.mode-froschleiter-active #appFooter,
+body.mode-froschleiter-active #beginnerGuideBar,
+body.mode-froschleiter-active #curriculumStartBanner,
+body.mode-froschleiter-active #mobileDesktopNotice,
+body.mode-froschleiter-active #audioRecBar,
+body.mode-froschleiter-active #stageTop,
+body.mode-froschleiter-active #tunerStringsPanel,
+body.mode-froschleiter-active #pitchCurvePanel,
+body.mode-froschleiter-active #melodyFeedbackBox,
+body.mode-froschleiter-active #recordBar,
+body.mode-froschleiter-active #melodyBar,
+body.mode-froschleiter-active #sheetContainer,
+body.mode-froschleiter-active #editorBar,
+body.mode-froschleiter-active #editorTracksPanel,
+body.mode-froschleiter-active #editorSheetWrapper,
+body.mode-froschleiter-active #progressPanel,
+body.mode-froschleiter-active #audioMidiPanel,
+body.mode-froschleiter-active #teacherPanel {
     display: none !important;
 }
 
 body.mode-notenflug-active #appContainer,
-body.mode-akkordninja-active #appContainer {
+body.mode-akkordninja-active #appContainer,
+body.mode-froschleiter-active #appContainer {
     padding: 0;
     margin: 0;
     gap: 0;
@@ -3520,7 +3551,8 @@ body.mode-akkordninja-active #appContainer {
 }
 
 .noteflight-stage,
-.chordninja-stage {
+.chordninja-stage,
+.frogladder-stage {
     position: relative;
     width: 100%;
     height: 100%;
@@ -3532,7 +3564,8 @@ body.mode-akkordninja-active #appContainer {
 }
 
 #noteFlightCanvas,
-#chordNinjaCanvas {
+#chordNinjaCanvas,
+#frogLadderCanvas {
     width: 100%;
     height: 100%;
     max-width: 100%;

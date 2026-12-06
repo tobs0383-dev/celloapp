@@ -40,6 +40,7 @@
                     <button type="button" class="win-menu-action" data-mode-item="audiomidi" role="menuitemradio" aria-checked="false">🎛 Audio → MIDI</button>
                     <button type="button" class="win-menu-action" data-mode-item="notenflug" role="menuitemradio" aria-checked="false">🎮 Noten-Flug</button>
                     <button type="button" class="win-menu-action" data-mode-item="akkordninja" role="menuitemradio" aria-checked="false">⚔️ Akkord-Ninja</button>
+                    <button type="button" class="win-menu-action" data-mode-item="froschleiter" role="menuitemradio" aria-checked="false">🐸 Frosch-Leiter</button>
                 </div>
             </div>
 
@@ -86,10 +87,6 @@
                             <option value="4" selected>4/4</option>
                             <option value="3">3/4</option>
                             <option value="2">2/4</option>
-                        </select>
-                        <select id="selectTempoMode" title="Tap-Tempo per Klatschen oder fester BPM-Wert">
-                            <option value="tap" selected>👏 Tap</option>
-                            <option value="fix">🔒 Fix</option>
                         </select>
                     </div>
                 </div>
@@ -305,7 +302,7 @@
         <section class="record-bar mode-toolbar-card hidden" id="recordBar">
             <div class="mode-toolbar-row">
                 <button id="btnRecToggle" class="btn-record">⏺ Aufnahme starten</button>
-                <span id="recStatusText" class="mode-status-text">Bereit (4× Klatschen = Tempo + Einzählen + Start)</span>
+                <span id="recStatusText" class="mode-status-text">Bereit</span>
                 <div class="record-actions">
                     <button id="btnRecPlayAudio" class="btn-secondary btn-compact" disabled title="Aufgenommenes Original-Audio abspielen">🔊 Audio</button>
                     <button id="btnRecPlay" class="btn-secondary btn-compact" title="Aufgenommene MIDI-Noten abspielen">🎹 MIDI</button>
@@ -745,11 +742,16 @@
             <canvas id="chordNinjaCanvas" width="1280" height="720"></canvas>
             <button type="button" id="btnChordNinjaQuit" class="btn-noteflight-quit" title="Zurück zur Akkordauswahl">⏹ Beenden</button>
         </section>
+
+        <section class="frogladder-stage hidden" id="frogLadderStage" aria-label="Spielmodus Frosch-Leiter">
+            <canvas id="frogLadderCanvas" width="1280" height="720"></canvas>
+            <button type="button" id="btnFrogLadderQuit" class="btn-noteflight-quit" title="Zurück zum Startmenü">⏹ Beenden</button>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.33.2</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.35.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -789,7 +791,7 @@
 
                 <div class="setting-item">
                     <label for="selectNoiseGate">Stille-Schwellenwert (Rauschfilter)</label>
-                    <div class="clap-setting-controls">
+                    <div class="inline-setting-controls">
                         <select id="selectNoiseGate" title="Ab welcher Lautstärke Töne bei Stille ignoriert werden">
                             <option value="0.6">Leise / empfindlich</option>
                             <option value="1.0" selected>Standard</option>
@@ -826,19 +828,6 @@
                 <div class="setting-item">
                     <span>Bestätigungston bei Treffer</span>
                     <button id="btnToggleBeep" class="btn-secondary active" title="Bestätigungston bei Treffer">🔔 Piep: AN</button>
-                </div>
-
-                <div class="setting-item">
-                    <span>Klatsch- / Klopf-Steuerung (Metronom)</span>
-                    <div class="clap-setting-controls">
-                        <select id="selectClapSensitivity" title="Empfindlichkeit für Klatschen & Klopfen">
-                            <option value="0.7">Niedrig</option>
-                            <option value="1.0" selected>Mittel (Standard)</option>
-                            <option value="1.4">Hoch</option>
-                            <option value="1.9">Sehr hoch</option>
-                        </select>
-                        <button id="btnToggleClapControl" class="btn-secondary active" title="Doppel-Klatsch = Start/Stopp, mehrmals Klatschen = Tempo">👏 Klatschen: AN</button>
-                    </div>
                 </div>
             </div>
         </div>
@@ -945,10 +934,9 @@
                         </div>
 
                         <div class="help-card">
-                            <strong>👏 Klatschen / Metronom / Bestätigungston reagiert nicht</strong>
+                            <strong>🔔 Metronom / Bestätigungston reagiert nicht</strong>
                             <ul>
-                                <li>Klatschen & Klopfen funktioniert nur bei aktivem Mikrofon und aktiviertem <strong>👏 Klatschen: AN</strong> unter <strong>⚙️ Einstellungen → 🎛 Audio- &amp; Tonerkennung…</strong>.</li>
-                                <li>Wenn kein Metronom- oder Treffer-Piep zu hören ist, prüfe Geräte-Lautstärke, Stummschalter (iPad-Seite) und <strong>🔔 Piep: AN</strong> unter <strong>🎛 Audio- &amp; Tonerkennung…</strong>.</li>
+                                <li>Wenn kein Metronom- oder Treffer-Piep zu hören ist, prüfe Geräte-Lautstärke, Stummschalter (iPad-Seite) und <strong>🔔 Piep: AN</strong> unter <strong>⚙️ Einstellungen → 🎛 Audio- &amp; Tonerkennung…</strong>.</li>
                             </ul>
                         </div>
                     </div>
@@ -1002,11 +990,10 @@
                         </div>
 
                         <div class="help-card">
-                            <strong>▶️ Starten & Stoppen (manuell oder per Klatschen)</strong>
+                            <strong>▶️ Starten &amp; Stoppen</strong>
                             <ul>
-                                <li><strong>Per Knopf:</strong> <strong>⏺ Aufnahme starten</strong> startet Mikrofon, Metronom und parallele MIDI- + Audio-Aufnahme sofort.</li>
-                                <li><strong>Freihändig per 4× Klatschen:</strong> 4× gleichmäßig klatschen (im <em>👏 Tap</em>-Modus wird direkt dein Tempo übernommen) → kurzer Bestätigungs-Piep → 1 Takt Einzählen → Aufnahme startet auf der „1“.</li>
-                                <li><strong>Stoppen:</strong> Per <strong>⏹ Aufnahme stoppen</strong> oder automatisch nach <strong>2 Takten Stille</strong> (Klatsch-Erkennung und Tap-Tempo sind während aktiver Aufnahme pausiert, um sie nicht versehentlich zu unterbrechen). Beim Stoppen hält das Metronom ebenfalls an.</li>
+                                <li><strong>Per Knopf:</strong> <strong>⏺ Aufnahme starten</strong> startet Mikrofon, Metronom (inkl. Einzählen) und parallele MIDI- + Audio-Aufnahme sofort.</li>
+                                <li><strong>Stoppen:</strong> Per <strong>⏹ Aufnahme stoppen</strong> oder automatisch nach <strong>2 Takten Stille</strong>. Beim Stoppen hält das Metronom ebenfalls an.</li>
                             </ul>
                         </div>
 
@@ -1036,18 +1023,16 @@
                     <h3>Metronom, Einstellungen & Feedback</h3>
                     <div class="help-faq">
                         <div class="help-card">
-                            <strong>⏱ Metronom & Klatsch-Steuerung (Menü „⏱ Metronom“)</strong>
+                            <strong>⏱ Metronom (Menü „⏱ Metronom“)</strong>
                             <ul>
                                 <li>Öffne oben <strong>⏱ Metronom</strong>, starte Klick oder Drums und stelle Tempo (30–240 BPM) sowie Taktart (4/4, 3/4, 2/4) ein.</li>
-                                <li>Auswahl <strong>👏 Tap / 🔒 Fix:</strong> Im <em>Tap</em>-Modus passt rhythmisches Klatschen/Klopfen (ab 3×) die BPM automatisch an; im <em>Fix</em>-Modus bleibt dein Zahlenwert fest.</li>
-                                <li><strong>Schneller Doppel-Klatsch:</strong> Schaltet das Metronom jederzeit an/aus (bzw. stoppt eine laufende Aufnahme).</li>
                             </ul>
                         </div>
 
                         <div class="help-card">
                             <strong>⚙️ Einstellungen, 👁 Ansicht &amp; 📁 Datei</strong>
                             <ul>
-                                <li><strong>⚙️ Einstellungen:</strong> Gespieltes Instrument, <strong>Mikrofon-Gain (Auto / Fest)</strong> sowie über <strong>🎛 Audio- &amp; Tonerkennung…</strong> Eingang, Typ, <strong>Stille-Schwellenwert</strong> inkl. <strong>🎙 2s Stille messen</strong>, <strong>〰️ Vibrato-Glättung</strong>, Kammerton (<em>440 / 442 Hz</em>), Stabilität, Bestätigungston und Klatsch-Empfindlichkeit.</li>
+                                <li><strong>⚙️ Einstellungen:</strong> Gespieltes Instrument, <strong>Mikrofon-Gain (Auto / Fest)</strong> sowie über <strong>🎛 Audio- &amp; Tonerkennung…</strong> Eingang, Typ, <strong>Stille-Schwellenwert</strong> inkl. <strong>🎙 2s Stille messen</strong>, <strong>〰️ Vibrato-Glättung</strong>, Kammerton (<em>440 / 442 Hz</em>), Stabilität und Bestätigungston.</li>
                                 <li><strong>👁 Ansicht:</strong> Display-Layout (<em>iPad/PC</em> vs. <em>Handy</em>), <em>🔆 Display anlassen</em> sowie <em>🎙️ Mikrofon-Aufnahme (.wav)</em>.</li>
                                 <li><strong>📁 Datei:</strong> Eigene <code>.mid</code>-Dateien importieren, <code>.zip</code>-Abgaben prüfen, App-Update prüfen &amp; Changelog anzeigen.</li>
                             </ul>
@@ -1165,7 +1150,7 @@
                 <button type="button" id="btnCloseAutoGain" class="btn-secondary btn-icon" title="Schließen">✕</button>
             </div>
             <p class="profile-intro-text">
-                Stelle dein Handy oder iPad am <strong>gewünschten Ort</strong> (z. B. Notenständer oder Klavier) auf. <strong>Spiele kurz ein paar Töne (4 s)</strong> und sei danach <strong>kurz ruhig (2,5 s)</strong> – die App passt die Mikrofon-Empfindlichkeit (Gain) jetzt einmalig für diese Session an. Unter <strong>⚙️ Einstellungen → Mikrofon-Gain</strong> kannst du später jederzeit zwischen <em>Auto</em> und festen Werten wechseln.
+                Stelle dein Handy oder iPad am <strong>gewünschten Ort</strong> (z. B. Notenständer oder Klavier) auf. Die Einmessung <strong>wartet beim Start auf deine ersten Töne</strong>, misst danach <strong>4 s Spiel</strong> sowie <strong>2,5 s Stille</strong> und passt die Mikrofon-Empfindlichkeit (Gain) einmalig für diese Session an. Unter <strong>⚙️ Einstellungen → Mikrofon-Gain</strong> kannst du später jederzeit zwischen <em>Auto</em> und festen Werten wechseln.
             </p>
             <div class="autogain-status-box">
                 <div id="autoGainPhaseText" class="autogain-phase-text">Einmessung startet …</div>
@@ -1175,6 +1160,7 @@
                 <div id="autoGainResultText" class="autogain-result-text hidden"></div>
             </div>
             <div class="autogain-footer-row">
+                <button type="button" id="btnAutoGainSkipWait" class="btn-secondary hidden">▶ Jetzt messen</button>
                 <button type="button" id="btnAutoGainRetry" class="btn-secondary hidden">🔄 Wiederholen</button>
                 <button type="button" id="btnAutoGainCancel" class="btn-secondary">Abbrechen</button>
             </div>
@@ -1370,7 +1356,7 @@
             <ol class="tutorial-steps-list">
                 <li><strong>Tonhöhe steuert Höhe:</strong> Spiele den gesuchten Ton sauber, um durch die Lücke zwischen dem Publikum zu fliegen (alternativ per <strong>👆 Touch/Maus</strong> steuerbar).</li>
                 <li><strong>3er-Serie, Tempo &amp; Tanz:</strong> Je <strong>3 Tore in Folge</strong> ohne Fehler begeistern das Publikum, lassen es <strong>tanzen</strong> und erhöhen dein Flugtempo bis Stufe 4 (<strong>👟 → ⚡ → 🏎️ → 🦸</strong>) – ein Treffer setzt das Tempo wieder auf Stufe 1.</li>
-                <li><strong>4 Treffer-System:</strong> Treffer ärgern das Publikum und bringen erst <strong>🩹 Pflaster</strong>, dann <strong>🤕 Verband</strong> – beim <strong>4. Treffer 💥 Absturz</strong>; jedes saubere Tor heilt eine Stufe.</li>
+                <li><strong>4 Treffer-System &amp; Korrektur-Hilfe:</strong> Bei Kollision prallt die Note leicht zurück – <strong>Richtungspfeile</strong> (▲ Höher / ▼ Tiefer) helfen beim Korrigieren. Jeder weitere Versuch an <em>demselben</em> Tor ist <strong>unverwundbar</strong> (zählt als 1 Kollision); ab dem <strong>3. Fehlversuch</strong> erscheint unten automatisch das Griffbrett mit dem gesuchten Ton! Erst beim 4. unterschiedlichen Tor-Treffer folgt der <strong>💥 Absturz</strong>; jedes direkt geschaffte Tor heilt eine Stufe.</li>
             </ol>
 
             <div class="noteflight-select-grid">
@@ -1427,7 +1413,7 @@
 
             <ol class="tutorial-steps-list">
                 <li><strong>Fliegende Akkorde:</strong> Alle <strong>3 Töne des Akkords</strong> werden ins Notenblatt geworfen, schweben dort kurz und fallen wieder herab.</li>
-                <li><strong>Treffen &amp; Zerplatzen:</strong> Spiele die Noten rechtzeitig auf dem Cello (oder wische/tippe zum Testen per <strong>👆 Touch/Maus</strong>) – ein vollständiger Akkord gibt Bonus-Punkte und heilt 1 verlorenes Herz!</li>
+                <li><strong>Treffen, Bonus-Zeit &amp; Zerplatzen:</strong> Spiele die Noten rechtzeitig auf deinem Instrument (oder wische/tippe zum Testen per <strong>👆 Touch/Maus</strong>) – jede getroffene Note schenkt den übrigen Tönen des Akkords <strong>⏱ Bonus-Zeit</strong>; ein vollständiger Akkord gibt Extra-Punkte und heilt 1 verlorenes Herz!</li>
                 <li><strong>Griffbrett unten:</strong> Zeigt dir live die passenden Griffe auf den <strong>C–G–D–A</strong>-Saiten inklusive Intonations-Hilfe.</li>
             </ol>
 
@@ -1472,6 +1458,74 @@
                 <button type="button" id="btnChordNinjaLeave" class="btn-secondary">← Modus verlassen</button>
                 <button type="button" id="btnChordNinjaChooseSet" class="btn-secondary">🎻 Akkorde wählen</button>
                 <button type="button" id="btnChordNinjaRetry" class="btn-primary">🔄 Nochmal spielen</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="frogLadderStartModal" role="dialog" aria-modal="true" aria-labelledby="frogLadderStartTitle">
+        <div class="modal-card noteflight-modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="frogLadderStartTitle">🐸 Frosch-Leiter · Fingerbrett-Spiel</h2>
+                    <p class="tutorial-subtitle">Der Frosch klettert auf den Saiten-Sprossen der Leiter – fange die schwebenden Fliegen mit dem richtigen Ton!</p>
+                </div>
+                <button type="button" id="btnFrogLadderBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
+            </div>
+
+            <div class="noteflight-theme-preview-wrap">
+                <canvas id="frogLadderPreviewCanvas" width="540" height="168" aria-label="Vorschau Frosch-Leiter"></canvas>
+            </div>
+
+            <ol class="tutorial-steps-list">
+                <li><strong>Leiter = Saiten:</strong> Die Sprossen entsprechen deinen <strong>4 Cello-</strong> (A–D–G–C) oder <strong>6 Gitarren-Saiten</strong> (e–B–G–D–A–E). Rechts schweben Fliegen an den Positionen einer gewählten Tonleiter (Cello: 1. Lage · Gitarre: ab 5. Bund auf A).</li>
+                <li><strong>Zunge per Tonhöhe:</strong> Spiele den Zielton und halte ihn kurz, um die Fliege zu schnappen! Ist dein Ton zu hoch, wird die Zunge zu lang – ist er zu tief, ist sie zu kurz. Bei Stille fährt sie wieder ein.</li>
+                <li><strong>2 Minuten Füttern:</strong> Schaffe jede Fliege rechtzeitig innerhalb des Countdowns – am Ende zeigt sich dein Frosch von <em>verhungernd</em> bis <em>glücklich &amp; fett</em>!</li>
+            </ol>
+
+            <div class="noteflight-select-grid">
+                <div class="setting-item">
+                    <label for="selectFrogLadderInstrument">🎻 Instrument (Leiter)</label>
+                    <select id="selectFrogLadderInstrument">
+                        <option value="cello">🎻 Cello (4 Saiten · 1. Lage)</option>
+                        <option value="guitar">🎸 Gitarre (6 Saiten · ab 5. Bund E)</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectFrogLadderDifficulty">⏱ Zeit &amp; Schwierigkeit</label>
+                    <select id="selectFrogLadderDifficulty">
+                        <option value="easy">🐢 Gemütlich (4,5 s · ±40 Cent · Bund-Hilfe)</option>
+                        <option value="normal" selected>🐸 Normal (3,0 s · ±28 Cent)</option>
+                        <option value="hard">⚡ Flink (2,2 s · ±18 Cent)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="noteflight-mic-row">
+                <select id="selectFrogLadderScale" class="chordninja-order-select" title="Tonleiter für die Fliegen-Positionen"></select>
+                <span id="frogLadderMicStatus" class="feedback-audio-status">🎤 Mikrofon wird beim Start aktiviert – oder direkt per Touch/Maus testen</span>
+            </div>
+
+            <div class="tutorial-footer noteflight-footer-actions">
+                <button type="button" id="btnFrogLadderBack" class="btn-secondary">← Zurück zum vorherigen Modus</button>
+                <button type="button" id="btnFrogLadderTestTouch" class="btn-secondary" title="Ohne Mikrofon starten und Zungenlänge per Touch/Maus testen">👆 Touch/Maus testen</button>
+                <button type="button" id="btnFrogLadderStart" class="btn-primary">🎤 Mikrofon starten &amp; Füttern!</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="frogLadderGameOverModal" role="dialog" aria-modal="true" aria-labelledby="frogLadderGameOverTitle">
+        <div class="modal-card noteflight-modal-card">
+            <div class="modal-header">
+                <h2 id="frogLadderGameOverTitle">🐸 2 Minuten vorbei!</h2>
+            </div>
+            <div class="noteflight-theme-preview-wrap">
+                <canvas id="frogLadderResultCanvas" width="440" height="185" aria-label="Comic-Frosch Auswertung"></canvas>
+            </div>
+            <p class="profile-intro-text" id="frogLadderGameOverStats"></p>
+            <div class="tutorial-footer noteflight-footer-actions">
+                <button type="button" id="btnFrogLadderLeave" class="btn-secondary">← Modus verlassen</button>
+                <button type="button" id="btnFrogLadderChooseScale" class="btn-secondary">⚙️ Einstellungen</button>
+                <button type="button" id="btnFrogLadderRetry" class="btn-primary">🔄 Nochmal füttern</button>
             </div>
         </div>
     </div>

@@ -268,7 +268,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Nimm Ideen zum Drumkit auf und exportiere Audio (.wav) + MIDI (.mid) für deine DAW.',
                 svg: SVG_BY_MODE.record,
                 steps: [
-                    'Stelle oben in <strong>⏱ Metronom</strong> deinen Wunsch-Groove (<strong>🥁 Drums</strong>) + BPM ein und starte mit <strong>⏺ Aufnahme starten</strong> (oder 4× Klatschen).',
+                    'Stelle oben in <strong>⏱ Metronom</strong> deinen Wunsch-Groove (<strong>🥁 Drums</strong>) + BPM ein und starte mit <strong>⏺ Aufnahme starten</strong>.',
                     'Während der Aufnahme zeichnet die App sowohl deine erkannten <strong>MIDI-Noten</strong> als auch dein rohes <strong>Audio</strong> parallel auf.',
                     'Exporte über <strong>⚡ Aktion… → ⬇ Als .mid laden</strong> oder wechsle über <strong>🎯 Modus → ✏️ Editor</strong> zum Arrangieren – unter <strong>👁 Ansicht → 🎙️ Mikrofon-Aufnahme (.wav)</strong> kannst du zusätzlich direkt aufnehmen.'
                 ]
@@ -340,7 +340,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             subtitle: 'Spiele dein eigenes Stück ein und speichere es als Übung oder MIDI.',
             svg: SVG_BY_MODE.record,
             steps: [
-                'Tippe auf <strong>⏺ Aufnahme starten</strong> (oder klatsche 4× mit den Händen für freihändigen Start).',
+                'Tippe auf <strong>⏺ Aufnahme starten</strong>.',
                 'Spiele dein Instrument – Noten &amp; Mikrofonspur werden gleichzeitig aufgezeichnet (stelle oben unter <strong>⏱ Metronom</strong> gern einen <strong>🥁 Drums-Groove</strong> ein!).',
                 'Über <strong>⚡ Aktion… → 🧹 Auto-Bereinigen</strong> glättest du Ausreißer und speicherst mit <strong>💾 Speichern</strong> direkt in deine Bibliothek.'
             ]
@@ -382,7 +382,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             steps: [
                 'Wähle im Start-Popup deinen Song und ein Grafik-Set, starte das <strong>🎤 Mikrofon</strong> (oder <strong>👆 Touch/Maus testen</strong>) und steuere die Flughöhe über deine Tonhöhe.',
                 '3 Tore in Folge ohne Fehler begeistern das Publikum, lassen es <strong>tanzen</strong> und schalten 4 Tempo-Stufen hoch; jedes saubere Tor heilt zudem einen vorherigen Treffer.',
-                'Bei Kollision ärgert sich das Publikum – nach 3 Treffern (Pflaster &amp; Verband) führt der 4. Treffer zum <strong>💥 Absturz</strong>. Unten links kehrst du mit <strong>⏹ Beenden</strong> zur Auswahl zurück.'
+                'Bei Kollision prallt die Note mit Korrektur-Pfeilen (<strong>▲ Höher / ▼ Tiefer</strong>) zurück und bleibt für weitere Versuche an demselben Tor <strong>unverwundbar</strong>; beim 3. Fehlversuch erscheint unten zur Hilfe das Griffbrett. Nach 4 unterschiedlichen Tor-Treffern folgt der <strong>💥 Absturz</strong>; jedes direkt geschaffte Tor heilt 1 Treffer. Unten links kehrst du mit <strong>⏹ Beenden</strong> zur Auswahl zurück.'
             ]
         },
         akkordninja: {
@@ -391,8 +391,18 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             svg: SVG_BY_MODE.notenflug,
             steps: [
                 'Die 3 Töne jedes Akkords fliegen ins Notenblatt und schweben dort kurz.',
-                'Triffst du sie rechtzeitig auf dem Cello (oder per <strong>👆 Touch/Maus</strong>), zerplatzen sie – schaffst du alle 3, heilt 1 verlorenes Herz!',
+                'Triffst du eine Note rechtzeitig auf deinem Instrument (oder per <strong>👆 Touch/Maus</strong>), zerplatzt sie und schenkt den anderen Noten des Akkords <strong>⏱ Bonus-Zeit</strong> – schaffst du alle 3, heilt 1 verlorenes Herz!',
                 'Das Griffbrett darunter zeigt dir live die passenden Griffe (<strong>C–G–D–A</strong>) inklusive Intonations-Hilfe.'
+            ]
+        },
+        froschleiter: {
+            title: '🐸 Frosch-Leiter – Fingerbrett-Übung',
+            subtitle: 'Füttere den Frosch auf seiner Saiten-Leiter 2 Minuten lang mit Fliegen!',
+            svg: SVG_BY_MODE.notenflug,
+            steps: [
+                'Die Leiter-Sprossen stehen für die 4 Cello-Saiten (1. Lage) bzw. 6 Gitarren-Saiten (Start im 5. Bund auf A).',
+                'Spiele den schwebenden Zielton und halte ihn kurz: Zu hoher Ton = Zunge zu lang, zu tiefer Ton = zu kurz, bei Stille fährt sie wieder ein.',
+                'Nach 2 Minuten zeigt sich dein Frosch je nach Punktzahl verhungernd, hungrig, satt oder glücklich &amp; fett!'
             ]
         }
     };
@@ -459,7 +469,7 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
         }
         return isRecording
             ? '<strong>Aufnahme läuft:</strong> Spiele ruhig im Takt – tippe auf <strong>⏹ Aufnahme stoppen</strong> (oder stoppe mit 2 Takten Stille).'
-            : '<strong>Aufnehmen:</strong> Tippe auf <strong>⏺ Aufnahme starten</strong> (oder klatsche 4×), um dein Spiel aufzuzeichnen.';
+            : '<strong>Aufnehmen:</strong> Tippe auf <strong>⏺ Aufnahme starten</strong>, um dein Spiel aufzuzeichnen.';
     }
     if (mode === 'editor') {
         if (role === 'teacher') {
@@ -483,6 +493,9 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     }
     if (mode === 'akkordninja') {
         return '<strong>⚔️ Akkord-Ninja:</strong> Spiele die 3 auf dem Notenblatt schwebenden Akkordtöne rechtzeitig, bevor sie herabfallen.';
+    }
+    if (mode === 'froschleiter') {
+        return '<strong>🐸 Frosch-Leiter:</strong> Spiele die Töne der schwebenden Fliegen auf dem Fingerbrett und halte den Ton kurz, damit der Frosch sie fängt!';
     }
     return '';
 }

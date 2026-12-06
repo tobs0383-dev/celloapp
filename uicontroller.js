@@ -66,22 +66,6 @@ export class UIController {
             });
         }
 
-        const btnClapControl = document.getElementById('btnToggleClapControl');
-        if (btnClapControl) {
-            btnClapControl.addEventListener('click', () => {
-                const enabled = this.cb.onToggleClapControl();
-                btnClapControl.textContent = enabled ? '👏 Klatschen: AN' : '🔇 Klatschen: AUS';
-                btnClapControl.classList.toggle('active', enabled);
-            });
-        }
-
-        const selectClapSensitivity = document.getElementById('selectClapSensitivity');
-        if (selectClapSensitivity) {
-            selectClapSensitivity.addEventListener('change', (e) => {
-                this.cb.onChangeClapSensitivity(Number(e.target.value));
-            });
-        }
-
         const sliderStability = document.getElementById('sliderStability');
         if (sliderStability) {
             sliderStability.addEventListener('input', (e) => this.cb.onChangeStability(Number(e.target.value)));
@@ -104,16 +88,6 @@ export class UIController {
                 const trigger = document.getElementById('btnMenuMetronomeTrigger');
                 if (trigger && trigger.classList.contains('is-metronome-running')) {
                     trigger.textContent = `⏱ ${e.target.value} BPM`;
-                }
-            });
-        }
-
-        const selectTempoMode = document.getElementById('selectTempoMode');
-        if (selectTempoMode) {
-            selectTempoMode.addEventListener('change', (e) => {
-                if (this.cb.onSetTempoMode) {
-                    const mode = this.cb.onSetTempoMode(e.target.value);
-                    selectTempoMode.value = mode;
                 }
             });
         }
@@ -851,6 +825,7 @@ export class UIController {
         });
         bindClick('btnCloseAutoGain', () => this.cb.onCancelAutoGain?.());
         bindClick('btnAutoGainCancel', () => this.cb.onCancelAutoGain?.());
+        bindClick('btnAutoGainSkipWait', () => this.cb.onSkipAutoGainWait?.());
         bindClick('btnAutoGainRetry', () => this.cb.onRunAutoGain?.());
 
         const autoGainBackdrop = document.getElementById('autoGainModal');
@@ -945,6 +920,34 @@ export class UIController {
                 this.cb.onChangeChordNinjaConfig?.({ orderMode: e.target.value });
             });
         }
+
+        bindClick('btnFrogLadderStart', () => this.cb.onStartFrogLadder?.({ useMic: true }));
+        bindClick('btnFrogLadderTestTouch', () => this.cb.onStartFrogLadder?.({ useMic: false }));
+        bindClick('btnFrogLadderBack', () => this.cb.onExitFrogLadderMode?.());
+        bindClick('btnFrogLadderBackTop', () => this.cb.onExitFrogLadderMode?.());
+        bindClick('btnFrogLadderQuit', () => this.cb.onQuitFrogLadderToMenu?.());
+        bindClick('btnFrogLadderRetry', () => this.cb.onStartFrogLadder?.());
+        bindClick('btnFrogLadderChooseScale', () => this.cb.onQuitFrogLadderToMenu?.());
+        bindClick('btnFrogLadderLeave', () => this.cb.onExitFrogLadderMode?.());
+
+        const selectFlInst = document.getElementById('selectFrogLadderInstrument');
+        if (selectFlInst) {
+            selectFlInst.addEventListener('change', (e) => {
+                this.cb.onChangeFrogLadderConfig?.({ instrument: e.target.value, scaleMode: 'random' });
+            });
+        }
+        const selectFlDiff = document.getElementById('selectFrogLadderDifficulty');
+        if (selectFlDiff) {
+            selectFlDiff.addEventListener('change', (e) => {
+                this.cb.onChangeFrogLadderConfig?.({ difficultyId: e.target.value });
+            });
+        }
+        const selectFlScale = document.getElementById('selectFrogLadderScale');
+        if (selectFlScale) {
+            selectFlScale.addEventListener('change', (e) => {
+                this.cb.onChangeFrogLadderConfig?.({ scaleMode: e.target.value });
+            });
+        }
     }
 
     syncChoiceCards() {
@@ -979,8 +982,9 @@ export class UIController {
         }
     }
 
-    setAutoGainProgress({ busy = false, phaseText = '', progress = 0, resultText = '', canRetry = false } = {}) {
+    setAutoGainProgress({ busy = false, waiting = false, phaseText = '', progress = 0, resultText = '', canRetry = false } = {}) {
         const btnRetry = document.getElementById('btnAutoGainRetry');
+        const btnSkipWait = document.getElementById('btnAutoGainSkipWait');
         const btnCancel = document.getElementById('btnAutoGainCancel');
         const btnClose = document.getElementById('btnCloseAutoGain');
         const phaseEl = document.getElementById('autoGainPhaseText');
@@ -991,12 +995,17 @@ export class UIController {
             btnRetry.classList.toggle('hidden', !!busy || !canRetry);
             btnRetry.disabled = !!busy;
         }
+        if (btnSkipWait) {
+            btnSkipWait.classList.toggle('hidden', !waiting);
+            btnSkipWait.disabled = !waiting;
+        }
         if (btnCancel) btnCancel.textContent = busy ? 'Abbrechen' : 'Fertig';
         if (btnClose) btnClose.disabled = false;
         if (phaseEl && phaseText !== undefined) phaseEl.textContent = phaseText;
         if (barEl) {
             const pct = Math.max(0, Math.min(100, Math.round((Number(progress) || 0) * 100)));
             barEl.style.width = `${pct}%`;
+            barEl.classList.toggle('is-waiting', !!waiting);
         }
         if (resEl && resultText !== undefined) {
             resEl.textContent = resultText;
@@ -1103,16 +1112,6 @@ export class UIController {
             trigger.textContent = isRunning ? `⏱ ${bpm} BPM` : '⏱ Metronom';
             trigger.classList.toggle('is-metronome-running', isRunning);
         }
-    }
-
-    setTempoModeSuppressed(suppressed, tempoMode = 'tap') {
-        const selectTempoMode = document.getElementById('selectTempoMode');
-        if (!selectTempoMode) return;
-        selectTempoMode.disabled = suppressed;
-        selectTempoMode.value = (tempoMode === 'fix') ? 'fix' : 'tap';
-        selectTempoMode.title = suppressed
-            ? 'Tap-Tempo & Klatsch-Erkennung während Aufnahme/Melodie pausiert'
-            : 'Tap-Tempo per Klatschen oder festen BPM-Wert verwenden';
     }
 
     setBpmValue(bpm) {
@@ -1775,9 +1774,11 @@ export class UIController {
         const editorTracksPanel = document.getElementById('editorTracksPanel');
         const noteFlightStage = document.getElementById('noteFlightStage');
         const chordNinjaStage = document.getElementById('chordNinjaStage');
+        const frogLadderStage = document.getElementById('frogLadderStage');
         document.body.classList.toggle('mode-editor-active', mode === 'editor');
         document.body.classList.toggle('mode-notenflug-active', mode === 'notenflug');
         document.body.classList.toggle('mode-akkordninja-active', mode === 'akkordninja');
+        document.body.classList.toggle('mode-froschleiter-active', mode === 'froschleiter');
         this.syncActiveModeMenuUI(mode);
         if (appContainer) {
             appContainer.classList.toggle('mode-position', mode === 'position');
@@ -1790,6 +1791,7 @@ export class UIController {
             appContainer.classList.toggle('mode-teacher', mode === 'teacher');
             appContainer.classList.toggle('mode-notenflug', mode === 'notenflug');
             appContainer.classList.toggle('mode-akkordninja', mode === 'akkordninja');
+            appContainer.classList.toggle('mode-froschleiter', mode === 'froschleiter');
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
@@ -1802,6 +1804,7 @@ export class UIController {
         if (teacherPanel) teacherPanel.classList.toggle('hidden', mode !== 'teacher');
         if (noteFlightStage) noteFlightStage.classList.toggle('hidden', mode !== 'notenflug');
         if (chordNinjaStage) chordNinjaStage.classList.toggle('hidden', mode !== 'akkordninja');
+        if (frogLadderStage) frogLadderStage.classList.toggle('hidden', mode !== 'froschleiter');
         if (mode !== 'notenflug') {
             this.setModalOpen('noteFlightStartModal', false);
             this.setModalOpen('noteFlightGameOverModal', false);
@@ -1809,6 +1812,10 @@ export class UIController {
         if (mode !== 'akkordninja') {
             this.setModalOpen('chordNinjaStartModal', false);
             this.setModalOpen('chordNinjaGameOverModal', false);
+        }
+        if (mode !== 'froschleiter') {
+            this.setModalOpen('frogLadderStartModal', false);
+            this.setModalOpen('frogLadderGameOverModal', false);
         }
         if (mode !== 'melody') this.setEarModeUI(false);
 
@@ -2397,6 +2404,7 @@ export class UIController {
             audiomidi: '🎛 Audio → MIDI',
             notenflug: '🎮 Noten-Flug',
             akkordninja: '⚔️ Akkord-Ninja',
+            froschleiter: '🐸 Frosch-Leiter',
             progress: '📊 Fortschrittsübersicht',
             teacher: '👩‍🏫 Lehrer-Bereich'
         };
@@ -2547,6 +2555,71 @@ export class UIController {
             stats.textContent = `Erreichter Score: ${score} Punkte · ${chordsCleared} Akkorde gemeistert · Welle ${waveNumber} (Beste Combo: x${bestCombo}).`;
         }
         this.setModalOpen('chordNinjaGameOverModal', true);
+    }
+
+    setFrogLadderRunningUI(isPlaying) {
+        const quitBtn = document.getElementById('btnFrogLadderQuit');
+        if (quitBtn) quitBtn.classList.toggle('hidden', !isPlaying);
+    }
+
+    populateFrogLadderScales(catalog = [], selectedMode = 'random') {
+        const selScale = document.getElementById('selectFrogLadderScale');
+        if (!selScale) return;
+        selScale.innerHTML = '';
+        const randOpt = document.createElement('option');
+        randOpt.value = 'random';
+        randOpt.textContent = '🎲 Zufällige Tonleiter';
+        selScale.appendChild(randOpt);
+        for (const s of catalog) {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = `🎼 ${s.label}`;
+            selScale.appendChild(opt);
+        }
+        selScale.value = selectedMode || 'random';
+    }
+
+    openFrogLadderStartPopup({ isMicRunning = false, instrument = 'cello', difficultyId = 'normal', scaleMode = 'random', scaleCatalog = [] } = {}) {
+        this.setFrogLadderRunningUI(false);
+        this.setModalOpen('frogLadderGameOverModal', false);
+
+        const selInst = document.getElementById('selectFrogLadderInstrument');
+        if (selInst) selInst.value = instrument;
+        const selDiff = document.getElementById('selectFrogLadderDifficulty');
+        if (selDiff) selDiff.value = difficultyId;
+        this.populateFrogLadderScales(scaleCatalog, scaleMode);
+
+        const micStatus = document.getElementById('frogLadderMicStatus');
+        const startBtn = document.getElementById('btnFrogLadderStart');
+        const touchBtn = document.getElementById('btnFrogLadderTestTouch');
+        if (micStatus) {
+            micStatus.textContent = isMicRunning
+                ? '✅ Mikrofon ist aktiv (zusätzlich auch per Touch/Maus testbar)'
+                : '🎤 Mikrofon wird beim Start aktiviert – oder direkt per Touch/Maus testen';
+        }
+        if (startBtn) {
+            startBtn.textContent = isMicRunning ? '🐸 Jetzt füttern!' : '🎤 Mikrofon starten & Füttern!';
+        }
+        if (touchBtn) {
+            touchBtn.classList.toggle('hidden', Boolean(isMicRunning));
+        }
+        this.setModalOpen('frogLadderStartModal', true);
+    }
+
+    showFrogLadderGameOver({ score = 0, fliesCaught = 0, fliesEscaped = 0, bestStreak = 0, scaleLabel = '', tier = null, renderResult = null } = {}) {
+        this.setFrogLadderRunningUI(false);
+        const titleEl = document.getElementById('frogLadderGameOverTitle');
+        const statsEl = document.getElementById('frogLadderGameOverStats');
+        const resCanvas = document.getElementById('frogLadderResultCanvas');
+        const t = tier || { key: 'hungrig', emoji: '🐸', title: 'Runde vorbei!', subtitle: '' };
+        if (titleEl) titleEl.textContent = `${t.emoji} ${t.title}`;
+        if (statsEl) {
+            statsEl.textContent = `${t.subtitle} · Score: ${score} Punkte · ${fliesCaught} Fliegen gefangen (${fliesEscaped} entwischt) · Beste Serie: ${bestStreak} · Tonleiter: ${scaleLabel}.`;
+        }
+        if (resCanvas && typeof renderResult === 'function') {
+            renderResult(resCanvas, t.key);
+        }
+        this.setModalOpen('frogLadderGameOverModal', true);
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {

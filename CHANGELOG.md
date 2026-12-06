@@ -2,6 +2,34 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.35.0] – 2026-12-06
+### Neu
+- **Neues Fingerbrett-Spiel „🐸 Frosch-Leiter“ (`frogLadderGame.js`, `index.html`, `style.css`, `uicontroller.js`, `app.js`):**
+  - **Saiten-Leiter & Fliegen-Positionen:** Ein Comic-Frosch sitzt links auf einer Leiter mit **4 Sprossen (`A–D–G–C`, 1. Lage)** beim Cello bzw. **6 Sprossen (`e–B–G–D–A–E`, Start ab 5. Bund auf `A2` der tiefen E-Saite)** bei der Gitarre. Rechts schweben Fliegen an den zugehörigen Griffbrett-Positionen einer zufällig (oder gezielt) gewählten Tonleiter.
+  - **Elastische Froschzunge & Halte-Mechanik:** Beim Spielen streckt sich die Zunge passend zur Tonhöhe aus (zu hoch = Zunge zu lang, zu tief = zu kurz, Stille = fährt ein). Sobald sie auf der Fliege landet, muss der Ton kurz sauber gehalten werden, um die Fliege zu schnappen.
+  - **Countdown & freche Fliegen-Sprüche:** Schafft man die Fliege nicht rechtzeitig (3,0 s Standard, je nach Schwierigkeit 2,2 s–4,5 s), entkommt sie mit einer passenden Comic-Sprechblase (*„Nanana, Zunge zu lang!“*, *„Zu kurz!“*).
+  - **2-Minuten-Fütterung & 4 Comic-Ausgangsfrösche:** Am Ende der 2 Minuten zeigt ein eigenes Comic-Porträt je nach Punktzahl einen **verhungernden**, **hungrigen**, **satten** oder **glücklichen, fetten Frosch**.
+
+## [1.34.2] – 2026-12-06
+### Entfernt / Bereinigt
+- **Klatsch-Steuerung vollständig entfernt (`audioEngine.js`, `app.js`, `uicontroller.js`, `index.html`, `style.css`, `tutorials.js`):**
+  - Entfernt `ClapDetector`, den Breitband-Onset-Analyser sowie die zugehörigen UI-Schalter (`👏 Klatschen: AN/AUS`, Empfindlichkeit, `👏 Tap / 🔒 Fix`) und Hilfetexte zugunsten einer künftigen alternativen Steuerung.
+
+## [1.34.1] – 2026-12-06
+### Verbessert
+- **Auto-Gain wartet auf erste Töne (`audioEngine.js`, `app.js`, `uicontroller.js`, `index.html`, `style.css`):**
+  - Beim Starten der Auto-Gain-Einmessung startet das 4-Sekunden-Messfenster nicht mehr blind vorab, sondern wartet zunächst (`🎶 Warte auf erste Töne …`), bis ein Ton bzw. ein klares Instrumentensignal über dem Raumrauschen erkannt wird (optional auch per **▶ Jetzt messen** sofort startbar).
+
+## [1.34.0] – 2026-12-06
+### Verbessert
+- **Noten-Flug: Fairer Kollisions-Abprall, Korrektur-Pfeile &amp; Griffbrett-Hilfe (`noteFlightGame.js`, `app.js`):**
+  - **Rückprall &amp; neuer Anflug:** Bei Kollision prallt die Note weich zurück und fliegt dasselbe Tor erneut an, statt direkt daran vorbeizurutschen.
+  - **Korrektur-Pfeile:** Animierte Pfeile über bzw. unter der Note zeigen sofort an, ob höher (`▲ HÖHER`) oder tiefer (`▼ TIEFER`) gespielt werden muss (oder `✓ HALTEN!`).
+  - **Tor-Unverwundbarkeit:** Jede Tor-Kollision zählt nur einmal (Schutzschild-Aura bis das Tor durchflogen wurde), weitere Fehlversuche an demselben Tor kosten keine weiteren Herzen.
+  - **Griffbrett-Hilfe ab 3. Fehlversuch:** Scheitert der Durchflug am selben Tor dreimal, blendet unten automatisch das Melodie-Modus-Griffbrett mit dem gesuchten Zielton und Live-Intonationshinweis ein, bis das Tor geschafft ist.
+- **Akkord-Ninja: Bonus-Zeit bei Noten-Treffer (`chordNinjaGame.js`):**
+  - Jede getroffene Note schenkt den verbleibenden aktiven Tönen des laufenden Akkords spürbare **⏱ Bonus-Zeit** (`+1,1s` bis `+1,8s` je nach Tempo) inklusive Leuchtring-Impuls und rettet bereits knapp sinkende Akkordnoten zurück ins Schweben.
+
 ## [1.33.2] – 2026-12-06
 ### Neu
 - **Automatische Feature-Highlights beim Öffnen (`whatsNew.js`, `index.html`, `uicontroller.js`, `app.js`):**

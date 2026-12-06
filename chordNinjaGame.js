@@ -78,9 +78,9 @@ const FRUIT_PALETTES = Array.of(
 );
 
 const SPEED_PRESETS = {
-    relaxed: { label: 'Gemütlich', hoverMs: 7800 },
-    normal: { label: 'Normal', hoverMs: 5600 },
-    fast: { label: 'Ninja-Schnell', hoverMs: 3900 }
+    relaxed: { label: 'Gemütlich', hoverMs: 7800, hitBonusMs: 1800 },
+    normal: { label: 'Normal', hoverMs: 5600, hitBonusMs: 1400 },
+    fast: { label: 'Ninja-Schnell', hoverMs: 3900, hitBonusMs: 1100 }
 };
 
 export class ChordNinjaGame {
@@ -481,10 +481,34 @@ export class ChordNinjaGame {
             });
         }
 
+        // Bonus-Zeit für verbleibende aktive Noten desselben Akkords gutschreiben
+        const hitBonusMs = (SPEED_PRESETS[this.speedId] || SPEED_PRESETS.normal).hitBonusMs || 1400;
+        let extendedCount = 0;
+        for (const other of this.flyingNotes) {
+            if (other.id === note.id) continue;
+            if (other.phase === 'toss' || other.phase === 'hover') {
+                other.hoverDurationMs += hitBonusMs;
+                other.bonusFlashUntilMs = now + 650;
+                extendedCount += 1;
+            } else if (other.phase === 'falling' && other.y < this.boardBox.y - 6) {
+                other.phase = 'hover';
+                other.hoverStartMs = now;
+                other.hoverDurationMs = hitBonusMs;
+                other.vy = 0;
+                other.x = other.targetX;
+                other.y = other.targetY;
+                other.bonusFlashUntilMs = now + 650;
+                extendedCount += 1;
+            }
+        }
+
+        const bonusSecStr = (hitBonusMs / 1000).toFixed(1).replace('.', ',');
         this.floatingTexts.push({
             x: note.x,
             y: note.y - 34,
-            text: `✓ ${note.label}! +${pts}`,
+            text: extendedCount > 0
+                ? `✓ ${note.label}! +${pts} · ⏱ +${bonusSecStr}s`
+                : `✓ ${note.label}! +${pts}`,
             color: '#6ee7b7',
             life: 1.05
         });
@@ -838,6 +862,16 @@ export class ChordNinjaGame {
 
             // Zeitbalken / Warnring bei ablaufender Schwebzeit
             const isPriority = activeOrderTarget && note.id === activeOrderTarget;
+            if (note.bonusFlashUntilMs && now < note.bonusFlashUntilMs) {
+                const bAlpha = Math.max(0, Math.min(1, (note.bonusFlashUntilMs - now) / 650));
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(note.x, note.y, 33 + (1 - bAlpha) * 8, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(56, 189, 248, ${bAlpha * 0.9})`;
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+                ctx.restore();
+            }
             if (note.phase === 'hover') {
                 const elapsed = now - note.hoverStartMs;
                 const fracLeft = Math.max(0, Math.min(1, 1 - elapsed / note.hoverDurationMs));

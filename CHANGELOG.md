@@ -2,6 +2,10 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.40.1] – 2026-12-06
+### Aktualisiert
+- **„✨ Neu in der App“-Übersicht (`whatsNew.js`, `app.js`, `style.css`):** Highlights auf den aktuellen Stand gebracht – mit direktem Einstieg zu **🐸 Frosch-Leiter**, den Upgrades für **🚀 Noten-Flug & ⚔️ Akkord-Ninja**, **Saiten-Kalibrierung & Tipps zum Cello stimmen** sowie den wichtigsten **Bugfixes & Performance-Verbesserungen**.
+
 ## [1.40.0] – 2026-12-06
 ### Bugfixes (aus iPad-Referenzanalyse)
 - **Halbton-Übergänge im Melodie-Modus (`audioEngine.js`, `app.js`):** Beim Wechsel auf eine neue Note wird nun `audioEngine.resetPitchHistory()` aufgerufen und der ausklingende Vorgängerton über `melodyPrevFinishedMidi` sauber herausgefiltert, solange die Frequenz noch näher am vorigen Halbton liegt. Verhindert die bisherigen systematischen `-70`-Cent-Fehlmessungen bei Halbtonschritten (`E→F`, `H→C`).

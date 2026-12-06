@@ -4,41 +4,51 @@
  * 1. `WHATS_NEW_RELEASE_ID` auf eine neue eindeutige Kennung hochzählen (z. B. "2026-12-10-v1.34.0").
  * 2. Einträge in `WHATS_NEW_HIGHLIGHTS` aktualisieren (max. 3–4 prägnante Karten).
  */
-export const WHATS_NEW_RELEASE_ID = '2026-12-06-v1.33.2';
+export const WHATS_NEW_RELEASE_ID = '2026-12-06-v1.40.1';
 export const WHATS_NEW_STORAGE_KEY = 'celloCoachSeenWhatsNewId';
 
-export const WHATS_NEW_INTRO = 'Kurzüberblick über die wichtigsten neuen Funktionen:';
+export const WHATS_NEW_INTRO = 'Die neuesten Highlights, Spiele, Stimm-Hilfen & wichtigen Bugfixes auf einen Blick:';
 
 export const WHATS_NEW_HIGHLIGHTS = [
     {
-        id: 'notenflug',
+        id: 'froschleiter',
         badge: 'NEUES SPIEL',
+        icon: '🐸',
+        title: 'Frosch-Leiter (Fingerbrett-Training)',
+        description: 'Füttere den Comic-Frosch auf 4 Cello- oder 6 Gitarren-Sprossen: Elastische Zunge je nach Tonhöhe, Zunehmen/Abnehmen pro Fliege, Cartoon-Sounds (bsss, yum, Lachen, Rülpser) & Auswertung nach Fang-Quote.',
+        actionType: 'mode',
+        actionTarget: 'froschleiter',
+        actionLabel: '▶ Frosch-Leiter spielen'
+    },
+    {
+        id: 'games-upgrade',
+        badge: 'SPIELE-UPGRADE',
         icon: '🚀',
-        title: 'Noten-Flug',
-        description: 'Fliege mit deinem gespielten Ton durch Noten-Tore, weiche Hindernissen aus, wähle Parodie-Musiksets und erreiche 4 Tempo-Stufen samt tanzendem Publikum.',
+        title: 'Noten-Flug & Akkord-Ninja verbessert',
+        description: 'Noten-Flug: Bei Kollision prallt die Note mit Korrektur-Pfeilen ab und bleibt am Tor unverwundbar (ab dem 3. Fehlversuch erscheint unten das Griffbrett). Akkord-Ninja: Getroffene Noten schenken Bonus-Zeit für den Akkord.',
         actionType: 'mode',
         actionTarget: 'notenflug',
         actionLabel: '▶ Noten-Flug öffnen'
     },
     {
-        id: 'akkordninja',
-        badge: 'NEUES SPIEL',
-        icon: '⚔️',
-        title: 'Akkord-Ninja',
-        description: 'Dreiklänge im Bogenflug: Spiele hochgeworfene Akkordnoten sauber auf deinem Instrument (oder teste per Wischen) und zerplatze sie auf Notenblatt & Griffbrett.',
-        actionType: 'mode',
-        actionTarget: 'akkordninja',
-        actionLabel: '▶ Akkord-Ninja öffnen'
+        id: 'tuning-ecosystem',
+        badge: 'STIMMEN & KALIBRIERUNG',
+        icon: '🎚',
+        title: 'Saiten-Kalibrierung, Cello-Tipps & Nachstimm-Hinweis',
+        description: 'Automatische Profil-Kalibrierung beim Stimmen der leeren Saiten, Erststart-Tutorial „Stimmen ist wichtig“, bebilderte „Tipps zum Cello stimmen“ (Feinstimmer, Wirbel, Steg) sowie Nachstimm-Hinweis bei verstimmten Leersaiten.',
+        actionType: 'celloTips',
+        actionTarget: null,
+        actionLabel: '📖 Tipps zum Cello stimmen'
     },
     {
-        id: 'calibration',
-        badge: 'TONERKENNUNG',
-        icon: '🎻',
-        title: 'Instrument-Referenz aufnehmen',
-        description: 'Hilf mit, bestehende und neue Instrumente (akustisch, elektrisch oder mit Effekten wie Verzerrung) einzulernen: „C-Dur (2 Oktaven)“ sauber spielen und mit Setup-Infos einreichen (Lehrer-/Tester-Zugang unter ❓ Hilfe).',
-        actionType: 'calibration',
+        id: 'major-bugfixes',
+        badge: 'MAJOR BUGFIXES & SPEED',
+        icon: '⚡',
+        title: 'Tonerkennung, Auto-Gain & Performance repariert',
+        description: 'Halbton-Übergänge (E→F, H→C) ohne -70-Cent-Nachhallfehler · WAV-Ringpuffer für Referenz-Aufnahmen gefixt · Auto-Gain wartet auf echte Töne (Klatsch-Steuerung entfernt) · weniger CPU-Last beim Moduswechsel.',
+        actionType: 'changelog',
         actionTarget: null,
-        actionLabel: '🎙 Referenz-Aufnahme öffnen'
+        actionLabel: '📋 Details im Changelog'
     }
 ];
 

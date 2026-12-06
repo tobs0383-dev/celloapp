@@ -1511,6 +1511,10 @@ class CelloApp {
             this.setMode(item.actionTarget);
         } else if (item.actionType === 'calibration') {
             this.openCalibrationModal();
+        } else if (item.actionType === 'celloTips') {
+            this.openCelloTuningTips({ fromTutorial: false });
+        } else if (item.actionType === 'changelog') {
+            this.openChangelogModal();
         }
     }
 

@@ -429,6 +429,14 @@ export class CelloAudioEngine {
         this.pitchHistory = new Array();
     }
 
+    resetPitchHistory() {
+        this.pitchHistory = new Array();
+        this.displayCentBuffer = new Array();
+        this.lastDisplayMidi = null;
+        this.lastDetectedFreq = 0;
+        this.lastYinVal = 1;
+    }
+
     setVibratoSmoothing(enabled) {
         this.vibratoSmoothing = Boolean(enabled);
         this.displayCentBuffer = new Array();

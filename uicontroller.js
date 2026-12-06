@@ -567,15 +567,34 @@ export class UIController {
         const btnCloseTutorial = document.getElementById('btnCloseTutorial');
         const btnTutorialDone = document.getElementById('btnTutorialDone');
         const btnTutorialGoTuner = document.getElementById('btnTutorialGoTuner');
+        const btnTutorialCelloTips = document.getElementById('btnTutorialCelloTips');
+        const btnTunerBarTips = document.getElementById('btnTunerBarTips');
         const btnTutorialLater = document.getElementById('btnTutorialReplayLater');
         const tutorialModal = document.getElementById('tutorialModal');
         if (btnCloseTutorial) btnCloseTutorial.addEventListener('click', () => this.cb.onFinishTutorial(false));
         if (btnTutorialLater) btnTutorialLater.addEventListener('click', () => this.cb.onFinishTutorial(false));
         if (btnTutorialGoTuner) btnTutorialGoTuner.addEventListener('click', () => this.cb.onTutorialGoTuner?.());
+        if (btnTutorialCelloTips) btnTutorialCelloTips.addEventListener('click', () => this.cb.onOpenCelloTuningTips?.({ fromTutorial: true }));
+        if (btnTunerBarTips) btnTunerBarTips.addEventListener('click', () => this.cb.onOpenCelloTuningTips?.({ fromTutorial: false }));
         if (btnTutorialDone) btnTutorialDone.addEventListener('click', closeTutorial);
         if (tutorialModal) {
             tutorialModal.addEventListener('click', (e) => {
                 if (e.target === tutorialModal) this.cb.onFinishTutorial(false);
+            });
+        }
+
+        const celloTipsModal = document.getElementById('celloTuningTipsModal');
+        const btnCloseCelloTips = document.getElementById('btnCloseCelloTips');
+        const btnCelloTipsClose = document.getElementById('btnCelloTipsClose');
+        const btnCelloTipsBack = document.getElementById('btnCelloTipsBack');
+        const btnCelloTipsGoTuner = document.getElementById('btnCelloTipsGoTuner');
+        if (btnCloseCelloTips) btnCloseCelloTips.addEventListener('click', () => this.cb.onCloseCelloTuningTips?.({ returnToTutorial: false }));
+        if (btnCelloTipsClose) btnCelloTipsClose.addEventListener('click', () => this.cb.onCloseCelloTuningTips?.({ returnToTutorial: false }));
+        if (btnCelloTipsBack) btnCelloTipsBack.addEventListener('click', () => this.cb.onCloseCelloTuningTips?.({ returnToTutorial: true }));
+        if (btnCelloTipsGoTuner) btnCelloTipsGoTuner.addEventListener('click', () => this.cb.onGoToTunerFromCelloTips?.());
+        if (celloTipsModal) {
+            celloTipsModal.addEventListener('click', (e) => {
+                if (e.target === celloTipsModal) this.cb.onCloseCelloTuningTips?.({ returnToTutorial: false });
             });
         }
 
@@ -2459,6 +2478,10 @@ export class UIController {
         if (tunerItem) {
             tunerItem.textContent = playedInstrument === 'guitar' ? '🎸 Gitarren-Tuner' : '🎚 Stimmgerät';
         }
+        const tunerTipsBtn = document.getElementById('btnTunerBarTips');
+        if (tunerTipsBtn) {
+            tunerTipsBtn.classList.toggle('hidden', playedInstrument !== 'cello');
+        }
 
         this.syncActiveModeMenuUI(mode, playedInstrument);
 
@@ -2754,7 +2777,7 @@ export class UIController {
         });
     }
 
-    renderTutorialModal({ tutorial, examples = new Array(), onSelectExample = null, showTunerButton = false } = {}) {
+    renderTutorialModal({ tutorial, examples = new Array(), onSelectExample = null, showTunerButton = false, showCelloTipsBox = false } = {}) {
         if (!tutorial) return;
         const titleEl = document.getElementById('tutorialModalTitle');
         const subEl = document.getElementById('tutorialSubtitle');
@@ -2763,11 +2786,13 @@ export class UIController {
         const exBox = document.getElementById('tutorialExamplesBox');
         const exList = document.getElementById('tutorialExamplesList');
         const btnGoTuner = document.getElementById('btnTutorialGoTuner');
+        const tipsBox = document.getElementById('tutorialCelloTipsBox');
 
         if (titleEl) titleEl.textContent = tutorial.title;
         if (subEl) subEl.textContent = tutorial.subtitle || '';
         if (svgEl) svgEl.innerHTML = tutorial.svg || '';
         if (btnGoTuner) btnGoTuner.classList.toggle('hidden', !showTunerButton);
+        if (tipsBox) tipsBox.classList.toggle('hidden', !showCelloTipsBox);
         if (stepsEl) {
             stepsEl.replaceChildren();
             (tutorial.steps || new Array()).forEach(stepHtml => {
@@ -2806,6 +2831,19 @@ export class UIController {
             }
         }
         this.setModalOpen('tutorialModal', true);
+    }
+
+    openCelloTuningTipsModal({ fromTutorial = false, showGoTuner = true } = {}) {
+        const backBtn = document.getElementById('btnCelloTipsBack');
+        const tunerBtn = document.getElementById('btnCelloTipsGoTuner');
+        if (backBtn) backBtn.classList.toggle('hidden', !fromTutorial);
+        if (tunerBtn) tunerBtn.classList.toggle('hidden', !showGoTuner);
+        if (fromTutorial) {
+            this.setModalOpen('tutorialModal', false);
+        }
+        const scrollArea = document.querySelector('#celloTuningTipsModal .cello-tips-scroll');
+        if (scrollArea) scrollArea.scrollTop = 0;
+        this.setModalOpen('celloTuningTipsModal', true);
     }
 
     renderProgressView({ profileName = 'Gast', role = 'student', summary, filterDiff = 'all', searchQuery = '', onPlaySong = null, onPlayCurriculum = null, onToggleCurriculumDone = null, onDeleteCurriculum = null }) {

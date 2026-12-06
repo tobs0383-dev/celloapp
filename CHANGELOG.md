@@ -2,6 +2,18 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.40.0] – 2026-12-06
+### Bugfixes (aus iPad-Referenzanalyse)
+- **Halbton-Übergänge im Melodie-Modus (`audioEngine.js`, `app.js`):** Beim Wechsel auf eine neue Note wird nun `audioEngine.resetPitchHistory()` aufgerufen und der ausklingende Vorgängerton über `melodyPrevFinishedMidi` sauber herausgefiltert, solange die Frequenz noch näher am vorigen Halbton liegt. Verhindert die bisherigen systematischen `-70`-Cent-Fehlmessungen bei Halbtonschritten (`E→F`, `H→C`).
+- **`RollingAudioBuffer.clear()` bei aktivem Mikrofon (`audioRecorder.js`):** Leert den Ringpuffer während einer laufenden Referenz-Aufnahme ohne `this.ring = null` zu setzen, sodass `.wav`-Anhänge auch bei Referenzläufen zuverlässig aufgezeichnet und übermittelt werden.
+
+## [1.39.0] – 2026-12-06
+### Neu
+- **Bebilderter Einsteiger-Guide „🎻 Tipps zum Cello stimmen“ (`index.html`, `style.css`, `uicontroller.js`, `app.js`):**
+  - Direkt über das Stimm-Tutorial (**„🎚 Stimmen ist wichtig“** & **„🎚 Stimmgerät“**) sowie im Stimmgerät-Modus über den Button **🎻 Tipps zum Cello stimmen** verlinkt.
+  - Erklärt einsteigerfreundlich und mit SVG-Illustrationen die Verwendung von **Feinstimmern**, **Stimmwirbeln** (inkl. kräftigem Hineindrücken & Hochstimmen von unten), die **90°-Steg-Kontrolle**, Stimmreihenfolge (`A–D–G–C`), Bogen/Zupf-Tipps sowie Klima/Stimmstock-Hinweise.
+  - Hebt zu Beginn klar hervor, beim ersten Kontakt mit dem Cello am besten **Lehrer oder Geigenbauer** hinzuzuziehen.
+
 ## [1.38.0] – 2026-12-06
 ### Performance & Ressourcen-Management
 - **Sichtbarkeits-Gating beim Rendern (`app.js`):** `renderVisuals()` überspringt in ausgeblendeten Ansichten (`tuner`, `progress`, `teacher`, `audiomidi`, Spiele sowie unsichtbares Griffbrett im `editor` und in der späten Melodie-Gehör-Challenge) unnötige Griffbrett-Neuzeichnungen.

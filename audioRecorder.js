@@ -136,11 +136,11 @@ export class RollingAudioBuffer {
         }
     }
 
-    clear({ freeMemory = true } = {}) {
+    clear({ freeMemory = !this.processor } = {}) {
         this.writeIdx = 0;
         this.filledSamples = 0;
         this.notifiedReady = false;
-        if (freeMemory) {
+        if (freeMemory && !this.processor) {
             this.ring = null;
         } else if (this.ring) {
             this.ring.fill(0);

@@ -164,6 +164,7 @@ class CelloApp {
         this.lastStableMidi = null;
 
         this.waitingForRetrigger = false;
+        this.melodyPrevFinishedMidi = null;
         this.silenceFrames = 0;
         this.requiredSilenceFrames = 4;
 
@@ -377,6 +378,19 @@ class CelloApp {
             onFinishTutorial: (markSeen) => this.closeTutorialModal(markSeen),
             onTutorialGoTuner: () => {
                 this.closeTutorialModal(true, { checkWhatsNew: false });
+                if (this.playedInstrument !== 'piano') {
+                    this.setMode('tuner');
+                }
+            },
+            onOpenCelloTuningTips: ({ fromTutorial = false } = {}) => this.openCelloTuningTips({ fromTutorial }),
+            onCloseCelloTuningTips: ({ returnToTutorial = false } = {}) => this.closeCelloTuningTips({ returnToTutorial }),
+            onGoToTunerFromCelloTips: () => {
+                this.celloTipsFromTutorial = false;
+                this.ui.setModalOpen('celloTuningTipsModal', false);
+                if (this.pendingTutorialMode) {
+                    this.profileStore.markTutorialSeen(this.pendingTutorialMode, this.deviceMode);
+                    this.pendingTutorialMode = null;
+                }
                 if (this.playedInstrument !== 'piano') {
                     this.setMode('tuner');
                 }
@@ -1172,12 +1186,38 @@ class CelloApp {
         const tutorial = getTutorialForMode(mode, role, this.deviceMode, this.playedInstrument);
         this.pendingTutorialMode = mode;
         const examples = pickTutorialExamples(mode, this.midiHandler.manifest);
+        const isTuningPage = (mode === 'tuning_intro' || mode === 'tuner');
         this.ui.renderTutorialModal({
             tutorial,
             examples,
             showTunerButton: mode === 'tuning_intro' && this.isTunableInstrument(),
+            showCelloTipsBox: isTuningPage && this.playedInstrument === 'cello',
             onSelectExample: (ex) => this.runTutorialExample(ex)
         });
+    }
+
+    openCelloTuningTips({ fromTutorial = false } = {}) {
+        this.celloTipsFromTutorial = Boolean(fromTutorial);
+        this.ui.openCelloTuningTipsModal({
+            fromTutorial: this.celloTipsFromTutorial,
+            showGoTuner: this.mode !== 'tuner' && this.playedInstrument !== 'piano'
+        });
+    }
+
+    closeCelloTuningTips({ returnToTutorial = false } = {}) {
+        const hadTutorial = this.celloTipsFromTutorial && Boolean(this.pendingTutorialMode);
+        this.ui.setModalOpen('celloTuningTipsModal', false);
+        if (returnToTutorial && hadTutorial) {
+            this.celloTipsFromTutorial = false;
+            this.ui.setModalOpen('tutorialModal', true);
+            return;
+        }
+        this.celloTipsFromTutorial = false;
+        if (hadTutorial) {
+            this.closeTutorialModal(true);
+            return;
+        }
+        this.maybeShowWhatsNew();
     }
 
     closeTutorialModal(markSeen = true, { checkWhatsNew = true } = {}) {
@@ -1441,7 +1481,7 @@ class CelloApp {
     maybeShowWhatsNew() {
         if (!hasUnseenWhatsNew()) return;
         if (this.awaitingInitialDeviceChoice || !this.profileStore.hasActiveProfile()) return;
-        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'calibrationSampleModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
+        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'celloTuningTipsModal', 'calibrationSampleModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
         const hasBlockingModal = blockingIds.some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');
@@ -2839,6 +2879,7 @@ class CelloApp {
         this.melodySilenceFrames = 0;
         this.melodySilenceEnteredMs = 0;
         this.waitingForRetrigger = false;
+        this.melodyPrevFinishedMidi = null;
         this.silenceFrames = 0;
         this.lastCelebratedMidi = null;
         this.ui.setMelodyRunFeedback({ finished: false });
@@ -4643,6 +4684,7 @@ class CelloApp {
             this.holdFrames = 0;
             this.lastCelebratedMidi = null;
             this.lastStableMidi = null;
+            this.melodyPrevFinishedMidi = null;
 
             if (this.mode === 'record' && this.recorder.isRecording) {
                 this.recorder.processNote(null, this.metronome.getCurrentTime());
@@ -4778,9 +4820,13 @@ class CelloApp {
                         this.completeMelodyRun();
                     } else {
                         this.melodyIndex = range.start + 1;
+                        this.audioEngine.resetPitchHistory();
                         if (this.currentNotes[this.melodyIndex] === midi) {
                             this.waitingForRetrigger = true;
+                            this.melodyPrevFinishedMidi = null;
                             this.silenceFrames = 0;
+                        } else {
+                            this.melodyPrevFinishedMidi = midi;
                         }
                         this.armEarNoteWaitTimer();
                         this.updateEngineContext();
@@ -4808,6 +4854,20 @@ class CelloApp {
             this.ui.updateTunerDisplay(noteStr, shownCents, 'retrigger');
             this.renderVisuals(midi, shownCents);
             return;
+        }
+
+        if (this.mode === 'melody' && this.melodyPrevFinishedMidi !== null && midi === this.currentNotes[this.melodyIndex]) {
+            const targetFreq = result.frequency || this.audioEngine.midiToFreq(midi);
+            const prevDist = Math.abs(1200 * Math.log2(targetFreq / this.audioEngine.midiToFreq(this.melodyPrevFinishedMidi)));
+            const targetDist = Math.abs(cents);
+            if (prevDist <= targetDist || (prevDist <= 42 && targetDist >= 55)) {
+                this.holdFrames = 0;
+                this.lastStableMidi = null;
+                this.ui.updateTunerDisplay(noteStr, shownCents, 'normal');
+                this.renderVisuals(midi, shownCents);
+                return;
+            }
+            this.melodyPrevFinishedMidi = null;
         }
 
         this.ui.updateTunerDisplay(noteStr, shownCents, 'normal');
@@ -4884,13 +4944,18 @@ class CelloApp {
 
                 if (this.melodyIndex < range.end) {
                     this.melodyIndex++;
+                    this.audioEngine.resetPitchHistory();
                     if (this.currentNotes[this.melodyIndex] === finishedMidi) {
                         this.waitingForRetrigger = true;
+                        this.melodyPrevFinishedMidi = null;
                         this.silenceFrames = 0;
+                    } else {
+                        this.melodyPrevFinishedMidi = finishedMidi;
                     }
                     this.armEarNoteWaitTimer();
                     this.updateEngineContext();
                 } else {
+                    this.melodyPrevFinishedMidi = null;
                     this.completeMelodyRun();
                 }
             } else if (this.mode === 'position') {

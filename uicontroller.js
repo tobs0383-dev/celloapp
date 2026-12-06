@@ -92,22 +92,27 @@ export class UIController {
         if (btnMetronome) {
             btnMetronome.addEventListener('click', () => {
                 const running = this.cb.onToggleMetronome(Number(inputBpm.value), Number(selectTimeSig.value));
-                btnMetronome.textContent = running ? '⏹ Stop' : '⏱ Metronom';
-                btnMetronome.classList.toggle('active', running);
+                this.setMetronomeButtonState(running);
             });
         }
 
         if (inputBpm) {
-            inputBpm.addEventListener('change', (e) => this.cb.onChangeBpm(Number(e.target.value)));
+            inputBpm.addEventListener('change', (e) => {
+                this.cb.onChangeBpm(Number(e.target.value));
+                const trigger = document.getElementById('btnMenuMetronomeTrigger');
+                if (trigger && trigger.classList.contains('is-metronome-running')) {
+                    trigger.textContent = `⏱ ${e.target.value} BPM`;
+                }
+            });
         }
 
-        const btnTempoMode = document.getElementById('btnTempoMode');
-        if (btnTempoMode) {
-            btnTempoMode.addEventListener('click', () => {
-                const mode = this.cb.onToggleTempoMode();
-                const isTap = (mode === 'tap');
-                btnTempoMode.textContent = isTap ? '👏 Tap' : '🔒 Fix';
-                btnTempoMode.classList.toggle('active', isTap);
+        const selectTempoMode = document.getElementById('selectTempoMode');
+        if (selectTempoMode) {
+            selectTempoMode.addEventListener('change', (e) => {
+                if (this.cb.onSetTempoMode) {
+                    const mode = this.cb.onSetTempoMode(e.target.value);
+                    selectTempoMode.value = mode;
+                }
             });
         }
 
@@ -140,24 +145,20 @@ export class UIController {
             btnRecPlayAudio.addEventListener('click', () => this.cb.onTogglePlayRecordAudio());
         }
 
-        const btnRecClear = document.getElementById('btnRecClear');
-        if (btnRecClear) {
-            btnRecClear.addEventListener('click', () => this.cb.onClearRecord());
-        }
-
-        const btnRecCleanup = document.getElementById('btnRecCleanup');
-        if (btnRecCleanup) {
-            btnRecCleanup.addEventListener('click', () => this.cb.onCleanupRecord());
-        }
-
         const btnRecSaveLibrary = document.getElementById('btnRecSaveLibrary');
         if (btnRecSaveLibrary) {
             btnRecSaveLibrary.addEventListener('click', () => this.cb.onSaveRecordToLibrary());
         }
 
-        const btnRecDownload = document.getElementById('btnRecDownload');
-        if (btnRecDownload) {
-            btnRecDownload.addEventListener('click', () => this.cb.onDownloadRecord());
+        const selectRecordAction = document.getElementById('selectRecordAction');
+        if (selectRecordAction) {
+            selectRecordAction.addEventListener('change', (e) => {
+                const act = e.target.value;
+                e.target.value = '';
+                if (act === 'cleanup') this.cb.onCleanupRecord();
+                else if (act === 'download') this.cb.onDownloadRecord();
+                else if (act === 'clear') this.cb.onClearRecord();
+            });
         }
 
         const btnMelodyPlay = document.getElementById('btnMelodyPlay');
@@ -170,9 +171,10 @@ export class UIController {
             btnMelodyRestart.addEventListener('click', () => this.cb.onRestartMelody());
         }
 
-        document.querySelectorAll('.btn-melody-view').forEach(btn => {
-            btn.addEventListener('click', () => this.cb.onChangeMelodyView(btn.dataset.melodyView));
-        });
+        const selectMelodyView = document.getElementById('selectMelodyView');
+        if (selectMelodyView) {
+            selectMelodyView.addEventListener('change', (e) => this.cb.onChangeMelodyView(e.target.value));
+        }
 
         const btnMelodyTargetTone = document.getElementById('btnMelodyTargetTone');
         if (btnMelodyTargetTone) {
@@ -194,19 +196,11 @@ export class UIController {
         if (inputLoopStart) inputLoopStart.addEventListener('change', onLoopRangeChange);
         if (inputLoopEnd) inputLoopEnd.addEventListener('change', onLoopRangeChange);
 
-        const btnMelodyTempoTrainer = document.getElementById('btnMelodyTempoTrainer');
-        if (btnMelodyTempoTrainer) {
-            btnMelodyTempoTrainer.addEventListener('click', () => this.cb.onToggleTempoTrainer());
-        }
-
-        const btnMelodyOctave = document.getElementById('btnMelodyOctave');
-        if (btnMelodyOctave) {
-            btnMelodyOctave.addEventListener('click', () => this.cb.onToggleOctaveMatch());
-        }
-
-        const btnMelodyEarMode = document.getElementById('btnMelodyEarMode');
-        if (btnMelodyEarMode) {
-            btnMelodyEarMode.addEventListener('click', () => this.cb.onToggleEarMode());
+        const selectMelodyTrainer = document.getElementById('selectMelodyTrainer');
+        if (selectMelodyTrainer) {
+            selectMelodyTrainer.addEventListener('change', (e) => {
+                if (this.cb.onChangeMelodyTrainerPreset) this.cb.onChangeMelodyTrainerPreset(e.target.value);
+            });
         }
 
         const btnEarSkip = document.getElementById('btnEarSkip');
@@ -247,7 +241,7 @@ export class UIController {
             btnToggleAudioRecPanel.addEventListener('click', () => {
                 const isOpen = !audioRecBar.classList.toggle('hidden');
                 btnToggleAudioRecPanel.classList.toggle('active', isOpen);
-                if (isOpen) this.setModalOpen('settingsModal', false);
+                this.closeAllWinMenus();
             });
         }
 
@@ -275,12 +269,8 @@ export class UIController {
             btnAudioRecClear.addEventListener('click', () => this.cb.onClearAudioRecord());
         }
 
-        const btnOpenFeedback = document.getElementById('btnOpenFeedback');
         const btnCloseFeedback = document.getElementById('btnCloseFeedback');
         const feedbackModal = document.getElementById('feedbackModal');
-        if (btnOpenFeedback) {
-            btnOpenFeedback.addEventListener('click', () => this.cb.onOpenFeedback());
-        }
         if (btnCloseFeedback) {
             btnCloseFeedback.addEventListener('click', () => this.setFeedbackModalOpen(false));
         }
@@ -328,10 +318,6 @@ export class UIController {
             this.cb.onChangeRefFreq(Number(e.target.value));
         });
 
-        document.querySelectorAll('input[name="playMode"]').forEach(radio => {
-            radio.addEventListener('change', (e) => this.cb.onChangeMode(e.target.value));
-        });
-
         document.getElementById('selectExercise').addEventListener('change', (e) => {
             this.cb.onSelectExercise(Number(e.target.value));
         });
@@ -339,16 +325,13 @@ export class UIController {
         document.getElementById('midiUpload').addEventListener('change', (e) => {
             if (e.target.files[0]) {
                 this.cb.onUploadMidi(e.target.files[0]);
-                this.setModalOpen('settingsModal', false);
+                this.closeAllWinMenus();
+                e.target.value = '';
             }
         });
 
-        const btnOpenSettings = document.getElementById('btnOpenSettings');
         const btnCloseSettings = document.getElementById('btnCloseSettings');
         const settingsModal = document.getElementById('settingsModal');
-        if (btnOpenSettings) {
-            btnOpenSettings.addEventListener('click', () => this.setModalOpen('settingsModal', true));
-        }
         if (btnCloseSettings) {
             btnCloseSettings.addEventListener('click', () => this.setModalOpen('settingsModal', false));
         }
@@ -358,15 +341,8 @@ export class UIController {
             });
         }
 
-        const btnOpenHelp = document.getElementById('btnOpenHelp');
         const btnCloseHelp = document.getElementById('btnCloseHelp');
         const helpModal = document.getElementById('helpModal');
-        if (btnOpenHelp) {
-            btnOpenHelp.addEventListener('click', () => {
-                this.setHelpTab('first-steps');
-                this.setModalOpen('helpModal', true);
-            });
-        }
         if (btnCloseHelp) {
             btnCloseHelp.addEventListener('click', () => this.setModalOpen('helpModal', false));
         }
@@ -378,11 +354,6 @@ export class UIController {
         document.querySelectorAll('.help-tab').forEach(tab => {
             tab.addEventListener('click', () => this.setHelpTab(tab.dataset.helpTab));
         });
-
-        const btnCheckVersion = document.getElementById('btnCheckVersion');
-        if (btnCheckVersion) {
-            btnCheckVersion.addEventListener('click', () => this.cb.onCheckVersion());
-        }
 
         const btnApply = document.getElementById('btnApplyUpdate');
         if (btnApply) {
@@ -402,12 +373,8 @@ export class UIController {
             btnToastDismiss.addEventListener('click', () => this.cb.onDismissUpdateToast?.());
         }
 
-        const btnOpenChangelog = document.getElementById('btnOpenChangelog');
         const btnCloseChangelog = document.getElementById('btnCloseChangelog');
         const changelogModal = document.getElementById('changelogModal');
-        if (btnOpenChangelog) {
-            btnOpenChangelog.addEventListener('click', () => this.cb.onOpenChangelog());
-        }
         if (btnCloseChangelog) {
             btnCloseChangelog.addEventListener('click', () => this.setModalOpen('changelogModal', false));
         }
@@ -419,7 +386,10 @@ export class UIController {
 
         const btnOpenProfile = document.getElementById('btnOpenProfile');
         if (btnOpenProfile) {
-            btnOpenProfile.addEventListener('click', () => this.cb.onOpenProfileModal());
+            btnOpenProfile.addEventListener('click', () => {
+                this.closeAllWinMenus();
+                this.cb.onOpenProfileModal();
+            });
         }
 
         const btnCloseProfile = document.getElementById('btnCloseProfile');
@@ -445,7 +415,7 @@ export class UIController {
             });
         }
 
-        const btnMetronomeStyle = document.getElementById('btnMetronomeStyle');
+        const selectMetronomeStyle = document.getElementById('selectMetronomeStyle');
         const selectDrumPattern = document.getElementById('selectDrumPattern');
         if (selectDrumPattern) {
             const byGenre = {};
@@ -463,10 +433,12 @@ export class UIController {
             });
             selectDrumPattern.addEventListener('change', (e) => this.cb.onChangeDrumPattern(e.target.value));
         }
-        if (btnMetronomeStyle) {
-            btnMetronomeStyle.addEventListener('click', () => {
-                const nextStyle = this.cb.onToggleMetronomeStyle();
-                this.setMetronomeStyleUI(nextStyle);
+        if (selectMetronomeStyle) {
+            selectMetronomeStyle.addEventListener('change', (e) => {
+                if (this.cb.onSetMetronomeStyle) {
+                    const style = this.cb.onSetMetronomeStyle(e.target.value);
+                    this.setMetronomeStyleUI(style);
+                }
             });
         }
 
@@ -494,20 +466,15 @@ export class UIController {
         if (sliderMidiTranspose) {
             sliderMidiTranspose.addEventListener('input', (e) => this.cb.onChangeAudioMidiSetting('semitones', Number(e.target.value)));
         }
-        document.querySelectorAll('.btn-midi-shift').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const target = Number(btn.dataset.shift) || 0;
-                const next = target === 0 ? 0 : Math.max(-24, Math.min(24, (Number(sliderMidiTranspose?.value) || 0) + target));
-                this.cb.onChangeAudioMidiSetting('semitones', next);
+        const selectMidiTransposePreset = document.getElementById('selectMidiTransposePreset');
+        if (selectMidiTransposePreset) {
+            selectMidiTransposePreset.addEventListener('change', (e) => {
+                if (e.target.value === '') return;
+                const val = Number(e.target.value);
+                e.target.value = '';
+                this.cb.onChangeAudioMidiSetting('semitones', val);
             });
-        });
-        document.querySelectorAll('.btn-midi-shift-step').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const delta = Number(btn.dataset.delta) || 0;
-                const next = Math.max(-24, Math.min(24, (Number(sliderMidiTranspose?.value) || 0) + delta));
-                this.cb.onChangeAudioMidiSetting('semitones', next);
-            });
-        });
+        }
 
         const sliderMidiHold = document.getElementById('sliderMidiHold');
         if (sliderMidiHold) sliderMidiHold.addEventListener('input', (e) => this.cb.onChangeAudioMidiSetting('hold', Number(e.target.value)));
@@ -594,59 +561,47 @@ export class UIController {
             btnClearPitchCurve.addEventListener('click', () => this.cb.onClearPitchCurve());
         }
 
-        const btnProgressSwitchProfile = document.getElementById('btnProgressSwitchProfile');
-        if (btnProgressSwitchProfile) {
-            btnProgressSwitchProfile.addEventListener('click', () => this.cb.onOpenProfileModal());
-        }
-
         const btnResetTutorials = document.getElementById('btnResetTutorials');
         if (btnResetTutorials) {
-            btnResetTutorials.addEventListener('click', () => this.cb.onResetTutorials());
+            btnResetTutorials.addEventListener('click', () => {
+                this.closeAllWinMenus();
+                this.cb.onResetTutorials();
+            });
         }
 
-        document.querySelectorAll('.btn-diff-filter').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.btn-diff-filter').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                this.cb.onChangeProgressFilter(btn.dataset.diff, document.getElementById('inputProgressSearch')?.value || '');
-            });
-        });
-
+        const selectProgressFilter = document.getElementById('selectProgressFilter');
         const inputProgressSearch = document.getElementById('inputProgressSearch');
+        if (selectProgressFilter) {
+            selectProgressFilter.addEventListener('change', (e) => {
+                this.cb.onChangeProgressFilter(e.target.value || 'all', inputProgressSearch?.value || '');
+            });
+        }
         if (inputProgressSearch) {
             inputProgressSearch.addEventListener('input', (e) => {
-                const activeDiff = document.querySelector('.btn-diff-filter.active')?.dataset.diff || 'all';
+                const activeDiff = selectProgressFilter?.value || 'all';
                 this.cb.onChangeProgressFilter(activeDiff, e.target.value);
             });
         }
 
-        const btnToggleHistoryView = document.getElementById('btnToggleHistoryView');
-        if (btnToggleHistoryView) {
-            btnToggleHistoryView.addEventListener('click', () => this.cb.onToggleHistoryView());
+        const selectHistoryViewMode = document.getElementById('selectHistoryViewMode');
+        if (selectHistoryViewMode) {
+            selectHistoryViewMode.addEventListener('change', (e) => {
+                if (this.cb.onChangeHistoryViewMode) {
+                    this.cb.onChangeHistoryViewMode(e.target.value);
+                }
+            });
         }
 
-        document.querySelectorAll('.btn-window').forEach(btn => {
-            btn.addEventListener('click', () => this.cb.onChangeHistoryRows(Number(btn.dataset.rows)));
-        });
-
-        const btnHistoryToRecord = document.getElementById('btnHistoryToRecord');
-        if (btnHistoryToRecord) {
-            btnHistoryToRecord.addEventListener('click', () => this.cb.onTransferHistoryToRecord(false));
-        }
-
-        const btnHistorySave = document.getElementById('btnHistorySave');
-        if (btnHistorySave) {
-            btnHistorySave.addEventListener('click', () => this.cb.onTransferHistoryToRecord(true));
-        }
-
-        const btnHistoryCleanup = document.getElementById('btnHistoryCleanup');
-        if (btnHistoryCleanup) {
-            btnHistoryCleanup.addEventListener('click', () => this.cb.onCleanupHistory());
-        }
-
-        const btnHistoryClear = document.getElementById('btnHistoryClear');
-        if (btnHistoryClear) {
-            btnHistoryClear.addEventListener('click', () => this.cb.onClearHistory());
+        const selectHistoryAction = document.getElementById('selectHistoryAction');
+        if (selectHistoryAction) {
+            selectHistoryAction.addEventListener('change', (e) => {
+                const act = e.target.value;
+                e.target.value = '';
+                if (act === 'cleanup') this.cb.onCleanupHistory();
+                else if (act === 'toRecord') this.cb.onTransferHistoryToRecord(false);
+                else if (act === 'save') this.cb.onTransferHistoryToRecord(true);
+                else if (act === 'clear') this.cb.onClearHistory();
+            });
         }
 
         const btnEditorPlay = document.getElementById('btnEditorPlay');
@@ -673,19 +628,42 @@ export class UIController {
         bindClick('btnEditorPitchDown', () => this.cb.onEditorAdjustPitch(-1));
         bindClick('btnEditorMoveLeft', () => this.cb.onEditorMoveNote(-1));
         bindClick('btnEditorMoveRight', () => this.cb.onEditorMoveNote(1));
-        bindClick('btnEditorDuration', () => this.cb.onEditorCycleDuration());
-        bindClick('btnEditorDeleteNote', () => this.cb.onEditorDeleteSelected());
-        bindClick('btnEditorCopy', () => this.cb.onEditorCopySelected());
-        bindClick('btnEditorPaste', () => this.cb.onEditorPasteNotes());
-        bindClick('btnEditorCleanup', () => this.cb.onEditorCleanup());
-        bindClick('btnEditorClear', () => this.cb.onEditorClear());
         bindClick('btnEditorSaveLibrary', () => this.cb.onEditorSaveLibrary());
-        bindClick('btnEditorDownloadMidi', () => this.cb.onEditorDownloadMidi());
-        bindClick('btnEditorExportPng', () => this.cb.onEditorExportPng());
 
-        document.querySelectorAll('.btn-editor-tool').forEach(btn => {
-            btn.addEventListener('click', () => this.cb.onChangeEditorTool(btn.dataset.editorTool));
-        });
+        const selectEditorTool = document.getElementById('selectEditorTool');
+        if (selectEditorTool) {
+            selectEditorTool.addEventListener('change', (e) => this.cb.onChangeEditorTool(e.target.value));
+        }
+
+        const selectEditorDuration = document.getElementById('selectEditorDuration');
+        if (selectEditorDuration) {
+            selectEditorDuration.addEventListener('change', (e) => {
+                if (this.cb.onEditorSetDuration) this.cb.onEditorSetDuration(Number(e.target.value));
+            });
+        }
+
+        const selectEditorNoteAction = document.getElementById('selectEditorNoteAction');
+        if (selectEditorNoteAction) {
+            selectEditorNoteAction.addEventListener('change', (e) => {
+                const act = e.target.value;
+                e.target.value = '';
+                if (act === 'copy') this.cb.onEditorCopySelected();
+                else if (act === 'paste') this.cb.onEditorPasteNotes();
+                else if (act === 'delete') this.cb.onEditorDeleteSelected();
+            });
+        }
+
+        const selectEditorAction = document.getElementById('selectEditorAction');
+        if (selectEditorAction) {
+            selectEditorAction.addEventListener('change', (e) => {
+                const act = e.target.value;
+                e.target.value = '';
+                if (act === 'cleanup') this.cb.onEditorCleanup();
+                else if (act === 'midi') this.cb.onEditorDownloadMidi();
+                else if (act === 'png') this.cb.onEditorExportPng();
+                else if (act === 'clear') this.cb.onEditorClear();
+            });
+        }
 
         bindClick('btnEditorPlayAudio', () => this.cb.onTogglePlayEditorAudio());
         bindClick('btnEditorMultiTrack', () => this.cb.onToggleEditorMultiTrack());
@@ -695,34 +673,40 @@ export class UIController {
                 if (this.cb.onChangeActiveTrackInstrument) this.cb.onChangeActiveTrackInstrument(e.target.value);
             });
         }
-        document.querySelectorAll('.btn-add-track').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (this.cb.onAddEditorTrack) this.cb.onAddEditorTrack(btn.dataset.trackInst || 'cello');
+        const selectAddEditorTrack = document.getElementById('selectAddEditorTrack');
+        if (selectAddEditorTrack) {
+            selectAddEditorTrack.addEventListener('change', (e) => {
+                const inst = e.target.value;
+                e.target.value = '';
+                if (inst && this.cb.onAddEditorTrack) this.cb.onAddEditorTrack(inst);
             });
-        });
+        }
 
         bindClick('btnTeacherCreateEditor', () => this.cb.onTeacherCreateEditor());
-        bindClick('btnTeacherCreateRecord', () => this.cb.onTeacherCreateRecord());
-        bindClick('btnTeacherTutorial', () => this.cb.onTeacherOpenTutorial());
-        bindClick('btnTeacherExport', () => this.cb.onTeacherExport());
         bindClick('btnTeacherImportZip', () => this.cb.onOpenImportSubmissionModal());
+        const selectTeacherAction = document.getElementById('selectTeacherAction');
+        if (selectTeacherAction) {
+            selectTeacherAction.addEventListener('change', (e) => {
+                const act = e.target.value;
+                e.target.value = '';
+                if (act === 'record') this.cb.onTeacherCreateRecord();
+                else if (act === 'addStudent') this.cb.onTeacherAddStudent();
+                else if (act === 'export') this.cb.onTeacherExport();
+                else if (act === 'tutorial') this.cb.onTeacherOpenTutorial();
+            });
+        }
         bindClick('btnTeacherAddStudent', () => this.cb.onTeacherAddStudent());
         bindClick('btnProgressBackToTeacher', () => this.cb.onChangeMode('teacher'));
-        bindClick('btnChooseDeviceMobile', () => this.cb.onSelectDeviceMode('mobile'));
-        bindClick('btnChooseDeviceDesktop', () => this.cb.onSelectDeviceMode('desktop'));
-        bindClick('btnToggleDeviceMode', () => this.cb.onToggleDeviceMode());
         bindClick('btnSwitchToDesktopHint', () => this.cb.onSelectDeviceMode('desktop'));
         const selectDeviceMode = document.getElementById('selectDeviceMode');
         if (selectDeviceMode) {
             selectDeviceMode.addEventListener('change', (e) => this.cb.onSelectDeviceMode(e.target.value));
         }
 
-        const bindInstSelect = (id) => {
-            const el = document.getElementById(id);
-            if (el) el.addEventListener('change', (e) => this.cb.onSelectPlayedInstrument(e.target.value));
-        };
-        bindInstSelect('selectPlayedInstrumentTop');
-        bindInstSelect('selectPlayedInstrument');
+        const selectMenuInstrument = document.getElementById('selectMenuInstrument');
+        if (selectMenuInstrument) {
+            selectMenuInstrument.addEventListener('change', (e) => this.cb.onSelectPlayedInstrument(e.target.value));
+        }
 
         bindClick('btnConfirmStartupSetup', () => {
             const dev = document.querySelector('input[name="startupDevice"]:checked')?.value || 'desktop';
@@ -730,71 +714,53 @@ export class UIController {
             const keepAwake = (document.querySelector('input[name="startupKeepAwake"]:checked')?.value || 'yes') === 'yes';
             this.cb.onConfirmStartupSetup(dev, inst, keepAwake);
         });
-        bindClick('btnToggleKeepAwake', () => this.cb.onToggleKeepAwake());
         bindClick('btnMenuKeepAwake', () => this.cb.onToggleKeepAwake());
 
-        bindClick('btnMobileMenu', () => this.cb.onOpenMobileMenu());
-        bindClick('btnCloseMobileMenu', () => this.setModalOpen('mobileMenuModal', false));
-        const mobileMenuModal = document.getElementById('mobileMenuModal');
-        if (mobileMenuModal) {
-            mobileMenuModal.addEventListener('click', (e) => {
-                if (e.target === mobileMenuModal) this.setModalOpen('mobileMenuModal', false);
-            });
-        }
+        this.setupWinMenuBar();
 
-        document.querySelectorAll('.btn-menu-inst').forEach(btn => {
+        bindClick('menuFileImportMidi', () => this.closeAllWinMenus());
+        bindClick('menuFileImportSubmission', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenImportSubmissionModal();
+        });
+        bindClick('menuFileCheckVersion', () => {
+            this.closeAllWinMenus();
+            this.cb.onCheckVersion();
+        });
+        bindClick('menuFileChangelog', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenChangelog();
+        });
+
+        document.querySelectorAll('[data-mode-item]').forEach(btn => {
             btn.addEventListener('click', () => {
-                if (this.cb.onSelectPlayedInstrument) this.cb.onSelectPlayedInstrument(btn.dataset.inst);
+                const targetMode = btn.dataset.modeItem;
+                this.closeAllWinMenus();
+                if (targetMode) this.cb.onChangeMode(targetMode);
             });
         });
 
-        bindClick('btnMenuMetronome', () => {
-            const btnM = document.getElementById('btnMetronome');
-            if (btnM) btnM.click();
-        });
-        bindClick('btnMenuMetronomeStyle', () => {
-            const btnS = document.getElementById('btnMetronomeStyle');
-            if (btnS) btnS.click();
-        });
-        const inputMenuBpm = document.getElementById('inputMenuBpm');
-        if (inputMenuBpm) {
-            inputMenuBpm.addEventListener('change', (e) => {
-                const val = Math.max(30, Math.min(240, Number(e.target.value) || 80));
-                const inputBpm = document.getElementById('inputBpm');
-                if (inputBpm) inputBpm.value = val;
-                this.cb.onChangeBpm(val);
-            });
-        }
-        bindClick('btnMenuPlayBuffer', () => this.cb.onToggleBufferedAudio());
-        bindClick('btnMenuSwitchDesktop', () => {
-            this.setModalOpen('mobileMenuModal', false);
-            this.cb.onToggleDeviceMode();
-        });
-        bindClick('btnMenuOpenProfile', () => {
-            this.setModalOpen('mobileMenuModal', false);
-            this.cb.onOpenProfileModal();
-        });
         bindClick('btnMenuOpenSettings', () => {
-            this.setModalOpen('mobileMenuModal', false);
+            this.closeAllWinMenus();
             this.setModalOpen('settingsModal', true);
         });
         bindClick('btnMenuShowTutorial', () => {
-            this.setModalOpen('mobileMenuModal', false);
+            this.closeAllWinMenus();
             this.cb.onOpenModeTutorial();
         });
         bindClick('btnMenuOpenFeedback', () => {
-            this.setModalOpen('mobileMenuModal', false);
+            this.closeAllWinMenus();
             this.cb.onOpenFeedback();
         });
         bindClick('btnMenuOpenHelp', () => {
-            this.setModalOpen('mobileMenuModal', false);
+            this.closeAllWinMenus();
             this.setHelpTab('first-steps');
             this.setModalOpen('helpModal', true);
         });
 
-        // Gain- & Auto-Gain-Steuerung (nur im Menü + einmaliges Session-Popup)
+        // Gain- & Auto-Gain-Steuerung (im Einstellungen-Menü + einmaliges Session-Popup)
         bindClick('btnMenuAutoGain', () => {
-            this.setModalOpen('mobileMenuModal', false);
+            this.closeAllWinMenus();
             this.cb.onOpenAutoGain?.();
         });
         bindClick('btnCloseAutoGain', () => this.cb.onCancelAutoGain?.());
@@ -866,38 +832,124 @@ export class UIController {
         }
     }
 
+    setupWinMenuBar() {
+        const bar = document.getElementById('winMenuBar');
+        if (!bar) return;
+        const items = Array.from(bar.querySelectorAll('.win-menu-item'));
+        let lastPointerType = 'mouse';
+
+        bar.addEventListener('pointerdown', (e) => {
+            if (e.pointerType) lastPointerType = e.pointerType;
+        }, { capture: true });
+
+        items.forEach(item => {
+            const btn = item.querySelector('.win-menu-btn');
+            if (!btn) return;
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = item.classList.contains('is-open');
+                if (isOpen && item.dataset.openedByHover === '1') {
+                    item.dataset.openedByHover = '0';
+                    return;
+                }
+                this.closeAllWinMenus();
+                if (!isOpen) {
+                    this.openWinMenuItem(item, false);
+                }
+            });
+            btn.addEventListener('mouseenter', () => {
+                if (lastPointerType === 'touch') return;
+                const anyOpen = items.some(it => it.classList.contains('is-open'));
+                if (anyOpen && !item.classList.contains('is-open')) {
+                    this.closeAllWinMenus();
+                    this.openWinMenuItem(item, true);
+                }
+            });
+        });
+
+        document.addEventListener('pointerdown', (e) => {
+            if (!bar.contains(e.target)) {
+                this.closeAllWinMenus();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                this.closeAllWinMenus();
+            }
+        });
+    }
+
+    openWinMenuItem(item, byHover = false) {
+        if (!item) return;
+        const btn = item.querySelector('.win-menu-btn');
+        const dropdown = item.querySelector('.win-menu-dropdown');
+        item.classList.add('is-open');
+        item.dataset.openedByHover = byHover ? '1' : '0';
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+        if (dropdown) {
+            dropdown.classList.remove('hidden');
+            dropdown.style.left = '';
+            dropdown.style.right = '';
+            dropdown.style.transform = '';
+            const rect = dropdown.getBoundingClientRect();
+            const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+            if (rect.right > vw - 8) {
+                dropdown.style.transform = `translateX(${Math.round(vw - 8 - rect.right)}px)`;
+            } else if (rect.left < 8) {
+                dropdown.style.transform = `translateX(${Math.round(8 - rect.left)}px)`;
+            }
+        }
+    }
+
+    closeAllWinMenus() {
+        const bar = document.getElementById('winMenuBar');
+        if (!bar) return;
+        bar.querySelectorAll('.win-menu-item').forEach(item => {
+            item.classList.remove('is-open');
+            item.dataset.openedByHover = '0';
+            const btn = item.querySelector('.win-menu-btn');
+            const dropdown = item.querySelector('.win-menu-dropdown');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+            if (dropdown) {
+                dropdown.classList.add('hidden');
+                dropdown.style.transform = '';
+            }
+        });
+    }
+
     setMetronomeButtonState(isRunning) {
+        const inputBpm = document.getElementById('inputBpm');
+        const bpm = inputBpm ? Number(inputBpm.value) || 80 : 80;
         const btnMetronome = document.getElementById('btnMetronome');
         if (btnMetronome) {
-            btnMetronome.textContent = isRunning ? '⏹ Stop' : '⏱ Metronom';
+            btnMetronome.textContent = isRunning ? '⏹ Stoppen' : '▶ Starten';
             btnMetronome.classList.toggle('active', isRunning);
         }
-        const btnMenuM = document.getElementById('btnMenuMetronome');
-        if (btnMenuM) {
-            btnMenuM.textContent = isRunning ? '⏹ Stopp' : '⏱ Metronom';
-            btnMenuM.classList.toggle('active', isRunning);
+        const trigger = document.getElementById('btnMenuMetronomeTrigger');
+        if (trigger) {
+            trigger.textContent = isRunning ? `⏱ ${bpm} BPM` : '⏱ Metronom';
+            trigger.classList.toggle('is-metronome-running', isRunning);
         }
     }
 
     setTempoModeSuppressed(suppressed, tempoMode = 'tap') {
-        const btnTempoMode = document.getElementById('btnTempoMode');
-        if (!btnTempoMode) return;
-        btnTempoMode.disabled = suppressed;
-        if (suppressed) {
-            btnTempoMode.title = 'Tap-Tempo & Klatsch-Erkennung während Aufnahme/Melodie pausiert';
-        } else {
-            btnTempoMode.title = 'Tap-Tempo per Klatschen oder festen BPM-Wert verwenden';
-            const isTap = (tempoMode === 'tap');
-            btnTempoMode.textContent = isTap ? '👏 Tap' : '🔒 Fix';
-            btnTempoMode.classList.toggle('active', isTap);
-        }
+        const selectTempoMode = document.getElementById('selectTempoMode');
+        if (!selectTempoMode) return;
+        selectTempoMode.disabled = suppressed;
+        selectTempoMode.value = (tempoMode === 'fix') ? 'fix' : 'tap';
+        selectTempoMode.title = suppressed
+            ? 'Tap-Tempo & Klatsch-Erkennung während Aufnahme/Melodie pausiert'
+            : 'Tap-Tempo per Klatschen oder festen BPM-Wert verwenden';
     }
 
     setBpmValue(bpm) {
         const inputBpm = document.getElementById('inputBpm');
         if (inputBpm) inputBpm.value = bpm;
-        const inputMenuBpm = document.getElementById('inputMenuBpm');
-        if (inputMenuBpm) inputMenuBpm.value = bpm;
+        const trigger = document.getElementById('btnMenuMetronomeTrigger');
+        if (trigger && trigger.classList.contains('is-metronome-running')) {
+            trigger.textContent = `⏱ ${bpm} BPM`;
+        }
     }
 
     setRecordState(isRecording, statusText) {
@@ -930,9 +982,8 @@ export class UIController {
     }
 
     setMelodyViewState(viewMode) {
-        document.querySelectorAll('.btn-melody-view').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.melodyView === viewMode);
-        });
+        const sel = document.getElementById('selectMelodyView');
+        if (sel) sel.value = viewMode || 'cello';
     }
 
     setMelodyTrainerUI({
@@ -942,8 +993,7 @@ export class UIController {
         maxNotes = 1,
         tempoTrainer = false,
         octaveMatch = false,
-        earEnabled = false,
-        earRunCount = 0
+        earEnabled = false
     } = {}) {
         const btnLoop = document.getElementById('btnMelodyLoop');
         if (btnLoop) {
@@ -961,27 +1011,13 @@ export class UIController {
             inEnd.value = loopEnd;
         }
 
-        const btnTempo = document.getElementById('btnMelodyTempoTrainer');
-        if (btnTempo) {
-            btnTempo.textContent = tempoTrainer ? '📈 +5 BPM: AN' : '📈 +5 BPM: AUS';
-            btnTempo.classList.toggle('active', tempoTrainer);
-        }
-
-        const btnOct = document.getElementById('btnMelodyOctave');
-        if (btnOct) {
-            btnOct.textContent = octaveMatch ? '🎯 Oktav-Match: AN' : '🎯 Oktav-Match: AUS';
-            btnOct.classList.toggle('active', octaveMatch);
-        }
-
-        const btnEar = document.getElementById('btnMelodyEarMode');
-        if (btnEar) {
-            if (earEnabled) {
-                const stepNum = Math.min(3, earRunCount + 1);
-                btnEar.textContent = `👂 Nach Gehör: AN (${stepNum}/3)`;
-            } else {
-                btnEar.textContent = '👂 Nach Gehör: AUS';
-            }
-            btnEar.classList.toggle('active', earEnabled);
+        const selTrainer = document.getElementById('selectMelodyTrainer');
+        if (selTrainer) {
+            if (earEnabled) selTrainer.value = 'ear';
+            else if (tempoTrainer && octaveMatch) selTrainer.value = 'tempo_octave';
+            else if (tempoTrainer) selTrainer.value = 'tempo';
+            else if (octaveMatch) selTrainer.value = 'octave';
+            else selTrainer.value = 'normal';
         }
     }
 
@@ -1065,20 +1101,12 @@ export class UIController {
     }
 
     updateKeepAwakeUI(enabled, statusText = null) {
-        const btnSet = document.getElementById('btnToggleKeepAwake');
         const btnMenu = document.getElementById('btnMenuKeepAwake');
-        const stEl = document.getElementById('wakeLockStatusText');
         const label = enabled ? '🔆 Display an: AN' : '🔒 Display an: AUS';
-        if (btnSet) {
-            btnSet.textContent = label;
-            btnSet.classList.toggle('active', Boolean(enabled));
-        }
         if (btnMenu) {
             btnMenu.textContent = label;
             btnMenu.classList.toggle('active', Boolean(enabled));
-        }
-        if (stEl && statusText !== null) {
-            stEl.textContent = statusText;
+            if (statusText) btnMenu.title = statusText;
         }
     }
 
@@ -1209,12 +1237,6 @@ export class UIController {
             btn.textContent = isPlaying ? '⏹ Stopp' : '🔊 Anhören';
             btn.classList.toggle('active', isPlaying);
         }
-        const btnMenu = document.getElementById('btnMenuPlayBuffer');
-        if (btnMenu) {
-            btnMenu.disabled = !hasAudio && !isPlaying;
-            btnMenu.textContent = isPlaying ? '⏹ Stopp' : '🔊 Anhören';
-            btnMenu.classList.toggle('active', isPlaying);
-        }
     }
 
     setFeedbackBufferAvailable(hasAudio) {
@@ -1294,27 +1316,22 @@ export class UIController {
 
     setHistoryViewState(mode, showHistory, historyRows) {
         const toolbar = document.getElementById('fretboardToolbar');
-        const historyControls = document.getElementById('historyControls');
         const container = document.getElementById('fretboardContainer');
         const historyPanel = document.getElementById('liveHistoryPanel');
-        const btnToggle = document.getElementById('btnToggleHistoryView');
+        const selView = document.getElementById('selectHistoryViewMode');
+        const selAction = document.getElementById('selectHistoryAction');
 
         const isPositionMode = (mode === 'position');
         const splitActive = isPositionMode && showHistory;
 
         if (toolbar) toolbar.classList.toggle('hidden', !isPositionMode);
-        if (historyControls) historyControls.classList.toggle('hidden', !splitActive);
+        if (selAction) selAction.classList.toggle('hidden', !splitActive);
         if (historyPanel) historyPanel.classList.toggle('hidden', !splitActive);
         if (container) container.classList.toggle('split-view', splitActive);
 
-        if (btnToggle) {
-            btnToggle.textContent = showHistory ? '🎼 Notenverlauf: AN' : '🎼 Notenverlauf: AUS';
-            btnToggle.classList.toggle('active', showHistory);
+        if (selView) {
+            selView.value = showHistory ? (historyRows === 4 ? '4' : '1') : 'off';
         }
-
-        document.querySelectorAll('.btn-window').forEach(btn => {
-            btn.classList.toggle('active', Number(btn.dataset.rows) === historyRows);
-        });
     }
 
     setFeedbackUnlocked(unlocked) {
@@ -1438,8 +1455,7 @@ export class UIController {
         const teacherPanel = document.getElementById('teacherPanel');
         const editorTracksPanel = document.getElementById('editorTracksPanel');
         document.body.classList.toggle('mode-editor-active', mode === 'editor');
-        const radio = document.querySelector(`input[name="playMode"][value="${mode}"]`);
-        if (radio) radio.checked = true;
+        this.syncActiveModeMenuUI(mode);
         if (appContainer) {
             appContainer.classList.toggle('mode-position', mode === 'position');
             appContainer.classList.toggle('mode-record', mode === 'record');
@@ -1496,15 +1512,6 @@ export class UIController {
         document.body.classList.toggle('mode-progress-active', mode === 'progress');
         document.body.classList.toggle('mode-teacher-active', mode === 'teacher');
 
-        const toggleBtn = document.getElementById('btnToggleDeviceMode');
-        if (toggleBtn) {
-            toggleBtn.textContent = isMobile ? '📱 Handy' : '💻 iPad/PC';
-            toggleBtn.classList.toggle('active', isMobile);
-        }
-        const switchMenuBtn = document.getElementById('btnMenuSwitchDesktop');
-        if (switchMenuBtn) {
-            switchMenuBtn.textContent = isMobile ? '💻 Zu iPad/PC wechseln' : '📱 Handy-Ansicht';
-        }
         const sel = document.getElementById('selectDeviceMode');
         if (sel) sel.value = isMobile ? 'mobile' : 'desktop';
 
@@ -1544,9 +1551,8 @@ export class UIController {
             activeInstSel.value = activeTrack.instrument;
         }
 
-        document.querySelectorAll('.btn-add-track').forEach(btn => {
-            btn.disabled = tracks.length >= 4;
-        });
+        const addSel = document.getElementById('selectAddEditorTrack');
+        if (addSel) addSel.disabled = tracks.length >= 4;
 
         if (!panel || !list) return;
         panel.classList.toggle('hidden', !(isModeEditor && expanded));
@@ -1644,17 +1650,7 @@ export class UIController {
         const allowPitch = hasPitchSelection !== null
             ? Boolean(hasPitchSelection)
             : Boolean(hasSel && (!selectedNote || (!selectedNote.isRest && selectedNote.midi !== null && selectedNote.midi !== undefined)));
-        const ids = Array.of(
-            'btnEditorMoveLeft',
-            'btnEditorMoveRight',
-            'btnEditorDuration',
-            'btnEditorDeleteNote',
-            'btnEditorCopy'
-        );
-        ids.forEach(id => {
-            const btn = document.getElementById(id);
-            if (btn) btn.disabled = !hasSel;
-        });
+
         ['btnEditorPitchUp', 'btnEditorPitchDown'].forEach(id => {
             const btn = document.getElementById(id);
             if (btn) btn.disabled = !hasSel || !allowPitch;
@@ -1668,14 +1664,30 @@ export class UIController {
         if (btnLeft) btnLeft.disabled = !hasSel || minSel <= 0;
         if (btnRight) btnRight.disabled = !hasSel || maxSel >= totalNotes - 1;
 
-        const btnPaste = document.getElementById('btnEditorPaste');
-        if (btnPaste) btnPaste.disabled = clipboardCount <= 0;
+        const selDuration = document.getElementById('selectEditorDuration');
+        if (selDuration) {
+            selDuration.disabled = !hasSel;
+            if (selectedNote && selectedNote.durationBeats) {
+                const dur = Number(selectedNote.durationBeats);
+                const opts = Array.from(selDuration.options).map(o => Number(o.value));
+                const nearest = opts.reduce((a, b) => (Math.abs(b - dur) < Math.abs(a - dur) ? b : a), 1);
+                selDuration.value = String(nearest);
+            }
+        }
+
+        const selNoteAction = document.getElementById('selectEditorNoteAction');
+        if (selNoteAction) {
+            selNoteAction.disabled = !hasSel && clipboardCount <= 0;
+            Array.from(selNoteAction.options).forEach(opt => {
+                if (opt.value === 'copy' || opt.value === 'delete') opt.disabled = !hasSel;
+                if (opt.value === 'paste') opt.disabled = clipboardCount <= 0;
+            });
+        }
     }
 
     setEditorToolState(tool = 'move') {
-        document.querySelectorAll('.btn-editor-tool').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.editorTool === tool);
-        });
+        const selTool = document.getElementById('selectEditorTool');
+        if (selTool) selTool.value = tool;
         const canvas = document.getElementById('editorCanvas');
         if (canvas) {
             canvas.classList.remove('tool-move', 'tool-pen', 'tool-rest', 'tool-eraser', 'tool-select');
@@ -2008,15 +2020,22 @@ export class UIController {
     }
 
     setActiveProfileBadge(name, role = 'student') {
+        const badge = ProfileStore.roleBadge(role);
         const el = document.getElementById('activeProfileBadge');
         if (el) {
-            const badge = ProfileStore.roleBadge(role);
-            el.textContent = name ? `${badge} ${name}` : 'Profil';
+            el.textContent = name || 'User';
+        }
+        const headerEl = document.getElementById('winMenuUserHeader');
+        if (headerEl) {
+            headerEl.textContent = name
+                ? `${badge} ${name} (${ProfileStore.roleLabel(role)})`
+                : '👤 Aktives Profil';
         }
         const isTeacher = (role === 'teacher');
-        document.querySelectorAll('.teacher-only-mode').forEach(node => {
-            node.classList.toggle('hidden', !isTeacher);
-        });
+        const teacherMenuItem = document.getElementById('menuUserTeacher');
+        if (teacherMenuItem) {
+            teacherMenuItem.classList.toggle('hidden', !isTeacher);
+        }
         const backBtn = document.getElementById('btnProgressBackToTeacher');
         if (backBtn) {
             backBtn.classList.toggle('hidden', !isTeacher);
@@ -2024,86 +2043,69 @@ export class UIController {
     }
 
     setMetronomeStyleUI(style = 'click') {
-        const btn = document.getElementById('btnMetronomeStyle');
-        const sel = document.getElementById('selectDrumPattern');
+        const selStyle = document.getElementById('selectMetronomeStyle');
+        const selDrum = document.getElementById('selectDrumPattern');
         const isDrums = (style === 'drums');
-        if (btn) {
-            btn.textContent = isDrums ? '🥁 Drums' : '⏱ Klick';
-            btn.classList.toggle('active', isDrums);
-        }
-        if (sel) sel.classList.toggle('hidden', !isDrums);
-        const btnMenu = document.getElementById('btnMenuMetronomeStyle');
-        if (btnMenu) {
-            btnMenu.textContent = isDrums ? '🥁 Drums' : '⏱ Klick';
-            btnMenu.classList.toggle('active', isDrums);
-        }
+        if (selStyle) selStyle.value = isDrums ? 'drums' : 'click';
+        if (selDrum) selDrum.classList.toggle('hidden', !isDrums);
     }
 
-    updateInstrumentAndModeVisibility({ playedInstrument = 'cello', role = 'student', mode = 'tuner', profileName = 'Profil', onSelectMode = null } = {}) {
-        const selTop = document.getElementById('selectPlayedInstrumentTop');
-        const selSet = document.getElementById('selectPlayedInstrument');
-        if (selTop) selTop.value = playedInstrument;
-        if (selSet) selSet.value = playedInstrument;
-
-        const isTeacher = (role === 'teacher');
-        const toggleTab = (id, visible) => {
-            const inp = document.getElementById(id);
-            const lbl = document.querySelector(`label[for="${id}"]`);
-            if (inp) inp.classList.toggle('hidden', !visible);
-            if (lbl) lbl.classList.toggle('hidden', !visible);
+    syncActiveModeMenuUI(mode = 'position', playedInstrument = null) {
+        const inst = playedInstrument || document.getElementById('selectMenuInstrument')?.value || 'cello';
+        const labels = {
+            position: '🎯 Intonation',
+            tuner: inst === 'guitar' ? '🎸 Gitarren-Tuner' : '🎚 Stimmgerät',
+            melody: '🎵 Melodie',
+            record: '⏺ Aufnahme',
+            editor: '✏️ Editor',
+            audiomidi: '🎛 Audio → MIDI',
+            progress: '📊 Fortschrittsübersicht',
+            teacher: '👩‍🏫 Lehrer-Bereich'
         };
-        toggleTab('modeTuner', playedInstrument !== 'piano');
-        toggleTab('modePosition', playedInstrument === 'cello');
-        toggleTab('modeTeacher', isTeacher);
+        const isUserSection = (mode === 'progress' || mode === 'teacher');
+        const btnMode = document.getElementById('btnMenuMode');
+        const btnUser = document.getElementById('btnMenuUserTrigger');
+        if (btnMode) btnMode.classList.toggle('has-active-view', !isUserSection);
+        if (btnUser) btnUser.classList.toggle('has-active-view', isUserSection);
 
-        document.querySelectorAll('.btn-menu-inst').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.inst === playedInstrument);
-        });
-
-        const modeDefs = Array.of(
-            { id: 'tuner', label: playedInstrument === 'guitar' ? '🎸 Gitarren-Tuner' : '🎚 Stimmgerät', show: playedInstrument !== 'piano', tag: '' },
-            { id: 'position', label: '🎯 Intonation', show: playedInstrument === 'cello', tag: '' },
-            { id: 'melody', label: '🎵 Melodie', show: true, tag: '' },
-            { id: 'record', label: '⏺ Aufnahme', show: true, tag: 'iPad/PC' },
-            { id: 'editor', label: '✏️ Editor', show: true, tag: 'iPad/PC' },
-            { id: 'audiomidi', label: '🎛 Audio→MIDI', show: true, tag: 'iPad/PC' },
-            { id: 'progress', label: '📊 Fortschritt', show: true, tag: 'iPad/PC' },
-            { id: 'teacher', label: '👩‍🏫 Lehrer', show: isTeacher, tag: 'iPad/PC' }
-        );
-
-        const activeDef = modeDefs.find(m => m.id === mode);
-        const pill = document.getElementById('mobileActiveModeBadge');
-        if (pill && activeDef) pill.textContent = activeDef.label;
-
-        const sub = document.getElementById('mobileMenuSubtitle');
-        if (sub) {
-            const instLabel = playedInstrument === 'guitar' ? '🎸 Gitarre' : (playedInstrument === 'piano' ? '🎹 Klavier' : '🎻 Cello');
-            sub.textContent = `👤 ${profileName} · ${instLabel}`;
+        const statusPill = document.getElementById('winToolbarModeStatus');
+        if (statusPill) {
+            statusPill.textContent = labels[mode] || '🎯 Intonation';
         }
 
-        const list = document.getElementById('mobileMenuModesList');
-        if (!list) return;
-        list.replaceChildren();
-        modeDefs.filter(m => m.show).forEach(m => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `btn-secondary btn-compact btn-menu-mode${m.id === mode ? ' active' : ''}`;
-            btn.dataset.mobileMode = m.id;
-            const spanLbl = document.createElement('span');
-            spanLbl.textContent = m.label;
-            btn.appendChild(spanLbl);
-            if (m.tag) {
-                const tagEl = document.createElement('span');
-                tagEl.className = 'menu-mode-tag';
-                tagEl.textContent = m.tag;
-                btn.appendChild(tagEl);
-            }
-            btn.addEventListener('click', () => {
-                this.setModalOpen('mobileMenuModal', false);
-                if (onSelectMode) onSelectMode(m.id);
-            });
-            list.appendChild(btn);
+        document.querySelectorAll('[data-mode-item]').forEach(btn => {
+            const isMatch = btn.dataset.modeItem === mode;
+            btn.classList.toggle('is-active', isMatch);
+            btn.setAttribute('aria-checked', String(isMatch));
         });
+    }
+
+    updateInstrumentAndModeVisibility({ playedInstrument = 'cello', role = 'student', mode = 'position', profileName = 'Profil' } = {}) {
+        const selInst = document.getElementById('selectMenuInstrument');
+        if (selInst) selInst.value = playedInstrument;
+
+        const isTeacher = (role === 'teacher');
+        const setModeItemVisible = (val, show) => {
+            const btn = document.querySelector(`[data-mode-item="${val}"]`);
+            if (!btn) return;
+            btn.classList.toggle('hidden', !show);
+        };
+        setModeItemVisible('tuner', playedInstrument !== 'piano');
+        setModeItemVisible('position', playedInstrument === 'cello');
+        setModeItemVisible('teacher', isTeacher);
+
+        const tunerItem = document.querySelector('[data-mode-item="tuner"]');
+        if (tunerItem) {
+            tunerItem.textContent = playedInstrument === 'guitar' ? '🎸 Gitarren-Tuner' : '🎚 Stimmgerät';
+        }
+
+        this.syncActiveModeMenuUI(mode, playedInstrument);
+
+        const userHdr = document.getElementById('winMenuUserHeader');
+        if (userHdr) {
+            const badge = ProfileStore.roleBadge(role);
+            userHdr.textContent = `${badge} ${profileName} (${ProfileStore.roleLabel(role)})`;
+        }
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {

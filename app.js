@@ -224,6 +224,11 @@ class CelloApp {
             onChangeStability: (val) => { this.requiredHoldFrames = val; this.audioEngine.setStabilityLevel(val); },
             onToggleMetronome: (bpm, beats) => this.toggleMetronome(bpm, beats),
             onChangeBpm: (bpm) => this.metronome.setBpm(bpm),
+            onSetTempoMode: (val) => {
+                this.tempoMode = (val === 'fix') ? 'fix' : 'tap';
+                this.ui.setTargetHint(this.tempoMode === 'tap' ? '👏 Metronom-Tempo: Tap-Tempo aktiv' : '🔒 Metronom-Tempo: Fester BPM-Wert aktiv');
+                return this.tempoMode;
+            },
             onToggleTempoMode: () => {
                 this.tempoMode = (this.tempoMode === 'tap') ? 'fix' : 'tap';
                 this.ui.setTargetHint(this.tempoMode === 'tap' ? '👏 Metronom-Tempo: Tap-Tempo aktiv' : '🔒 Metronom-Tempo: Fester BPM-Wert aktiv');
@@ -256,6 +261,7 @@ class CelloApp {
             },
             onToggleMelodyLoop: () => this.toggleMelodyLoop(),
             onChangeMelodyLoopRange: (startVal, endVal) => this.setMelodyLoopRange(startVal, endVal),
+            onChangeMelodyTrainerPreset: (preset) => this.setMelodyTrainerPreset(preset),
             onToggleTempoTrainer: () => this.toggleMelodyTempoTrainer(),
             onToggleOctaveMatch: () => this.toggleMelodyOctaveMatch(),
             onToggleEarMode: () => this.toggleMelodyEarMode(),
@@ -295,6 +301,7 @@ class CelloApp {
                 }
             },
             onUploadMidi: (file) => this.handleMidiUpload(file),
+            onChangeHistoryViewMode: (val) => this.setHistoryViewMode(val),
             onToggleHistoryView: () => this.toggleHistoryView(),
             onChangeHistoryRows: (rows) => this.setHistoryRows(rows),
             onTransferHistoryToRecord: (saveDirectly) => this.transferHistoryToRecorder(saveDirectly),
@@ -312,6 +319,7 @@ class CelloApp {
             onLoadEditorEntry: (idx) => this.loadEditorManifestEntry(idx),
             onEditorAdjustPitch: (delta) => this.adjustSelectedEditorPitch(delta),
             onEditorMoveNote: (dir) => this.moveSelectedEditorNote(dir),
+            onEditorSetDuration: (beats) => this.setSelectedEditorDuration(beats),
             onEditorCycleDuration: () => this.cycleSelectedEditorDuration(),
             onEditorDeleteSelected: () => this.deleteSelectedEditorNotes(),
             onEditorCopySelected: () => this.copySelectedEditorNotes(),
@@ -336,7 +344,6 @@ class CelloApp {
             onSelectPlayedInstrument: (inst) => this.selectPlayedInstrument(inst),
             onConfirmStartupSetup: (dev, inst, keepAwake) => this.confirmStartupSetup(dev, inst, keepAwake),
             onToggleKeepAwake: () => this.toggleKeepAwake(),
-            onOpenMobileMenu: () => this.openMobileMenu(),
             onOpenProfileModal: () => this.openProfileModal(true),
             onOpenAutoGain: () => this.openAutoGainModal(),
             onCancelAutoGain: () => this.closeAutoGainModal(),
@@ -349,6 +356,11 @@ class CelloApp {
             },
             onCreateProfile: (name, role) => this.selectOrCreateProfile(name, role),
             onContinueGuestProfile: (role) => this.selectOrCreateProfile('Gast', role),
+            onSetMetronomeStyle: (style) => {
+                const next = style === 'drums' ? 'drums' : 'click';
+                this.metronome.setSoundStyle(next);
+                return next;
+            },
             onToggleMetronomeStyle: () => {
                 const next = this.metronome.soundStyle === 'drums' ? 'click' : 'drums';
                 this.metronome.setSoundStyle(next);
@@ -583,11 +595,16 @@ class CelloApp {
         } else if (instrument === 'piano') {
             targetIdx = manifest.findIndex(m => m.path === 'midi/melodien/fuer_elise.mid' || m.name.toLowerCase().includes('für elise'));
         } else if (!this.currentExerciseMeta || this.currentExerciseKey === 'midi/rock/blues_pentatonik_a.mid' || this.currentExerciseKey === 'midi/melodien/fuer_elise.mid') {
-            targetIdx = 0;
+            targetIdx = manifest.findIndex(m => m.path === 'midi/tonleitern/c_dur.mid' || m.name.toLowerCase().includes('c-dur (2 oktaven'));
+            if (targetIdx < 0) targetIdx = 0;
         }
         if (targetIdx < 0) {
-            if (!this.currentExerciseMeta) targetIdx = 0;
-            else return;
+            if (!this.currentExerciseMeta) {
+                targetIdx = manifest.findIndex(m => m.path === 'midi/tonleitern/c_dur.mid' || m.name.toLowerCase().includes('c-dur (2 oktaven'));
+                if (targetIdx < 0) targetIdx = 0;
+            } else {
+                return;
+            }
         }
         const sel = document.getElementById('selectExercise');
         if (sel) sel.value = String(targetIdx);
@@ -946,17 +963,12 @@ class CelloApp {
         });
     }
 
-    openMobileMenu() {
-        this.syncInstrumentAndMenuUI();
-        this.ui.setModalOpen('mobileMenuModal', true);
-        this.maybeShowTutorialForMode('mobilemenu');
-    }
-
     getLandingModeForRole(role = 'student') {
         if (role === 'teacher') return 'teacher';
         if (role === 'songwriter') return 'editor';
         if (this.playedInstrument === 'piano') return 'melody';
-        return 'tuner';
+        if (this.playedInstrument === 'guitar') return 'tuner';
+        return 'position';
     }
 
     resetEditorWorkspace() {
@@ -1037,7 +1049,7 @@ class CelloApp {
         const role = this.profileStore.getActiveProfile()?.role || 'student';
         const tutorial = getTutorialForMode(mode, role, this.deviceMode, this.playedInstrument);
         this.pendingTutorialMode = mode;
-        const examples = mode === 'mobilemenu' ? new Array() : pickTutorialExamples(mode, this.midiHandler.manifest);
+        const examples = pickTutorialExamples(mode, this.midiHandler.manifest);
         this.ui.renderTutorialModal({
             tutorial,
             examples,
@@ -2436,6 +2448,27 @@ class CelloApp {
         }
     }
 
+    setMelodyTrainerPreset(preset = 'normal') {
+        const clean = String(preset || 'normal');
+        const nextTempo = (clean === 'tempo' || clean === 'tempo_octave');
+        const nextOctave = (clean === 'octave' || clean === 'tempo_octave');
+        const nextEar = (clean === 'ear');
+
+        this.melodyTempoTrainer = nextTempo;
+        this.melodyOctaveMatch = nextOctave;
+        this.audioEngine.setOctaveMatch(nextOctave);
+
+        if (nextEar !== this.melodyEarEnabled) {
+            this.melodyEarEnabled = nextEar;
+            this.melodyEarCompletedRuns = 0;
+            this.melodyEarSkippedThisRun = false;
+            this.clearEarNoteWaitTimer();
+        }
+        this.syncMelodyTrainerControls();
+        this.syncEarModeUI();
+        this.renderVisuals();
+    }
+
     toggleMelodyTempoTrainer() {
         this.melodyTempoTrainer = !this.melodyTempoTrainer;
         this.syncMelodyTrainerControls();
@@ -3177,6 +3210,17 @@ class CelloApp {
         this.renderVisuals();
     }
 
+    setSelectedEditorDuration(beats) {
+        const sel = this.getActiveEditorSelectionSorted();
+        if (sel.length === 0) return;
+        const clean = Math.max(0.25, Math.min(4, Number(beats) || 1));
+        for (const i of sel) {
+            if (this.editorNotes[i]) this.editorNotes[i].durationBeats = clean;
+        }
+        this.updateEditorSelectionUI();
+        this.renderVisuals();
+    }
+
     cycleSelectedEditorDuration() {
         const sel = this.getActiveEditorSelectionSorted();
         if (sel.length === 0) return;
@@ -3486,6 +3530,17 @@ class CelloApp {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         this.ui.setEditorStatus('🖼 Notenblatt als PNG gespeichert');
+    }
+
+    setHistoryViewMode(modeVal) {
+        if (modeVal === 'off') {
+            this.showLiveHistory = false;
+        } else {
+            this.showLiveHistory = true;
+            this.historyRows = (Number(modeVal) === 4) ? 4 : 1;
+        }
+        this.ui.setHistoryViewState(this.mode, this.showLiveHistory, this.historyRows);
+        this.renderVisuals();
     }
 
     toggleHistoryView() {

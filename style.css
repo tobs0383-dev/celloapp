@@ -26,30 +26,263 @@ body {
     overflow: hidden;
 }
 
-.top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 16px;
+/* Windows-ähnliche Menüleiste + Schnellleiste */
+.win-header {
     background-color: var(--bg-panel);
     border-bottom: 1px solid #2d333b;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 900;
+}
+
+.win-menubar {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
+    gap: 2px;
+    padding: 4px 10px;
+    background-color: #16191f;
+    border-bottom: 1px solid #282e37;
+    overflow: visible;
+}
+
+.win-menu-item {
+    position: relative;
+}
+
+.win-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-main);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.win-menu-btn:hover,
+.win-menu-item.is-open > .win-menu-btn {
+    background-color: #282f3a;
+    border-color: #3b4453;
+}
+
+.win-menu-btn.has-active-view {
+    background-color: rgba(59, 130, 246, 0.15);
+    border-color: rgba(59, 130, 246, 0.42);
+    color: #93c5fd;
+    font-weight: 600;
+}
+
+.win-menu-btn.is-metronome-running {
+    background-color: rgba(16, 185, 129, 0.18);
+    border-color: rgba(16, 185, 129, 0.55);
+    color: #6ee7b7;
+    font-weight: 600;
+}
+
+.win-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 245px;
+    max-width: min(330px, calc(100vw - 16px));
+    background: #1d222a;
+    border: 1px solid #3c4452;
+    border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.58);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 1050;
+}
+
+.win-menu-item[data-menu="settings"] .win-menu-dropdown,
+.win-menu-item[data-menu="user"] .win-menu-dropdown,
+.win-menu-item[data-menu="help"] .win-menu-dropdown {
+    left: auto;
+    right: 0;
+}
+
+.win-menu-panel {
+    min-width: 275px;
+    padding: 10px;
     gap: 8px;
 }
 
-.controls-left, .controls-right {
+.win-menu-action {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-main);
+    cursor: pointer;
+}
+
+.win-menu-action:hover {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: rgba(59, 130, 246, 0.35);
+}
+
+.win-menu-action.active,
+.win-menu-action.is-active,
+.win-menu-action[aria-checked="true"] {
+    background: rgba(59, 130, 246, 0.22);
+    border-color: rgba(59, 130, 246, 0.65);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.win-menu-action[role="menuitemradio"][aria-checked="true"]::after {
+    content: '✓';
+    margin-left: auto;
+    color: #93c5fd;
+    font-weight: 700;
+}
+
+.win-menu-sep {
+    height: 1px;
+    background: #2f3642;
+    margin: 2px 4px;
+}
+
+.win-menu-user-header {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 4px 10px 6px;
+    border-bottom: 1px solid #2d333b;
+    margin-bottom: 2px;
+}
+
+.win-menu-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.win-menu-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+}
+
+.win-menu-field select {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 13px;
+}
+
+.win-menu-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.win-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.win-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    background-color: var(--bg-panel);
+    flex-wrap: nowrap;
+}
+
+.win-toolbar-left,
+.win-toolbar-right {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.win-toolbar-left {
+    flex-shrink: 0;
+}
+
+.win-toolbar-right {
+    margin-left: auto;
+}
+
+.win-toolbar-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#selectExercise {
+    max-width: clamp(165px, 28vw, 330px);
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 680px) {
+    .win-menubar {
+        padding: 4px 6px;
+        gap: 2px;
+    }
+    .win-menu-btn {
+        padding: 5px 7px;
+        font-size: 12px;
+    }
+    .win-toolbar {
+        flex-wrap: wrap;
+        padding: 6px 8px;
+        gap: 6px;
+    }
+    .win-toolbar-left {
+        width: 100%;
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+    .win-toolbar-right {
+        width: 100%;
+        margin-left: 0;
+        gap: 6px;
+    }
+    #selectExercise {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
+    }
 }
 
 body.mode-tuner-active #selectExercise,
+body.mode-editor-active #selectExercise,
+body.mode-audiomidi-active #selectExercise,
 body.mode-progress-active #selectExercise,
-body.mode-teacher-active #selectExercise,
-body.mode-tuner-active #btnMetronome,
-body.mode-progress-active #btnMetronome,
-body.mode-teacher-active #btnMetronome {
+body.mode-teacher-active #selectExercise {
     display: none !important;
 }
 
@@ -545,17 +778,34 @@ canvas {
     max-height: none;
 }
 
+.mode-toolbar-card {
+    width: 100%;
+    max-width: 1080px;
+    background: var(--bg-panel);
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid #2d333b;
+}
+
+.mode-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.mode-status-text {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
 .melody-bar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    width: 100%;
-    max-width: 1080px;
-    background: var(--bg-panel);
-    padding: 10px 16px;
-    border-radius: 12px;
-    border: 1px solid #2d333b;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
 }
 
@@ -901,7 +1151,7 @@ body.mode-editor-active .app-footer {
     flex: 1 1 auto;
     min-height: 240px;
     width: 100%;
-    max-width: 1120px;
+    max-width: 1080px;
     background: var(--bg-panel);
     border: 1px solid #2d333b;
     border-radius: 12px;
@@ -926,37 +1176,27 @@ body.mode-editor-active .app-footer {
 
 .editor-bar {
     flex-shrink: 0;
-    width: 100%;
-    max-width: none;
-    background: var(--bg-panel);
-    border-top: 1px solid #2d333b;
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    border-radius: 0;
-    padding: 5px max(12px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.28);
 }
 
 .editor-bar-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    row-gap: 5px;
-    column-gap: 6px;
+    row-gap: 6px;
+    column-gap: 8px;
     flex-wrap: wrap;
 }
 
 .editor-group {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     flex-shrink: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
 }
 
 .editor-bar .editor-group {
-    padding-right: 6px;
+    padding-right: 8px;
     border-right: 1px solid #2d333b;
 }
 
@@ -966,9 +1206,8 @@ body.mode-editor-active .app-footer {
 }
 
 .editor-bar .btn-compact,
-.editor-bar .btn-editor-tool,
 .editor-group select {
-    padding: 4px 7px;
+    padding: 5px 8px;
     font-size: 12px;
     line-height: 1.2;
     border-radius: 7px;
@@ -976,7 +1215,7 @@ body.mode-editor-active .app-footer {
 }
 
 .editor-group select {
-    max-width: 125px;
+    max-width: 145px;
 }
 
 @media (max-width: 1440px) {
@@ -2691,7 +2930,7 @@ body.mode-editor-active .app-footer {
 /* Editor Mehrspur-Arranger (Songwriter) */
 .editor-tracks-panel {
     width: 100%;
-    max-width: 1120px;
+    max-width: 1080px;
     background: var(--bg-panel);
     border: 1px solid #2d333b;
     border-radius: 12px;
@@ -2848,73 +3087,39 @@ body.mode-editor-active .app-footer {
     color: #6ee7b7;
 }
 
-.btn-mobile-menu {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
-    background: linear-gradient(135deg, #6366f1, #4f46e5);
-    border: 1px solid #818cf8;
-    color: #ffffff;
-    font-weight: 700;
-    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
-    transition: filter 0.15s ease, transform 0.1s ease;
+/* Handy-Modus Layout */
+body.device-mobile .win-menubar {
+    padding: 4px 6px;
+    gap: 2px;
 }
 
-.btn-mobile-menu:hover {
-    filter: brightness(1.12);
+body.device-mobile .win-menu-btn {
+    padding: 5px 7px;
+    font-size: 12px;
 }
 
-/* Handy Topbar: Modus-Reiter und Nebenkontrollen ins ☰ Menü verlegen */
-body.device-mobile .mode-switch,
-body.device-mobile .metronome-box,
-body.device-mobile #btnMetronome,
-body.device-mobile #btnPlayBufferedAudio,
-body.device-mobile #selectPlayedInstrumentTop,
-body.device-mobile #btnToggleDeviceMode,
-body.device-mobile #btnOpenProfile,
-body.device-mobile #btnOpenFeedback,
-body.device-mobile #btnOpenSettings,
-body.device-mobile #btnOpenHelp {
-    display: none !important;
+body.device-mobile .win-toolbar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
 }
 
-body.device-mobile .controls-left {
-    width: auto;
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: 8px;
-    order: 1;
+body.device-mobile .win-toolbar-left {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
 }
 
-body.device-mobile .controls-right {
-    display: contents;
-}
-
-body.device-mobile .btn-mobile-menu {
-    display: inline-flex;
-    align-items: center;
-    margin-left: auto;
-    order: 1;
-    flex-shrink: 0;
+body.device-mobile .win-toolbar-right {
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
 }
 
 body.device-mobile #selectExercise {
-    order: 2;
-    flex: 1 0 100%;
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     max-width: 100%;
-}
-
-body.device-mobile.mode-tuner-active #selectExercise,
-body.device-mobile.mode-tuner-active .controls-right {
-    display: none !important;
-}
-
-body.device-mobile .top-bar {
-    padding: 8px 10px;
-    gap: 8px;
-    justify-content: space-between;
 }
 
 /* Gitarren-Tuner 6 Saiten sauber anordnen */
@@ -2926,57 +3131,10 @@ body.device-mobile .app-container.mode-tuner .tuner-strings-panel.is-guitar-tune
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* Handy-Menü Struktur */
-.mobile-menu-card {
-    max-width: 520px;
-    gap: 14px;
-}
-
-.mobile-menu-section {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.mobile-menu-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-}
-
-.mobile-menu-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-}
-
-.btn-menu-mode {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    text-align: left;
-}
-
 .menu-mode-tag {
     font-size: 10px;
     color: var(--text-muted);
     font-weight: 500;
-}
-
-.mobile-menu-inst-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 7px;
-}
-
-.mobile-menu-tools-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
 }
 
 .menu-bpm-label {
@@ -2998,12 +3156,6 @@ body.device-mobile .app-container.mode-tuner .tuner-strings-panel.is-guitar-tune
     color: var(--text-main);
     font-weight: 700;
     font-size: 13px;
-}
-
-.mobile-menu-actions-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
 }
 
 @media (max-width: 600px) {
@@ -3051,21 +3203,8 @@ body.device-mobile .app-container.mode-tuner .tuner-strings-panel.is-guitar-tune
 }
 
 /* Handy-Modus: Fokus auf Stimmgerät, Intonation und Melodie */
-body.device-mobile.mobile-essential-mode .metronome-box,
-body.device-mobile.mobile-essential-mode #btnPlayBufferedAudio,
-body.device-mobile.mobile-essential-mode #btnOpenFeedback,
 body.device-mobile.mobile-essential-mode.mode-tuner-active #selectExercise {
     display: none !important;
-}
-
-body.device-mobile.mobile-essential-mode .top-bar {
-    padding: 8px 10px;
-    gap: 8px;
-}
-
-body.device-mobile.mobile-essential-mode .mode-switch {
-    width: 100%;
-    justify-content: center;
 }
 
 body.device-mobile .app-container.mode-tuner,
@@ -3109,7 +3248,7 @@ body.device-mobile .app-container.mode-melody #fretboardContainer {
     width: 100%;
 }
 
-body.device-mobile .app-container.mode-melody #melodyViewSwitch,
+body.device-mobile .app-container.mode-melody #selectMelodyView,
 body.device-mobile .app-container.mode-melody #selectMelodyInstrument,
 body.device-mobile .app-container.mode-melody .melody-trainer-controls {
     display: none !important;

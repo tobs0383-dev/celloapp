@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.26.0] – 2026-12-06
+### Verbessert
+- **Windows-ähnliche Menüleiste & einheitliche Symbolleiste (`index.html`, `style.css`, `uicontroller.js`, `app.js`):**
+  - Klassische obere Menüleiste mit kompakten Dropdown-Menüs für **📁 Datei** (`.mid`-Import, `.zip`-Abgaben, Update-Check, Changelog), **🎯 Modus** (`Intonation`, `Stimmgerät`, `Melodie`, `Aufnahme`, `Editor`, `Audio → MIDI`), **👁 Ansicht** (`iPad/PC` vs. `Handy`, `Display an`, `Roh-Audio-Diagnose`), **⏱ Metronom** (Start/Stopp, `Klick`/`Drums`, Tempo/Takt, `Tap`/`Fix`), **⚙️ Einstellungen** (Instrument, Mikrofon-Gain, erweiterte Audio- & Tonerkennung), **👤 User** und **❓ Hilfe** – einheitlich auf Desktop, iPad und Handy ohne separates Handy-Menü und ohne doppelte Bedienelemente.
+  - Kompakte Symbolleiste direkt darunter für Mikrofonstart, Eingangspegel, Anhören, Übungsauswahl und aktiven Modus-Status.
+- **Fortschrittsübersicht ins User-Menü verlegt (`index.html`, `uicontroller.js`):**
+  - **📊 Fortschrittsübersicht** (und bei Lehrer-Profilen **👩‍🏫 Lehrer-Bereich**) sitzen jetzt logisch gebündelt direkt im **👤 User**-Menü statt in der musikalischen Modus-Auswahl.
+- **Aktualisierte Tutorials & Kurzanleitung (`tutorials.js`, `index.html`):**
+  - Alle Modus-Tutorials, Rollen-Workflows (Schüler, Lehrer, Songwriter), Handy-Hinweise, Beginner-Guide-Texte und die **❓ Hilfe** an die neue Menüleiste, Dropdowns und das **👤 User**-Menü angepasst.
+
+## [1.25.0] – 2026-12-06
+### Verbessert
+- **Standardstart im Cello-Modus mit „C-Dur (2 Oktaven, 1. Lage)“ (`app.js`):**
+  - Beim Start als Cello-Spieler öffnet die App jetzt direkt im Cello-Intonationsmodus (`position`) mit der vorausgewählten Übung **`C-Dur (2 Oktaven, 1. Lage)`** (`midi/tonleitern/c_dur.mid`) auf Griffbrett und im Song-Dropdown.
+- **Einheitliche UI über alle Modi & Dropdowns statt Button-Flut (`index.html`, `style.css`, `uicontroller.js`, `app.js`):**
+  - **Einheitliche Kopfleiste:** Die 8 Modus-Radio-Buttons und das doppelte Modus-Gitter im Menü wurden durch ein zentrales Modus-Dropdown (`#selectPlayMode`) neben der Übungsauswahl ersetzt – einzeilig, konsistent und ohne Duplikate auf PC, iPad und Handy.
+  - **Bereinigte Menüs & Einstellungen:** Doppelte Instrument-, Ansicht-, Display-an-, Metronom-, Anhören- und Profil-Bedienelemente zwischen Top-Bar, `☰ Menü`, `⚙️ Einstellungen` und `📊 Fortschritt` entfernt (`#settingsModal` ist jetzt rein für Audio & Erkennung zuständig).
+  - **Dropdown-Konsolidierung in allen Modus-Leisten:** Einheitliche `.mode-toolbar-card`-Steuerleisten über dem Arbeitsbereich mit kompakten `<select>`-Menüs für Verlauf (`#selectHistoryViewMode`, `#selectHistoryAction`), Melodie (`#selectMelodyView`, `#selectMelodyTrainer`), Aufnahme (`#selectRecordAction`), Editor (`#selectEditorTool`, `#selectEditorDuration`, `#selectEditorNoteAction`, `#selectEditorAction`, `#selectAddEditorTrack`), Fortschritt (`#selectProgressFilter`), Audio→MIDI (`#selectMidiTransposePreset`) und Lehrer (`#selectTeacherAction`).
+
 ## [1.24.1] – 2026-12-06
 ### Verbessert
 - **Abgerundete Song-Längen bis zu vollständigen Abschlüssen / Da Capos (max. 4×):**

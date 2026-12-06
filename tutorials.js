@@ -122,26 +122,13 @@ const SVG_BY_MODE = {
 };
 
 export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop', playedInstrument = 'cello') {
-    if (mode === 'mobilemenu') {
-        return {
-            title: '☰ Handy-Menü: Alles klar sortiert',
-            subtitle: 'Hier findest du Modi, Instrumenten-Wahl, Metronom und Einstellungen kompakt an einem Ort.',
-            svg: SVG_BY_MODE.tuner,
-            steps: [
-                '<strong>1. Modus wählen:</strong> Wechsle zwischen den Modi – je nach gewähltem Instrument blendet das Menü unnötige Modi automatisch aus.',
-                '<strong>2. Instrument wechseln:</strong> Wähle jederzeit zwischen <strong>🎻 Cello (Empfohlen)</strong>, <strong>🎸 Gitarre</strong> und <strong>🎹 Klavier</strong> – Melodie-Ansicht &amp; Tuner passen sich sofort an.',
-                '<strong>3. Üben &amp; Setup:</strong> Unten findest du <strong>Metronom / Drums</strong>, die gepufferte Aufnahme, Profil-Wechsel, <strong>iPad/PC-Ansicht</strong> sowie Audio-Einstellungen &amp; Hilfe.'
-            ]
-        };
-    }
-
     const tut = resolveTutorial(mode, role, deviceMode, playedInstrument);
     if (deviceMode === 'mobile' && !Array.of('tuner', 'position', 'melody').includes(mode)) {
         return {
             title: tut.title,
             subtitle: `📱 Hinweis: Dieser Modus ist für größere Displays (iPad / PC) optimiert – du kannst ihn aber auch auf dem Handy voll nutzen. (${tut.subtitle})`,
             svg: tut.svg,
-            steps: tut.steps.concat('Über <strong>☰ Menü</strong> oben rechts wechselst du jederzeit Modus, Instrument, Metronom oder Display-Ansicht.')
+            steps: tut.steps.concat('Über die obere Menüleiste (<strong>📁 Datei · 🎯 Modus · 👁 Ansicht · ⏱ Metronom · ⚙️ Einstellungen · 👤 User</strong>) wechselst du jederzeit Modus, Layout oder Instrument.')
         };
     }
     return tut;
@@ -161,8 +148,8 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                     isGuitar
                         ? 'Tippe eine der <strong>6 Gitarrensaiten (E, A, D, G, H, e)</strong> für den Referenzton an.'
                         : 'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> für den Referenzton an.',
-                    'Starte oben <strong>🎤 Mikrofon starten</strong> und schlage/streiche jede Saite ruhig an, bis der Balken <strong>grün (✓)</strong> leuchtet.',
-                    'Über <strong>☰ Menü</strong> oben rechts wechselst du zu Melodie, Instrumenten-Wahl oder Einstellungen.'
+                    'Starte in der Symbolleiste <strong>🎤 Mikrofon starten</strong> und schlage/streiche jede Saite ruhig an, bis der Balken <strong>grün (✓)</strong> leuchtet.',
+                    'Über die obere Menüleiste wechselst du unter <strong>🎯 Modus</strong>, stellst in <strong>⚙️ Einstellungen</strong> dein Instrument ein oder öffnest unter <strong>👤 User → 📊 Fortschrittsübersicht</strong> deine Ergebnisse.'
                 ]
             };
         }
@@ -172,9 +159,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Kompaktes Live-Feedback mit Großanzeige & Griffbrett für kleine Bildschirme.',
                 svg: SVG_BY_MODE.position,
                 steps: [
-                    'Tippe auf <strong>🎤 Mikrofon starten</strong> und wähle oben eine <strong>Lage oder Tonleiter</strong>.',
+                    'Tippe in der Symbolleiste auf <strong>🎤 Mikrofon starten</strong> und wähle im Übungs-Dropdown deine <strong>Lage oder Tonleiter</strong>.',
                     'Die große Anzeige zeigt dir <strong>Note + Cent</strong>, das Griffbrett deinen <strong>Fingerplatz</strong>.',
-                    'Über <strong>☰ Menü</strong> oben rechts wechselst du Modus, Instrument, Metronom oder zur <strong>💻 iPad/PC-Ansicht</strong> (mit Zeitlinie &amp; Notenverlauf).'
+                    'Über die obere Menüleiste erreichst du <strong>🎯 Modus</strong>, <strong>⏱ Metronom</strong>, <strong>⚙️ Einstellungen</strong>, <strong>👤 User</strong> (Fortschritt) oder unter <strong>👁 Ansicht → 💻 iPad / PC</strong> die Vollansicht.'
                 ]
             };
         }
@@ -185,9 +172,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: `Direkt passend für ${instHint} – Fokus auf Zielton & Score.`,
                 svg: SVG_BY_MODE.melody,
                 steps: [
-                    'Wähle oben ein Stück und höre es bei Bedarf über <strong>🎹 Melodie anhören</strong> (oder <strong>🔊 Zielton</strong>) vor.',
+                    'Wähle in der Symbolleiste ein Stück und höre es bei Bedarf über <strong>🎹 Melodie anhören</strong> (oder <strong>🔊 Zielton</strong>) vor.',
                     'Starte <strong>🎤 Mikrofon</strong> und spiele die <strong>orange markierte Note</strong> nach, bis am Ende deine Punktzahl (0–100) erscheint.',
-                    'Über <strong>☰ Menü</strong> oben rechts erreichst du Moduswechsel, Instrument-Auswahl, Metronom &amp; weitere Einstellungen.'
+                    'Über die obere Menüleiste wechselst du unter <strong>🎯 Modus</strong>, passt unter <strong>⏱ Metronom</strong> das Tempo an oder siehst deinen Verlauf unter <strong>👤 User → 📊 Fortschrittsübersicht</strong>.'
                 ]
             };
         }
@@ -196,13 +183,13 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
     if (role === 'teacher') {
         if (mode === 'teacher') {
             return {
-                title: '👩‍🏫 Lehrer-Bereich: Übungen, Abgaben & Schüler',
-                subtitle: 'Alle Schüler, Lehrpläne, Fortschritte und ZIP-Abgaben an einem Ort.',
+                title: '👩‍🏫 Lehrer-Bereich (im User-Menü): Übungen, Abgaben & Schüler',
+                subtitle: 'Erreichbar über 👤 User → 👩‍🏫 Lehrer-Bereich – alle Schüler, Lehrpläne & Abgaben an einem Ort.',
                 svg: SVG_BY_MODE.teacher,
                 steps: [
-                    '<strong>Übung anlegen:</strong> Klicke auf <strong>➕ Übung im Editor anlegen</strong> oder <strong>⏺ Übung einspielen</strong>, setze Noten bzw. spiel die Passage vor und speichere sie per <strong>💾 Speichern</strong> direkt in einen <strong>Schüler-Lehrplan</strong>.',
-                    '<strong>Abgaben (.zip) prüfen:</strong> Über <strong>📥 Schüler-Abgabe (.zip) importieren</strong> lädst du Schüler-Pakete (nur von vertrauten Personen!), speicherst den Fortschritt oder öffnest die Noten inkl. <strong>Score pro Note</strong> &amp; <strong>🔊 Audio</strong> im Editor.',
-                    '<strong>Lehrplan &amp; Export:</strong> Auf jeder Schüler-Karte siehst du importierten/gespielten Fortschritt und springst mit <strong>📋 Zum Lehrplan &amp; Fortschritt</strong> direkt zur To-Do-Liste; über <strong>📤 Export</strong> sicherst du den Gesamtbericht.'
+                    '<strong>Übung anlegen:</strong> Klicke auf <strong>➕ Übung im Editor anlegen</strong> (oder wähle unter <strong>⚡ Weitere Aktionen… → ⏺ Übung live einspielen</strong>) und speichere die Lektion per <strong>💾 Speichern</strong> direkt in einen <strong>Schüler-Lehrplan</strong>.',
+                    '<strong>Abgaben (.zip) prüfen:</strong> Über <strong>📥 Schüler-Abgabe (.zip)</strong> (oder oben über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong>) lädst du Pakete vertrauter Schüler und prüfst <strong>Score pro Note</strong> &amp; <strong>🔊 Audio</strong> im Editor.',
+                    '<strong>Lehrplan &amp; Fortschritt:</strong> Auf jeder Schüler-Karte springst du mit <strong>📋 Zum Lehrplan &amp; Fortschritt</strong> zur To-Do-Liste; über <strong>👤 User → 👩‍🏫 Lehrer-Bereich</strong> kommst du jederzeit hierher zurück.'
                 ]
             };
         }
@@ -212,9 +199,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Spiele deinem Schüler eine Übung vor und lege sie direkt in seinen Lehrplan.',
                 svg: SVG_BY_MODE.record,
                 steps: [
-                    'Stelle oben Tempo/Taktart ein (oder wähle einen <strong>🥁 Drums-Groove</strong> als Begleitung) und tippe auf <strong>⏺ Aufnahme starten</strong>.',
-                    'Spiele die gewünschte Passage oder Tonleiter auf dem Cello ein und glätte Ausreißer bei Bedarf mit <strong>🧹 Auto-Bereinigen</strong>.',
-                    'Tippe auf <strong>💾 In App speichern</strong>: Wähle im Speichern-Fenster das <strong>Schüler-Profil</strong>, setze eine <strong>Ziel-Punktzahl</strong> (z. B. 75 Pkt) und optional einen Übe-Hinweis – die Lektion landet sofort im <strong>Lehrplan (To-Do)</strong> des Schülers!'
+                    'Öffne oben <strong>⏱ Metronom</strong> für Tempo/Taktart (oder einen <strong>🥁 Drums-Groove</strong>) und tippe in der Aufnahme-Leiste auf <strong>⏺ Aufnahme starten</strong>.',
+                    'Spiele die gewünschte Passage oder Tonleiter auf dem Cello ein und glätte Ausreißer bei Bedarf über <strong>⚡ Aktion… → 🧹 Auto-Bereinigen</strong>.',
+                    'Tippe auf <strong>💾 Speichern</strong>: Wähle das <strong>Schüler-Profil</strong>, setze eine <strong>Ziel-Punktzahl</strong> (z. B. 75 Pkt) und optional einen Hinweis – die Lektion erscheint sofort im <strong>Lehrplan</strong> unter <strong>👤 User → 📊 Fortschrittsübersicht</strong>!'
                 ]
             };
         }
@@ -224,21 +211,21 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Zeichne individuelle Übungen Note für Note oder spiele sie direkt live per Mikrofon ein.',
                 svg: SVG_BY_MODE.editor,
                 steps: [
-                    'Nutze <strong>✏️ Stift</strong>, um eigene Notenfolgen einzuzeichnen, <strong>⏺ Aufnahme</strong> für direkte <strong>Live-Eingabe über das Mikrofon</strong> oder <strong>⬚ Auswahl + 📋 Kopieren / 📌 Einfügen</strong>.',
-                    'Spiele die Lektion zur Kontrolle mit <strong>▶ Abspielen</strong> ab und exportiere bei Bedarf ein gedrucktes Arbeitsblatt über <strong>🖼 Notenblatt</strong>.',
+                    'Wähle im Werkzeug-Dropdown <strong>✏️ Stift (Note)</strong> oder <strong>⏸ Pause</strong>, nutze <strong>⏺ Aufnahme</strong> für Live-Eingabe über das Mikrofon oder <strong>⬚ Auswahl + ✂️ Auswahl… → 📋 Kopieren / 📌 Einfügen</strong>.',
+                    'Spiele die Lektion zur Kontrolle mit <strong>▶ Abspielen</strong> ab und exportiere bei Bedarf über <strong>⚡ Blatt / Export…</strong> ein Arbeitsblatt als <strong>🖼 Notenblatt (.png)</strong>.',
                     'Tippe auf <strong>💾 Speichern</strong> und weise die Übung direkt einem <strong>Schüler-Lehrplan</strong> (inkl. Ziel-Punktzahl) zu.'
                 ]
             };
         }
         if (mode === 'progress') {
             return {
-                title: '👩‍🏫 Lehrer-Ansicht: Lehrplan & Schülerstand',
+                title: '👩‍🏫 Lehrer-Ansicht: Fortschrittsübersicht (im User-Menü)',
                 subtitle: 'Kontrolliere erledigte Aufgaben (To-Dos) und Punktzahlen deiner Schüler.',
                 svg: SVG_BY_MODE.progress,
                 steps: [
-                    'Wechsle oben über <strong>👤 Profil wechseln / Neu</strong> in das jeweilige Schüler-Profil.',
-                    'Unter <strong>📋 Lehrplan (To-Do-Liste)</strong> siehst du sofort, welche deiner zugewiesenen Lektionen schon mit der Ziel-Punktzahl erledigt wurden (✅).',
-                    'Über <strong>📥 Schüler-Abgabe importieren</strong> lädst du Abgaben (.zip inkl. Score, Noten &amp; Audio) von vertrauenswürdigen Schülern und öffnest sie mit Pitch-Farben im Editor.'
+                    'Wechsle oben über <strong>👤 User → 👤 Profil wechseln / Neu…</strong> in das jeweilige Schüler-Profil (oder klicke auf <strong>← Lehrer-Seite</strong> bzw. <strong>👤 User → 👩‍🏫 Lehrer-Bereich</strong>).',
+                    'Unter <strong>📋 Lehrplan (To-Do-Liste)</strong> siehst du sofort, welche deiner zugewiesenen Lektionen bereits mit Ziel-Punktzahl erledigt wurden (✅).',
+                    'Über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong> öffnest du Schüler-Pakete (Score, Noten &amp; Audio) von vertrauenswürdigen Schülern direkt mit Pitch-Farben im Editor.'
                 ]
             };
         }
@@ -251,9 +238,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Nutze den Intonations-Modus mit Drum-Grooves für saubere Lines.',
                 svg: SVG_BY_MODE.position,
                 steps: [
-                    'Schalte oben im Metronom von <strong>⏱ Klick</strong> auf <strong>🥁 Drums</strong> und wähle aus je 3 <strong>Rock-, Pop-, Jazz- oder Blues-Grooves</strong>.',
+                    'Öffne oben <strong>⏱ Metronom</strong>, schalte von <strong>⏱ Klick</strong> auf <strong>🥁 Drums</strong> und wähle aus <strong>Rock-, Pop-, Jazz- oder Blues-Grooves</strong>.',
                     'Spiele Basslines oder Melodien live über <strong>🎤 Mikrofon starten</strong> – die Zeitlinie unten zeigt Stabilität und Tonansatz in Echtzeit.',
-                    'Wechsle danach in <strong>⏺ Aufnahme</strong>, <strong>✏️ Editor</strong> oder <strong>🎛 Audio→MIDI</strong>, um Parts festzuhalten, zu variieren und in deine DAW zu senden!'
+                    'Wechsle danach oben im Menü <strong>🎯 Modus</strong> zu <strong>⏺ Aufnahme</strong>, <strong>✏️ Editor</strong> oder <strong>🎛 Audio → MIDI</strong>, um Parts festzuhalten, zu arrangieren und in deine DAW zu exportieren!'
                 ]
             };
         }
@@ -263,9 +250,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Nimm Ideen zum Drumkit auf und exportiere Audio (.wav) + MIDI (.mid) für deine DAW.',
                 svg: SVG_BY_MODE.record,
                 steps: [
-                    'Wähle deinen Wunsch-Groove (<strong>🥁 Drums</strong>) + BPM und starte mit <strong>⏺ Aufnahme starten</strong> (oder 4× Klatschen).',
+                    'Stelle oben in <strong>⏱ Metronom</strong> deinen Wunsch-Groove (<strong>🥁 Drums</strong>) + BPM ein und starte mit <strong>⏺ Aufnahme starten</strong> (oder 4× Klatschen).',
                     'Während der Aufnahme zeichnet die App sowohl deine erkannten <strong>MIDI-Noten</strong> als auch dein rohes <strong>Audio</strong> parallel auf.',
-                    'Exportiere fertige Takes direkt über <strong>⬇ .mid</strong> oder wechsle per Tab in <strong>✏️ Editor</strong>, um Variationen zu bauen – unter <strong>🔊 Anhören / ⚙️ Audio-Test</strong> kannst du zusätzlich jederzeit <strong>.wav</strong>-Audio für deine DAW herunterladen.'
+                    'Exportiere Takes über <strong>⚡ Aktion… → ⬇ Als .mid laden</strong> oder wechsle über <strong>🎯 Modus → ✏️ Editor</strong> zum Arrangieren – unter <strong>👁 Ansicht → 🎙️ Roh-Audio-Diagnose (.wav)</strong> findest du zudem den WAV-Recorder.'
                 ]
             };
         }
@@ -275,9 +262,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Arrangiere bis zu 4 Spuren (Bass, Gesang, Klavier, Cello) per Stift oder Live-Aufnahme.',
                 svg: SVG_BY_MODE.editor,
                 steps: [
-                    'Nutze oben im <strong>🎛 Mehrspur-Arranger</strong> die Tasten <strong>➕ Bass / ➕ Gesang / ➕ Klavier</strong> (bis <strong>4 Spuren</strong>), um Begleit- und Melodiespuren auf unserem Software-Synth parallel abzuspielen.',
-                    'Gib Noten direkt per <strong>⏺ Aufnahme</strong> (<strong>Live-Aufnahme</strong> per Mikrofon/Cello auf der gewählten Spur) oder mit <strong>✏️ Stift</strong> ein und baue Variationen via <strong>⬚ Auswahl + 📋 Kopieren / 📌 Einfügen</strong>.',
-                    'Exportiere alle aktiven Spuren als echte Mehrspur-MIDI-Datei über <strong>⬇ .mid</strong> direkt in deine DAW!'
+                    'Nutze oben im <strong>🎛 Mehrspur-Arranger</strong> das Dropdown <strong>➕ Spur hinzufügen…</strong> (bis <strong>4 Spuren</strong>), um Begleit- und Melodiespuren auf unserem Software-Synth parallel abzuspielen.',
+                    'Gib Noten direkt per <strong>⏺ Aufnahme</strong> (<strong>Live-Aufnahme</strong> per Mikrofon/Cello auf der gewählten Spur) oder mit <strong>✏️ Stift</strong> / <strong>⏸ Pause</strong> ein und baue Variationen via <strong>⬚ Auswahl + ✂️ Auswahl…</strong>.',
+                    'Exportiere alle aktiven Spuren als echte Mehrspur-MIDI-Datei über <strong>⚡ Blatt / Export… → ⬇ Als MIDI (.mid)</strong> direkt in deine DAW!'
                 ]
             };
         }
@@ -287,7 +274,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Halbton-Transposition (±2 Okt.), Arpeggiator & ADSR-Velocity direkt aus dem Cello!',
                 svg: SVG_BY_MODE.audiomidi,
                 steps: [
-                    'Starte oben links <strong>🎤 Mikrofon starten</strong> (oder teste direkt über <strong>🎹 Test-Ton (C3)</strong>) und stelle den <strong>Halbton-Shift (±24 Halbtöne / ±2 Oktaven)</strong> ein.',
+                    'Starte in der Symbolleiste <strong>🎤 Mikrofon starten</strong> (oder teste direkt über <strong>🎹 Test-Ton (C3)</strong>) und stelle den <strong>Halbton-Shift (±24 HT / ±2 Okt.)</strong> ein.',
                     'Schalte bei Bedarf den <strong>🔁 Arpeggiator</strong> (inkl. <strong>BPM</strong>, <strong>Notenwert</strong>, <strong>Schrittanzahl</strong>, <strong>Schrittgröße</strong> und <strong>Tonart</strong>) für rhythmische Patterns ein.',
                     'Forme den zeitlichen Velocity-Verlauf (<em>Attack, Decay, Sustain, Release</em>) in der <strong>📈 ADSR-Sektion</strong> und sende alles ans interne Instrument oder per Web MIDI an deine DAW.'
                 ]
@@ -301,9 +288,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             subtitle: 'Ideal zum Einsteigen und für saubere Finger-Abstände auf dem Cello.',
             svg: SVG_BY_MODE.position,
             steps: [
-                'Tippe oben links auf <strong>🎤 Mikrofon starten</strong> (der grüne Balken zeigt sofort an, ob Ton ankommt).',
-                'Spiele eine Note deiner gewählten Lage oder Tonleiter und achte auf <strong>◀ (zu hoch)</strong> / <strong>▶ (zu tief)</strong>.',
-                'Darunter zeigt dir die <strong>📈 Tonhöhe-über-Zeit-Linie</strong>, ob dein Ton ruhig in der <strong>grünen Zone</strong> bleibt.'
+                'Tippe in der Symbolleiste auf <strong>🎤 Mikrofon starten</strong> (der grüne Balken zeigt sofort an, ob Ton ankommt) – Instrument, Gain &amp; Audio findest du jederzeit in <strong>⚙️ Einstellungen</strong>.',
+                'Wähle rechts eine Lage oder Tonleiter (Standard: <strong>C-Dur 2 Oktaven</strong>) und achte auf <strong>◀ (zu hoch)</strong> / <strong>▶ (zu tief)</strong>.',
+                'Darunter zeigt dir die <strong>📈 Tonhöhe-über-Zeit-Linie</strong>, ob dein Ton ruhig in der <strong>grünen Zone</strong> bleibt; über <strong>🎯 Modus</strong> wechselst du zu Stimmgerät, Melodie, Aufnahme &amp; Editor.'
             ]
         },
         tuner: {
@@ -316,7 +303,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 playedInstrument === 'guitar'
                     ? 'Tippe eine der <strong>6 Saitenkarten (E2, A2, D3, G3, H3, E4)</strong> an, um den Referenzton vorzuhören.'
                     : 'Tippe eine der <strong>4 Saitenkarten (C, G, D, A)</strong> an, um den Referenzton vorzuhören.',
-                'Starte das Mikrofon und streiche bzw. zupfe die leere Saite gleichmäßig an.',
+                'Starte oben <strong>🎤 Mikrofon starten</strong> und streiche bzw. zupfe die leere Saite gleichmäßig an.',
                 'Stimme nach, bis der Balken mittig <strong>grün</strong> wird und ein grüner <strong>✓ Haken</strong> erscheint.'
             ]
         },
@@ -325,9 +312,9 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             subtitle: 'Folge dem orange leuchtenden Zielton – mit Punktzahl (0–100) & Gehör-Challenge!',
             svg: SVG_BY_MODE.melody,
             steps: [
-                'Wähle ein Stück (<strong>🟢 Einsteiger</strong> bis <strong>🔴 Fortgeschritten</strong>) oder eines aus deinem <strong>📋 Lehrplan</strong>.',
-                'Hör dir das Stück zuerst mit <strong>🎹 Melodie anhören</strong> an und spiele dann die <strong>orange markierte Note</strong> nach (optional mit <strong>👂 Nach Gehör</strong> ab Lauf 3).',
-                'Nach dem Durchlauf kannst du dein Ergebnis samt Noten-Bewertung &amp; Audio über <strong>📤 An Lehrer senden</strong> (Teilen-Menü / Download) direkt abschicken.'
+                'Wähle in der Symbolleiste ein Stück (<strong>🟢 Einsteiger</strong> bis <strong>🔴 Fortgeschritten</strong>) oder starte eine Aufgabe aus deinem <strong>📋 Lehrplan</strong>.',
+                'Hör dir das Stück zuerst mit <strong>🎹 Melodie anhören</strong> an und spiele die <strong>orange markierte Note</strong> nach (optional im Dropdown <strong>🎯 Übe-Modus</strong> z. B. mit <strong>👂 Nach Gehör</strong>).',
+                'Alle Ergebnisse siehst du später unter <strong>👤 User → 📊 Fortschrittsübersicht</strong> oder teilst sie per <strong>📤 An Lehrer senden</strong>.'
             ]
         },
         record: {
@@ -336,28 +323,28 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             svg: SVG_BY_MODE.record,
             steps: [
                 'Tippe auf <strong>⏺ Aufnahme starten</strong> (oder klatsche 4× mit den Händen für freihändigen Start).',
-                'Spiele dein Cello – Noten & Mikrofonspur werden gleichzeitig aufgezeichnet (gern auch zum <strong>🥁 Drums-Groove</strong>!).',
-                'Mit <strong>🧹 Auto-Bereinigen</strong> glättest du Ausreißer und speicherst direkt in deine Bibliothek.'
+                'Spiele dein Instrument – Noten &amp; Mikrofonspur werden gleichzeitig aufgezeichnet (stelle oben unter <strong>⏱ Metronom</strong> gern einen <strong>🥁 Drums-Groove</strong> ein!).',
+                'Über <strong>⚡ Aktion… → 🧹 Auto-Bereinigen</strong> glättest du Ausreißer und speicherst mit <strong>💾 Speichern</strong> direkt in deine Bibliothek.'
             ]
         },
         editor: {
             title: '✏️ Notenblatt-Editor – Zeichnen, Live aufnehmen & Exportieren',
-            subtitle: 'Zeichne neue Noten, spiele Ideen live über ⏺ Aufnahme ein und exportiere PDF/PNG oder MIDI.',
+            subtitle: 'Zeichne Noten & Pausen, spiele Ideen live über ⏺ Aufnahme ein und exportiere PNG oder MIDI.',
             svg: SVG_BY_MODE.editor,
             steps: [
-                'Nutze <strong>👆 Bearbeiten</strong> zum Verschieben, <strong>✏️ Stift</strong> zum Einzeichnen neuer Noten, <strong>🧽 Radierer</strong> zum Löschen – oder tippe auf <strong>⏺ Aufnahme</strong>, um Noten direkt als <strong>Live-Aufnahme über das Mikrofon</strong> einzugeben.',
-                'Ziehe mit <strong>⬚ Auswahl</strong> einen Rahmen um mehrere Noten und nutze <strong>📋 Kopieren / 📌 Einfügen</strong>.',
-                'Speichere per <strong>💾 Speichern</strong> in die App (auch für Schüler-Lehrpläne) oder exportiere als <strong>⬇ .mid</strong> / <strong>🖼 Notenblatt</strong>.'
+                'Wähle im Werkzeug-Dropdown <strong>👆 Bearbeiten</strong>, <strong>✏️ Stift (Note)</strong>, <strong>⏸ Pause</strong> oder <strong>🧽 Radierer</strong> – oder tippe auf <strong>⏺ Aufnahme</strong> für direkte Live-Eingabe per Mikrofon.',
+                'Ziehe mit <strong>⬚ Auswahl</strong> einen Rahmen um mehrere Noten und nutze <strong>✂️ Auswahl… → 📋 Kopieren / 📌 Einfügen</strong>.',
+                'Speichere per <strong>💾 Speichern</strong> in die App (auch für Schüler-Lehrpläne) oder exportiere über <strong>⚡ Blatt / Export…</strong> als <strong>⬇ .mid</strong> / <strong>🖼 Notenblatt (.png)</strong>.'
             ]
         },
         progress: {
-            title: '📊 Dein Fortschritt & Lehrplan (To-Do)',
-            subtitle: 'Erledige Aufgaben deines Lehrers und steigere deine Punktzahlen (0–100 Pkt.).',
+            title: '📊 Fortschrittsübersicht & Lehrplan (im User-Menü)',
+            subtitle: 'Jederzeit erreichbar oben über 👤 User → 📊 Fortschrittsübersicht.',
             svg: SVG_BY_MODE.progress,
             steps: [
-                'Oben siehst du im <strong>📋 Lehrplan</strong> alle Übungen, die dein Lehrer für dich gespeichert hat – inkl. Ziel-Punktzahl.',
-                'Sobald du ein Stück im Melodie-Modus mit genug Punkten abschließt, wird es automatisch als <strong>✅ Erledigt</strong> markiert (und kann über <strong>📤 An Lehrer senden</strong> als .zip geteilt werden).',
-                'Lehrer können empfangene Abgaben hier über <strong>📥 Schüler-Abgabe importieren</strong> (nur von vertrauenswürdigen Personen!) direkt auswerten und anhören.'
+                'Oben unter <strong>📋 Lehrplan (To-Do-Liste)</strong> siehst du alle Übungen, die dein Lehrer für dein Profil gespeichert hat – inkl. Ziel-Punktzahl.',
+                'Sobald du ein Stück im Melodie-Modus mit genug Punkten abschließt, wird es automatisch als <strong>✅ Erledigt</strong> markiert; unter <strong>👤 User</strong> wechselst du jederzeit dein Profil.',
+                'Lehrer können empfangene Abgaben jederzeit über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong> laden und im Editor auswerten.'
             ]
         },
         audiomidi: {
@@ -381,13 +368,13 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     if (deviceMode === 'mobile') {
         if (mode === 'tuner') {
             return isMicRunning
-                ? '<strong>📱 Handy-Tuner:</strong> Streiche C, G, D oder A an – grün mit <strong>✓</strong> bedeutet gestimmt.'
-                : '<strong>📱 Handy-Tuner:</strong> Saite antippen für Referenzton oder oben <strong>🎤 Mikrofon</strong> starten.';
+                ? '<strong>📱 Handy-Tuner:</strong> Spiele eine Saite an – grün mit <strong>✓</strong> bedeutet sauber gestimmt.'
+                : '<strong>📱 Handy-Tuner:</strong> Saite antippen für Referenzton oder in der Symbolleiste <strong>🎤 Mikrofon starten</strong>.';
         }
         if (mode === 'position') {
             return isMicRunning
                 ? '<strong>📱 Handy-Intonation:</strong> Achte auf Note, <strong>◀ / ▶</strong> und das Griffbrett bis es <strong>grün</strong> wird.'
-                : '<strong>📱 Handy-Intonation:</strong> Starte <strong>🎤 Mikrofon</strong> und wähle oben deine Lage/Tonleiter.';
+                : '<strong>📱 Handy-Intonation:</strong> Starte <strong>🎤 Mikrofon</strong> und wähle oben deine Lage oder Tonleiter.';
         }
         if (mode === 'melody') {
             if (!isMicRunning) {
@@ -406,16 +393,16 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     if (mode === 'position') {
         if (role === 'songwriter') {
             return isMicRunning
-                ? '<strong>Groove & Live-Pitch:</strong> Teste deinen Riff zum Metronom/Drumkit – wechsle für Takes in <strong>⏺ Aufnahme</strong>.'
-                : '<strong>Songwriter:</strong> Wähle im Metronom optional <strong>🥁 Drums</strong> (Rock/Pop/Jazz/Blues) und starte <strong>🎤 Mikrofon</strong>.';
+                ? '<strong>Groove &amp; Live-Pitch:</strong> Teste deinen Riff zum Metronom/Drumkit – wechsle über <strong>🎯 Modus → ⏺ Aufnahme</strong> für Takes.'
+                : '<strong>Songwriter:</strong> Öffne oben <strong>⏱ Metronom</strong> für <strong>🥁 Drums</strong> (Rock/Pop/Jazz/Blues) und starte <strong>🎤 Mikrofon</strong>.';
         }
         return isMicRunning
             ? '<strong>Schritt 2:</strong> Spiele langsame Töne – halte den Finger, bis Punkt und Zeitlinie <strong>grün</strong> leuchten.'
-            : '<strong>Schritt 1:</strong> Tippe oben links auf <strong>🎤 Mikrofon starten</strong>, wähle eine Lage/Tonleiter und spiele einen Ton.';
+            : '<strong>Schritt 1:</strong> Tippe auf <strong>🎤 Mikrofon starten</strong>, spiele <strong>C-Dur</strong> oder wähle oben unter <strong>🎯 Modus</strong> deinen Modus.';
     }
     if (mode === 'tuner') {
         return isMicRunning
-            ? '<strong>Stimmen:</strong> Streiche C, G, D oder A einzeln – drehe sanft, bis jede Karte den grünen <strong>✓ Haken</strong> zeigt.'
+            ? '<strong>Stimmen:</strong> Spiele jede leere Saite einzeln an – drehe sanft, bis jede Karte den grünen <strong>✓ Haken</strong> zeigt.'
             : '<strong>Stimmen:</strong> Tippe auf eine Saiten-Karte zum Vorhören oder starte oben <strong>🎤 Mikrofon starten</strong> zum Stimmen.';
     }
     if (mode === 'melody') {
@@ -429,7 +416,7 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     if (mode === 'record') {
         if (role === 'teacher') {
             return isRecording
-                ? '<strong>Lektion wird aufgenommen:</strong> Nach dem Stoppen kannst du die Übung per <strong>💾 In App speichern</strong> direkt in den Lehrplan eines Schülers legen.'
+                ? '<strong>Lektion wird aufgenommen:</strong> Nach dem Stoppen kannst du die Übung per <strong>💾 Speichern</strong> direkt in den Lehrplan eines Schülers legen.'
                 : '<strong>Lehrer-Aufnahme:</strong> Spiele eine Übung für deinen Schüler ein und speichere sie danach direkt in dessen <strong>Lehrplan</strong>.';
         }
         return isRecording
@@ -441,17 +428,17 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
             return '<strong>Lehrer-Editor:</strong> Prüfe Abgaben (<strong>Score</strong> &amp; <strong>🔊 Audio</strong>) oder erstelle mit <strong>✏️ Stift</strong> bzw. <strong>⏺ Aufnahme</strong> (live) neue Übungen.';
         }
         if (role === 'songwriter') {
-            return '<strong>4-Spur-Studio:</strong> Ergänze bis zu 4 Spuren (<strong>Bass</strong>, <strong>Gesang</strong>, <strong>Klavier</strong>), spiele Noten per <strong>✏️ Stift</strong> oder <strong>⏺ Aufnahme</strong> (live) ein und exportiere <strong>⬇ .mid</strong>.';
+            return '<strong>4-Spur-Studio:</strong> Ergänze bis zu 4 Spuren (<strong>Bass</strong>, <strong>Gesang</strong>, <strong>Klavier</strong>), spiele Noten per <strong>✏️ Stift</strong> oder <strong>⏺ Aufnahme</strong> ein und exportiere über <strong>⚡ Blatt / Export…</strong>.';
         }
-        return '<strong>Noten eingeben &amp; bearbeiten:</strong> Zeichne mit <strong>✏️ Stift</strong> oder nutze unten <strong>⏺ Aufnahme</strong> für eine Live-Mikrofonaufnahme – Export per <strong>🖼 Notenblatt</strong>.';
+        return '<strong>Noten eingeben &amp; bearbeiten:</strong> Wähle im Werkzeug-Dropdown <strong>✏️ Stift</strong> / <strong>⏸ Pause</strong> oder nutze <strong>⏺ Aufnahme</strong> für eine Live-Aufnahme.';
     }
     if (mode === 'teacher') {
-        return '<strong>Lehrer-Bereich:</strong> Verwalte Schüler, öffne ihren <strong>📋 Lehrplan &amp; Fortschritt</strong>, erstelle neue Übungen oder importiere <strong>📥 .zip-Abgaben</strong>.';
+        return '<strong>Lehrer-Bereich (👤 User):</strong> Verwalte Schüler, öffne ihren <strong>📋 Lehrplan &amp; Fortschritt</strong>, erstelle Übungen oder prüfe <strong>📥 .zip-Abgaben</strong>.';
     }
     if (mode === 'progress') {
         return role === 'teacher'
-            ? '<strong>Lehrer-Überblick:</strong> Prüfe den <strong>📋 Lehrplan</strong> und die Punktzahlen des gewählten Profils oder wechsle oben das Schüler-Profil.'
-            : '<strong>Dein Übestand:</strong> Erledige offene Aufgaben aus deinem <strong>📋 Lehrplan</strong> und verbessere deine Punktzahlen.';
+            ? '<strong>Fortschrittsübersicht (👤 User):</strong> Prüfe den <strong>📋 Lehrplan</strong> und die Punktzahlen oder wechsle über <strong>👤 User</strong> das Schüler-Profil.'
+            : '<strong>Fortschrittsübersicht (👤 User):</strong> Erledige offene Aufgaben aus deinem <strong>📋 Lehrplan</strong> und steigere deine Punktzahlen.';
     }
     return '';
 }

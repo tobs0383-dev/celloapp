@@ -526,6 +526,7 @@ class CelloApp {
             if (instRadio) instRadio.checked = true;
             const awakeRadio = document.querySelector(`input[name="startupKeepAwake"][value="${this.keepAwakeEnabled ? 'yes' : 'no'}"]`);
             if (awakeRadio) awakeRadio.checked = true;
+            this.ui.syncChoiceCards?.();
             this.awaitingInitialDeviceChoice = true;
             this.ui.setModalOpen('deviceModal', true);
             return;
@@ -1571,7 +1572,18 @@ class CelloApp {
                     this.armEarNoteWaitTimer();
                 }
             } catch (err) {
-                alert('Mikrofonzugriff fehlgeschlagen: ' + err.message);
+                const name = err?.name || '';
+                let hint = err?.message || 'Unbekannter Fehler';
+                if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                    hint = 'Mikrofon-Berechtigung verweigert. Bitte in den Browser-Website-Einstellungen (Chrome, Safari, Firefox, Edge) Mikrofon erlauben und neu versuchen.';
+                } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                    hint = 'Kein Mikrofon gefunden. Bitte Mikrofon anschließen oder in den Audio-Einstellungen ein Eingangsgerät wählen.';
+                } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+                    hint = 'Mikrofon wird bereits von einer anderen App oder einem anderen Browser-Tab blockiert.';
+                } else if (name === 'SecurityError') {
+                    hint = 'Mikrofonzugriff erfordert eine sichere HTTPS-Verbindung (oder localhost).';
+                }
+                alert('Mikrofonzugriff fehlgeschlagen: ' + hint);
             }
         } else {
             if (this.audioRecorder.isRecording) {

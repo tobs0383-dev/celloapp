@@ -780,6 +780,18 @@ export class UIController {
                 this.cb.onSelectGainPreset?.(e.target.value);
             });
         }
+
+        document.querySelectorAll('.device-choice-card input[type="radio"], .instrument-choice-card input[type="radio"], .role-option-card input[type="radio"]').forEach(radio => {
+            radio.addEventListener('change', () => this.syncChoiceCards());
+        });
+        this.syncChoiceCards();
+    }
+
+    syncChoiceCards() {
+        document.querySelectorAll('.device-choice-card, .instrument-choice-card, .role-option-card').forEach(card => {
+            const radio = card.querySelector('input[type="radio"]');
+            if (radio) card.classList.toggle('is-selected', Boolean(radio.checked));
+        });
     }
 
     setAudioButtonState(isRunning) {
@@ -2116,6 +2128,7 @@ export class UIController {
         const roleVal = activeProf?.role || 'student';
         const roleRadio = document.querySelector(`input[name="profileRole"][value="${roleVal}"]`);
         if (roleRadio) roleRadio.checked = true;
+        this.syncChoiceCards();
 
         const input = document.getElementById('inputProfileName');
         if (input) input.value = '';

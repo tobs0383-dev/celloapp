@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.26.1] – 2026-12-06
+### Verbessert
+- **Breite Browser-Kompatibilität (Chrome, Edge, Safari macOS/iOS, Firefox & Android):**
+  - **`audioEngine.js` & `app.js`:** Wiederverwendung eines gemeinsamen Output-`AudioContext` für Referenztöne & Treffer-Piep (verhindert das 6-Context-Limit in Safari/Firefox), mehrstufiger `getUserMedia`-Fallback bei fehlenden oder rotierenden `deviceId`s (`OverconstrainedError` in Firefox/Safari/Bluetooth-Mics), kein doppelter Stream-Aufbau bei laufendem Mikrofon sowie verständliche Browser-/HTTPS-Fehlermeldungen.
+  - **`audioRecorder.js` & `midiRecorder.js`:** Abwärtskompatibles `decodeAudioData`-Handling (ältere Safari-WebKit-Versionen), sicheres `close()` ohne doppelte Context-Fehler und kleinerer Base64-Chunk (`0x2000`) gegen WebKit-Callstack-Limits.
+  - **`style.css`, `uicontroller.js` & `index.html`:** `.is-selected`-JS-Fallback neben `:has(input:checked)` (Firefox < 121 / älteres Safari), `touch-action`-Schutz für Zeichen-/Auswahlwerkzeuge im Editor, `-webkit-fill-available` & `-webkit-user-select` Präfixe, Firefox-Scrollbar-Support, SVG-Favicon sowie `mobile-web-app-capable` + `theme-color` Meta-Tags.
+
 ## [1.26.0] – 2026-12-06
 ### Verbessert
 - **Windows-ähnliche Menüleiste & einheitliche Symbolleiste (`index.html`, `style.css`, `uicontroller.js`, `app.js`):**

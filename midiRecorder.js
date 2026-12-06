@@ -414,9 +414,11 @@ export class MidiRecorder {
         const playBpm = bpm || this.bpm || 80;
         const secondsPerBeat = 60.0 / playBpm;
 
-        this.playAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        this.playAudioCtx = new Ctx();
         if (this.playAudioCtx.state === 'suspended') {
-            this.playAudioCtx.resume();
+            this.playAudioCtx.resume().catch(() => {});
         }
         const ctx = this.playAudioCtx;
         let currentOffsetSec = 0.05;
@@ -459,9 +461,11 @@ export class MidiRecorder {
         const playBpm = bpm || this.bpm || 80;
         const secondsPerBeat = 60.0 / playBpm;
 
-        this.playAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        this.playAudioCtx = new Ctx();
         if (this.playAudioCtx.state === 'suspended') {
-            this.playAudioCtx.resume();
+            this.playAudioCtx.resume().catch(() => {});
         }
         const ctx = this.playAudioCtx;
         let maxDurationSec = 0;
@@ -688,7 +692,9 @@ export class MidiRecorder {
         this.playTimers.forEach(t => clearTimeout(t));
         this.playTimers = new Array();
         if (this.playAudioCtx) {
-            this.playAudioCtx.close();
+            if (this.playAudioCtx.state !== 'closed') {
+                this.playAudioCtx.close().catch(() => {});
+            }
             this.playAudioCtx = null;
         }
     }

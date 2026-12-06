@@ -1,12 +1,25 @@
 export async function blobToBase64(blob) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    const chunkSize = 0x8000;
+    const chunkSize = 0x2000;
     const parts = new Array();
     for (let i = 0; i < bytes.length; i += chunkSize) {
         const slice = bytes.subarray(i, i + chunkSize);
         parts.push(String.fromCharCode(...slice));
     }
     return btoa(parts.join(''));
+}
+
+function decodeAudioDataCompat(ctx, arrayBuf) {
+    return new Promise((resolve, reject) => {
+        try {
+            const res = ctx.decodeAudioData(arrayBuf, resolve, reject);
+            if (res && typeof res.then === 'function') {
+                res.then(resolve, reject);
+            }
+        } catch (err) {
+            reject(err);
+        }
+    });
 }
 
 export function encodeWavChunks(chunks, totalSamples, sampleRate) {
@@ -163,12 +176,16 @@ export class WavPlayer {
         this.stop();
         this.onEnded = onEnded;
 
-        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (!this.audioCtx || this.audioCtx.state === 'closed') {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return false;
+            this.audioCtx = new Ctx();
+        }
         if (this.audioCtx.state === 'suspended') {
-            await this.audioCtx.resume();
+            await this.audioCtx.resume().catch(() => {});
         }
         const arrayBuf = await wavBlob.arrayBuffer();
-        const audioBuf = await this.audioCtx.decodeAudioData(arrayBuf);
+        const audioBuf = await decodeAudioDataCompat(this.audioCtx, arrayBuf);
 
         // Leise iPad-Aufnahmen für die Wiedergabe sanft anheben (max. 6x, ohne Originaldatei zu verändern)
         const channel = audioBuf.getChannelData(0);
@@ -208,10 +225,10 @@ export class WavPlayer {
             try { this.sourceNode.disconnect(); } catch (_) {}
             this.sourceNode = null;
         }
-        if (this.audioCtx) {
-            try { this.audioCtx.close(); } catch (_) {}
-            this.audioCtx = null;
+        if (this.audioCtx && this.audioCtx.state !== 'closed') {
+            this.audioCtx.close().catch(() => {});
         }
+        this.audioCtx = null;
     }
 }
 

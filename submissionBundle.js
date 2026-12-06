@@ -155,7 +155,7 @@ export async function readZipEntries(arrayBuffer) {
         let uncompressed = slice;
         if (method === 8) {
             if (typeof DecompressionStream === 'undefined') {
-                throw new Error('Komprimierte Deflate-ZIP wird von diesem Browser nicht unterstützt.');
+                throw new Error('Komprimierte Deflate-ZIPs benötigen Chrome 80+, Edge 80+, Firefox 113+ oder Safari 16.4+ (App-ZIPs sind unkomprimiert und funktionieren überall).');
             }
             const ds = new DecompressionStream('deflate-raw');
             const writer = ds.writable.getWriter();

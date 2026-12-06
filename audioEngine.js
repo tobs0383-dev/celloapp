@@ -214,6 +214,7 @@ export class CelloAudioEngine {
         this.gainSampleRecords = new Array();
         this.gainCaptureAbort = null;
         this.gradualToneNodes = null;
+        this.toneCtx = null;
         this.lastDetectRunMs = 0;
         this.detectIntervalMs = 32; // ~30 Hz verhindert Hauptthread-Überlastung auf 60/120-Hz-Displays
     }
@@ -424,12 +425,26 @@ export class CelloAudioEngine {
         });
     }
 
+    getOutputAudioContext() {
+        if (this.audioCtx && this.audioCtx.state !== 'closed') {
+            if (this.audioCtx.state === 'suspended') this.audioCtx.resume().catch(() => {});
+            return this.audioCtx;
+        }
+        if (!this.toneCtx || this.toneCtx.state === 'closed') {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            this.toneCtx = new Ctx();
+        }
+        if (this.toneCtx.state === 'suspended') {
+            this.toneCtx.resume().catch(() => {});
+        }
+        return this.toneCtx;
+    }
+
     playReferenceTone(midi, durationSec = 0.9) {
         try {
-            const ctx = (this.audioCtx && this.audioCtx.state !== 'closed')
-                ? this.audioCtx
-                : new (window.AudioContext || window.webkitAudioContext)();
-            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const ctx = this.getOutputAudioContext();
+            if (!ctx) return;
 
             const now = ctx.currentTime;
             const freq = this.midiToFreq(midi);
@@ -468,10 +483,8 @@ export class CelloAudioEngine {
     startGradualReferenceTone(midi, { fadeInSec = 2.4, maxGain = 0.16, holdSec = 5.0 } = {}) {
         this.stopGradualReferenceTone();
         try {
-            const ctx = (this.audioCtx && this.audioCtx.state !== 'closed')
-                ? this.audioCtx
-                : new (window.AudioContext || window.webkitAudioContext)();
-            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const ctx = this.getOutputAudioContext();
+            if (!ctx) return;
 
             const now = ctx.currentTime;
             const freq = this.midiToFreq(midi);
@@ -549,34 +562,64 @@ export class CelloAudioEngine {
     }
 
     async getAudioInputDevices() {
-        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        tempStream.getTracks().forEach(t => t.stop());
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+            return new Array();
+        }
+        if (!this.mediaStream && typeof navigator.mediaDevices.getUserMedia === 'function') {
+            try {
+                const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                tempStream.getTracks().forEach(t => t.stop());
+            } catch (_) {}
+        }
 
         const devices = await navigator.mediaDevices.enumerateDevices();
         return devices.filter(d => d.kind === 'audioinput');
+    }
+
+    async requestMicrophoneStream(deviceId = '') {
+        if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            throw new Error('Mikrofon-API wird nicht unterstützt oder erfordert HTTPS / localhost (Chrome, Edge, Firefox, Safari).');
+        }
+        const rawConstraints = {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+        };
+        const candidates = new Array();
+        if (deviceId) {
+            candidates.push({ audio: Object.assign({ deviceId: { exact: deviceId } }, rawConstraints) });
+        }
+        candidates.push({ audio: rawConstraints });
+        candidates.push({ audio: true });
+
+        let lastErr = null;
+        for (const constraint of candidates) {
+            try {
+                return await navigator.mediaDevices.getUserMedia(constraint);
+            } catch (err) {
+                lastErr = err;
+                if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'SecurityError')) {
+                    throw err;
+                }
+            }
+        }
+        throw lastErr || new Error('Kein nutzbares Mikrofon gefunden.');
     }
 
     async start(deviceId = '') {
         if (this.isRunning) {
             this.stop();
         }
-        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) {
+            throw new Error('Web Audio API wird von diesem Browser nicht unterstützt.');
+        }
+        this.audioCtx = new Ctx();
         if (this.audioCtx.state === 'suspended') {
             await this.audioCtx.resume();
         }
 
-        const audioConstraints = {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false
-        };
-        if (deviceId) {
-            audioConstraints.deviceId = { exact: deviceId };
-        }
-
-        this.mediaStream = await navigator.mediaDevices.getUserMedia({
-            audio: audioConstraints
-        });
+        this.mediaStream = await this.requestMicrophoneStream(deviceId);
 
         const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
 
@@ -631,7 +674,9 @@ export class CelloAudioEngine {
             this.mediaStream = null;
         }
         if (this.audioCtx) {
-            this.audioCtx.close();
+            if (this.audioCtx.state !== 'closed') {
+                this.audioCtx.close().catch(() => {});
+            }
             this.audioCtx = null;
         }
         if (this.onLevelUpdate) this.onLevelUpdate(0);
@@ -639,7 +684,8 @@ export class CelloAudioEngine {
 
     playSuccessBeep() {
         try {
-            const ctx = this.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            const ctx = this.getOutputAudioContext();
+            if (!ctx) return;
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
 

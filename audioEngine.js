@@ -28,6 +28,9 @@ export class CelloAudioEngine {
         this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
         this.yinThreshold = 0.28;  // Tolerant gegenüber Raumhall, blockt aber unharmonisches Rauschen
         this.maxCentDeviation = 125; // Verwirft unplausible Rausch-Ausreißer (> 1,25 Halbtöne neben Ziel/Lage)
+        this.calibrationProfile = null;
+        this.customOnsetMaxDiff = null;
+        this.customLowShelfDelta = 0;
 
         this.pitchHistory = new Array();
         this.historySize = 4;
@@ -271,10 +274,94 @@ export class CelloAudioEngine {
             ? 3200
             : (this.instrumentType === 'guitar' ? 2200 : 1350);
         const shelfFreq = this.instrumentType === 'guitar' ? 140 : 135;
-        const shelfGain = (this.inputProfile === 'ecello' || this.instrumentType === 'piano')
+        const baseShelf = (this.inputProfile === 'ecello' || this.instrumentType === 'piano')
             ? 0
             : (this.instrumentType === 'guitar' ? 2.5 : 4.5);
+        const shelfGain = Math.max(0, Math.min(8.0, baseShelf + (this.customLowShelfDelta || 0)));
         return { hpFreq, lpFreq, shelfFreq, shelfGain };
+    }
+
+    computeStringCalibration(stringSamplesMap = {}, { instrument = 'cello', nominalA4 = this.referenceA4 || 442 } = {}) {
+        const entries = Object.values(stringSamplesMap || {}).filter(e => e && Number.isFinite(e.midi) && e.freqHz > 0);
+        if (entries.length === 0) return null;
+
+        const centsList = entries.map(e => Number(e.cents) || 0).sort((a, b) => a - b);
+        const avgCentsOffset = Number((centsList.reduce((s, v) => s + v, 0) / centsList.length).toFixed(1));
+        const medianCents = centsList[Math.floor(centsList.length / 2)] || 0;
+        const rawA4 = nominalA4 * Math.pow(2, medianCents / 1200);
+        const estimatedA4Hz = Math.max(430, Math.min(455, Math.round(rawA4 * 2) / 2));
+
+        const rmsVals = entries.map(e => Number(e.rawRms) || 0).filter(v => v > 0);
+        const minRawRms = rmsVals.length > 0 ? Math.min(...rmsVals) : 0.002;
+        const g = Math.max(0.5, this.micGain || 3.0);
+        const safeCeiling = minRawRms * g * 0.45;
+        const recommendedBaseRms = Number(Math.max(0.0035, Math.min(0.015, safeCeiling)).toFixed(4));
+
+        // Tiefen-zu-Höhen-Balance der leeren Saiten prüfen (für Low-Shelf-Boost)
+        const sortedByMidi = entries.slice().sort((a, b) => a.midi - b.midi);
+        const lowRms = sortedByMidi[0]?.rawRms || 0;
+        const highRms = sortedByMidi[sortedByMidi.length - 1]?.rawRms || 0;
+        let lowShelfBoostDelta = 0;
+        if (lowRms > 0 && highRms > 0 && (lowRms / highRms) < 0.72) {
+            lowShelfBoostDelta = Number(Math.min(2.8, ((0.72 - (lowRms / highRms)) * 6.5)).toFixed(1));
+        }
+
+        const yinVals = entries.map(e => Number(e.yinVal) || 0.05).sort((a, b) => a - b);
+        const medYin = yinVals[Math.floor(yinVals.length / 2)] || 0.06;
+        const yinThreshold = Number(Math.max(0.24, Math.min(0.35, medYin * 3.1 + 0.14)).toFixed(2));
+        const onsetMaxDiff = Number(Math.max(0.15, Math.min(0.24, medYin * 2.4 + 0.09)).toFixed(2));
+
+        const openStrings = {};
+        for (const e of entries) {
+            openStrings[e.midi] = {
+                midi: e.midi,
+                freqHz: Number(e.freqHz.toFixed(2)),
+                cents: Math.round(e.cents),
+                rawRms: Number((e.rawRms || 0).toFixed(5)),
+                yinVal: Number((e.yinVal || 0).toFixed(3))
+            };
+        }
+
+        return {
+            instrument,
+            stringsCount: entries.length,
+            nominalA4,
+            estimatedA4Hz,
+            avgCentsOffset,
+            recommendedBaseRms,
+            lowShelfBoostDelta,
+            yinThreshold,
+            onsetMaxDiff,
+            openStrings,
+            calibratedAt: Date.now()
+        };
+    }
+
+    applyInstrumentCalibration(cal = null) {
+        this.calibrationProfile = cal || null;
+        if (!cal) {
+            this.yinThreshold = 0.28;
+            this.customOnsetMaxDiff = null;
+            this.customLowShelfDelta = 0;
+            this.syncPreFilterChain();
+            return;
+        }
+        if (Number.isFinite(cal.yinThreshold)) {
+            this.yinThreshold = Math.max(0.22, Math.min(0.36, cal.yinThreshold));
+        }
+        if (Number.isFinite(cal.onsetMaxDiff)) {
+            this.customOnsetMaxDiff = Math.max(0.14, Math.min(0.25, cal.onsetMaxDiff));
+        }
+        if (Number.isFinite(cal.lowShelfBoostDelta)) {
+            this.customLowShelfDelta = Math.max(0, Math.min(3.0, cal.lowShelfBoostDelta));
+        }
+        if (Number.isFinite(cal.recommendedBaseRms) && cal.recommendedBaseRms > 0) {
+            // Nur sanft nach unten absichern, damit leise Leersaiten nicht abgeschnitten werden
+            if (this.baseRmsThreshold > cal.recommendedBaseRms) {
+                this.setBaseRmsThreshold(cal.recommendedBaseRms);
+            }
+        }
+        this.syncPreFilterChain();
     }
 
     syncPreFilterChain() {
@@ -860,7 +947,7 @@ export class CelloAudioEngine {
         }
 
         // Kratziger / unharmonischer Bogenansatz (hoher diff-Wert beim Erstansatz) wird verworfen
-        const onsetMaxDiff = this.inputProfile === 'ecello' ? 0.14 : 0.18;
+        const onsetMaxDiff = this.customOnsetMaxDiff || (this.inputProfile === 'ecello' ? 0.14 : 0.18);
         if (isFreshOnset && chosenDip.val > onsetMaxDiff) {
             return -1;
         }
@@ -959,6 +1046,8 @@ export class CelloAudioEngine {
             midi: reportedMidi,
             cents: rawCents,
             displayCents,
+            rawRms: this.lastRawRms || 0,
+            yinVal: this.lastYinVal || 0,
             confidence: Number(Math.max(0, Math.min(1, 1 - (this.lastYinVal || 0))).toFixed(2))
         };
     }

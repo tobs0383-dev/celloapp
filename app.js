@@ -142,6 +142,7 @@ class CelloApp {
         this.melodyNoteCueInterval = null;
         this.melodyNoteHelpTriggered = false;
         this.tunerTunedStrings = {};
+        this.tunerStringTelemetry = {};
         this.vibratoSmoothing = false;
         this.profileStore = new ProfileStore();
         this.pitchCurve = new PitchHistoryCanvas(document.getElementById('pitchCurveCanvas'));
@@ -402,7 +403,10 @@ class CelloApp {
             onStartFrogLadder: (opts) => this.startFrogLadderSession(opts),
             onQuitFrogLadderToMenu: () => this.openFrogLadderStartPopup(),
             onExitFrogLadderMode: () => this.exitFrogLadderMode(),
-            onChangeFrogLadderConfig: (cfg) => this.configureFrogLadder(cfg)
+            onChangeFrogLadderConfig: (cfg) => this.configureFrogLadder(cfg),
+            onFrogHelpAction: (action) => this.handleFrogHelpAction(action),
+            onSaveTunerCalibration: () => this.saveActiveInstrumentCalibration({ auto: false }),
+            onResetTunerCalibration: () => this.resetActiveInstrumentCalibration()
         });
 
         this.lastNoteFlightUsedMic = true;
@@ -1000,7 +1004,9 @@ class CelloApp {
         this.requiredSilenceFrames = (instrument === 'guitar' || instrument === 'piano') ? 2 : 4;
         this.syncToleranceContext();
         this.tunerTunedStrings = {};
+        this.tunerStringTelemetry = {};
         this.ui.renderTunerStrings(instrument, this.audioEngine.referenceA4);
+        this.applySavedInstrumentCalibration(instrument);
         this.melodyViewMode = instrument;
         this.ui.setMelodyViewState(instrument);
 
@@ -1074,6 +1080,7 @@ class CelloApp {
         this.ui.setMelodyFeedbackTrend(this.loadMelodyProgress(this.currentExerciseKey));
         this.ui.renderCurriculumStartBanner(this.profileStore.getCurriculum(), this.mode);
         this.syncInstrumentAndMenuUI();
+        this.applySavedInstrumentCalibration(this.playedInstrument);
         this.refreshProgressView();
         this.refreshTeacherDashboard();
         this.updateBeginnerGuide();
@@ -1429,7 +1436,7 @@ class CelloApp {
         }
     }
 
-    openSendToTeacherModal() {
+    openSendToTeacherModal(defaultNote = '') {
         const prof = this.profileStore.getActiveProfile();
         const snap = this.lastMelodyRunSnapshot;
         const songName = this.currentExerciseMeta?.name || 'Cello-Übung';
@@ -1443,7 +1450,8 @@ class CelloApp {
             avgAbsCents: snap ? snap.avgAbsCents : 0,
             noteCount: notesCount,
             hasAudio: Boolean(wavBlob),
-            appVersion: APP_VERSION
+            appVersion: APP_VERSION,
+            defaultNote
         });
     }
 
@@ -3010,10 +3018,12 @@ class CelloApp {
         }
         if (newMode === 'tuner') {
             this.tunerTunedStrings = {};
+            this.tunerStringTelemetry = {};
             this.ui.updateTunerStringsPanel({
                 refFreq: this.audioEngine.referenceA4,
                 tunedMap: this.tunerTunedStrings
             });
+            this.applySavedInstrumentCalibration(this.playedInstrument);
         }
         if (newMode === 'progress') {
             this.refreshProgressView();
@@ -3205,6 +3215,72 @@ class CelloApp {
         this.setMode(backMode);
     }
 
+    handleFrogHelpAction(action) {
+        if (this.frogLadderGame) this.frogLadderGame.stopLoop();
+        this.ui.setModalOpen('frogLadderGameOverModal', false);
+        this.ui.setModalOpen('frogLadderStartModal', false);
+        if (action === 'tuner') {
+            this.setMode('tuner');
+            return;
+        }
+        const backMode = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'notenflug' && this.previousModeBeforeGame !== 'akkordninja' && this.previousModeBeforeGame !== 'froschleiter')
+            ? this.previousModeBeforeGame
+            : 'position';
+        this.setMode(backMode);
+        if (action === 'autogain') {
+            this.openAutoGainModal({ autoStart: true });
+        } else if (action === 'teacher') {
+            this.openSendToTeacherModal('Hallo! Ich hatte in Frosch-Leiter Schwierigkeiten mit der Tonerkennung / Stimmung – kannst du dir meine Aufnahme kurz anhören?');
+        } else if (action === 'feedback') {
+            this.openFeedbackModal();
+        }
+    }
+
+    getTunerCalibrationUIContext(instrument = this.playedInstrument) {
+        const prof = this.profileStore.getActiveProfile();
+        const instLabels = { cello: '🎻 Cello', guitar: '🎸 Gitarre', piano: '🎹 Klavier' };
+        const totalStrings = instrument === 'guitar' ? 6 : 4;
+        const savedCal = this.profileStore.getInstrumentCalibration(instrument);
+        return {
+            profileName: prof ? prof.name : 'Gast',
+            instrumentLabel: instLabels[instrument] || instrument,
+            tunedCount: Object.keys(this.tunerStringTelemetry || {}).length,
+            totalStrings,
+            savedCal
+        };
+    }
+
+    applySavedInstrumentCalibration(instrument = this.playedInstrument) {
+        const saved = this.profileStore.getInstrumentCalibration(instrument);
+        this.audioEngine.applyInstrumentCalibration(saved);
+        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(instrument));
+    }
+
+    saveActiveInstrumentCalibration({ auto = false } = {}) {
+        const cal = this.audioEngine.computeStringCalibration(this.tunerStringTelemetry, {
+            instrument: this.playedInstrument,
+            nominalA4: this.audioEngine.referenceA4
+        });
+        if (!cal) return;
+        const saved = this.profileStore.setInstrumentCalibration(this.playedInstrument, cal);
+        this.audioEngine.applyInstrumentCalibration(saved);
+        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(this.playedInstrument));
+        const prof = this.profileStore.getActiveProfile();
+        this.ui.setTargetHint(
+            auto
+                ? `🎯 Alle Saiten gestimmt – Kalibrierung automatisch für ${prof?.name || 'Profil'} gespeichert!`
+                : `💾 Saiten-Kalibrierung (${cal.stringsCount} Saiten) für ${prof?.name || 'Profil'} gespeichert!`
+        );
+    }
+
+    resetActiveInstrumentCalibration() {
+        this.profileStore.clearInstrumentCalibration(this.playedInstrument);
+        this.tunerStringTelemetry = {};
+        this.audioEngine.applyInstrumentCalibration(null);
+        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(this.playedInstrument));
+        this.ui.setTargetHint('↺ Saiten-Kalibrierung für dieses Instrument zurückgesetzt.');
+    }
+
     configureFrogLadder({ instrument = null, difficultyId = null, scaleMode = null } = {}) {
         const instChanged = Boolean(instrument && instrument !== this.frogLadderInstrument);
         if (instrument === 'guitar' || instrument === 'cello') {
@@ -3285,6 +3361,72 @@ class CelloApp {
             ? this.previousModeBeforeGame
             : 'position';
         this.setMode(backMode);
+    }
+
+    handleFrogHelpAction(action) {
+        if (this.frogLadderGame) this.frogLadderGame.stopLoop();
+        this.ui.setModalOpen('frogLadderGameOverModal', false);
+        this.ui.setModalOpen('frogLadderStartModal', false);
+        if (action === 'tuner') {
+            this.setMode('tuner');
+            return;
+        }
+        const backMode = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'notenflug' && this.previousModeBeforeGame !== 'akkordninja' && this.previousModeBeforeGame !== 'froschleiter')
+            ? this.previousModeBeforeGame
+            : 'position';
+        this.setMode(backMode);
+        if (action === 'autogain') {
+            this.openAutoGainModal({ autoStart: true });
+        } else if (action === 'teacher') {
+            this.openSendToTeacherModal('Hallo! Ich hatte in Frosch-Leiter Schwierigkeiten mit der Tonerkennung / Stimmung – kannst du dir meine Aufnahme kurz anhören?');
+        } else if (action === 'feedback') {
+            this.openFeedbackModal();
+        }
+    }
+
+    getTunerCalibrationUIContext(instrument = this.playedInstrument) {
+        const prof = this.profileStore.getActiveProfile();
+        const instLabels = { cello: '🎻 Cello', guitar: '🎸 Gitarre', piano: '🎹 Klavier' };
+        const totalStrings = instrument === 'guitar' ? 6 : 4;
+        const savedCal = this.profileStore.getInstrumentCalibration(instrument);
+        return {
+            profileName: prof ? prof.name : 'Gast',
+            instrumentLabel: instLabels[instrument] || instrument,
+            tunedCount: Object.keys(this.tunerStringTelemetry || {}).length,
+            totalStrings,
+            savedCal
+        };
+    }
+
+    applySavedInstrumentCalibration(instrument = this.playedInstrument) {
+        const saved = this.profileStore.getInstrumentCalibration(instrument);
+        this.audioEngine.applyInstrumentCalibration(saved);
+        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(instrument));
+    }
+
+    saveActiveInstrumentCalibration({ auto = false } = {}) {
+        const cal = this.audioEngine.computeStringCalibration(this.tunerStringTelemetry, {
+            instrument: this.playedInstrument,
+            nominalA4: this.audioEngine.referenceA4
+        });
+        if (!cal) return;
+        const saved = this.profileStore.setInstrumentCalibration(this.playedInstrument, cal);
+        this.audioEngine.applyInstrumentCalibration(saved);
+        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(this.playedInstrument));
+        const prof = this.profileStore.getActiveProfile();
+        this.ui.setTargetHint(
+            auto
+                ? `🎯 Alle Saiten gestimmt – Kalibrierung automatisch für ${prof?.name || 'Profil'} gespeichert!`
+                : `💾 Saiten-Kalibrierung (${cal.stringsCount} Saiten) für ${prof?.name || 'Profil'} gespeichert!`
+        );
+    }
+
+    resetActiveInstrumentCalibration() {
+        this.profileStore.clearInstrumentCalibration(this.playedInstrument);
+        this.tunerStringTelemetry = {};
+        this.audioEngine.applyInstrumentCalibration(null);
+        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(this.playedInstrument));
+        this.ui.setTargetHint('↺ Saiten-Kalibrierung für dieses Instrument zurückgesetzt.');
     }
 
     syncEditorFromRecorder() {
@@ -4442,9 +4584,25 @@ class CelloApp {
         }
 
         if (this.mode === 'tuner') {
-            if (this.holdFrames >= this.requiredHoldFrames && isGood && !this.tunerTunedStrings[midi]) {
+            if (this.holdFrames >= this.requiredHoldFrames && isGood) {
+                const firstTimeTuned = !this.tunerTunedStrings[midi];
                 this.tunerTunedStrings[midi] = true;
-                this.triggerHitFeedback(midi);
+                this.tunerStringTelemetry[midi] = {
+                    midi,
+                    freqHz: result.frequency || this.audioEngine.midiToFreq(midi),
+                    cents,
+                    rawRms: result.rawRms || 0,
+                    yinVal: result.yinVal || 0
+                };
+                const totalNeeded = this.playedInstrument === 'guitar' ? 6 : 4;
+                if (firstTimeTuned) {
+                    this.triggerHitFeedback(midi);
+                    if (Object.keys(this.tunerStringTelemetry).length >= totalNeeded) {
+                        this.saveActiveInstrumentCalibration({ auto: true });
+                    } else {
+                        this.ui.updateTunerCalibrationUI(this.getTunerCalibrationUIContext(this.playedInstrument));
+                    }
+                }
             }
             this.ui.updateTunerStringsPanel({
                 refFreq: this.audioEngine.referenceA4,

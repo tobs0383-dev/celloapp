@@ -285,6 +285,16 @@
         </section>
 
         <section class="tuner-strings-panel hidden" id="tunerStringsPanel"></section>
+        <section class="tuner-calibration-bar hidden" id="tunerCalibrationBar">
+            <div class="tuner-calib-info">
+                <span class="tuner-calib-badge" id="tunerCalibBadge">🎯 Saiten-Kalibrierung</span>
+                <span class="tuner-calib-status" id="tunerCalibStatus">Stimme mindestens 2 leere Saiten sauber, um dein Instrument fürs Profil einzulernen.</span>
+            </div>
+            <div class="tuner-calib-actions">
+                <button type="button" id="btnSaveTunerCalibration" class="btn-secondary btn-compact" disabled>💾 Für Profil &amp; Instrument speichern</button>
+                <button type="button" id="btnResetTunerCalibration" class="btn-secondary btn-compact hidden">↺ Zurücksetzen</button>
+            </div>
+        </section>
 
         <section class="melody-feedback-box hidden" id="melodyFeedbackBox">
             <div class="melody-feedback-summary">
@@ -751,7 +761,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.35.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.36.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -1522,6 +1532,17 @@
                 <canvas id="frogLadderResultCanvas" width="440" height="185" aria-label="Comic-Frosch Auswertung"></canvas>
             </div>
             <p class="profile-intro-text" id="frogLadderGameOverStats"></p>
+            <div id="frogLadderHelpBox" class="frogladder-help-box hidden">
+                <p id="frogLadderHelpText" class="frogladder-help-text">
+                    Kleine Starthilfe? Wenn Fliegen oft entwischen, hilft ein kurzer Check von Stimmung und Mikrofon-Empfindlichkeit – oder frage deinen Lehrer bzw. sende uns Feedback:
+                </p>
+                <div class="frogladder-help-links">
+                    <button type="button" id="btnFrogHelpTuner" class="btn-secondary btn-compact">🎚 Stimmung prüfen</button>
+                    <button type="button" id="btnFrogHelpAutoGain" class="btn-secondary btn-compact">🎯 Auto-Gain / Tonerkennung</button>
+                    <button type="button" id="btnFrogHelpTeacher" class="btn-secondary btn-compact">👩‍🏫 Lehrer fragen</button>
+                    <button type="button" id="btnFrogHelpFeedback" class="btn-secondary btn-compact">💬 Feedback senden</button>
+                </div>
+            </div>
             <div class="tutorial-footer noteflight-footer-actions">
                 <button type="button" id="btnFrogLadderLeave" class="btn-secondary">← Modus verlassen</button>
                 <button type="button" id="btnFrogLadderChooseScale" class="btn-secondary">⚙️ Einstellungen</button>

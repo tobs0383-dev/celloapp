@@ -151,36 +151,49 @@ const QUIPS_SILENT = Array.of(
     '😜 Keinen Ton gespielt – weg bin ich!'
 );
 
-export function getFrogOutcomeTier(score = 0, fliesCaught = 0) {
-    if (score >= 220 || fliesCaught >= 18) {
+export function getFrogOutcomeTier(fliesCaught = 0, fliesEscaped = 0) {
+    const caught = Math.max(0, Number(fliesCaught) || 0);
+    const escaped = Math.max(0, Number(fliesEscaped) || 0);
+    const totalFlies = caught + escaped;
+    const catchRatePct = totalFlies > 0 ? Math.round((caught / totalFlies) * 100) : 0;
+
+    if (caught > 0 && catchRatePct > 70) {
         return {
             key: 'gluecklich_fett',
             emoji: '👑',
             title: 'Glücklicher, fetter Frosch!',
-            subtitle: 'Pappsatt, kugelrund und selig – dein Fingerbrett sitzt perfekt!'
+            subtitle: `Fantastische ${catchRatePct}% Fang-Quote – pappsatt, kugelrund und selig!`,
+            catchRatePct,
+            totalFlies
         };
     }
-    if (score >= 120 || fliesCaught >= 11) {
+    if (caught > 0 && catchRatePct > 40) {
         return {
             key: 'satt',
             emoji: '😋',
             title: 'Satter Frosch!',
-            subtitle: 'Schön gefuttert! Dein Frosch lehnt sich zufrieden zurück.'
+            subtitle: `Gute ${catchRatePct}% Fang-Quote – dein Frosch lehnt sich zufrieden zurück.`,
+            catchRatePct,
+            totalFlies
         };
     }
-    if (score >= 45 || fliesCaught >= 4) {
+    if (catchRatePct > 20) {
         return {
             key: 'hungrig',
             emoji: '🥺',
             title: 'Hungriger Frosch!',
-            subtitle: 'Der Bauch knurrt noch ein wenig – noch eine Runde füttern?'
+            subtitle: `Nur ${catchRatePct}% Fang-Quote (21–40%) – der Bauch knurrt noch!`,
+            catchRatePct,
+            totalFlies
         };
     }
     return {
         key: 'verhungernd',
         emoji: '😵',
         title: 'Verhungernder Frosch!',
-        subtitle: 'Ohje, fast alle Fliegen sind entkommen – schnell ans Fingerbrett!'
+        subtitle: `Nur ${catchRatePct}% Fang-Quote (0–20%) – fast alle Fliegen sind entwischt!`,
+        catchRatePct,
+        totalFlies
     };
 }
 
@@ -211,6 +224,7 @@ export class FrogLadderGame {
         this.score = 0;
         this.fliesCaught = 0;
         this.fliesEscaped = 0;
+        this.bellyFill = 0;
         this.streak = 0;
         this.bestStreak = 0;
 
@@ -362,6 +376,7 @@ export class FrogLadderGame {
         this.score = 0;
         this.fliesCaught = 0;
         this.fliesEscaped = 0;
+        this.bellyFill = 0;
         this.streak = 0;
         this.bestStreak = 0;
         this.firstGuitarSpawnDone = false;
@@ -476,7 +491,7 @@ export class FrogLadderGame {
 
     finishRound() {
         this.stopLoop();
-        const tier = getFrogOutcomeTier(this.score, this.fliesCaught);
+        const tier = getFrogOutcomeTier(this.fliesCaught, this.fliesEscaped);
         if (tier.key === 'satt' || tier.key === 'gluecklich_fett') {
             this.soundFx.playBelch();
         } else {
@@ -487,6 +502,8 @@ export class FrogLadderGame {
                 score: this.score,
                 fliesCaught: this.fliesCaught,
                 fliesEscaped: this.fliesEscaped,
+                totalFlies: tier.totalFlies,
+                catchRatePct: tier.catchRatePct,
                 bestStreak: this.bestStreak,
                 scaleLabel: this.activeScale?.label || '',
                 tier
@@ -624,6 +641,7 @@ export class FrogLadderGame {
         if (!fly) return;
         this.activeFly = null;
         this.fliesCaught += 1;
+        this.bellyFill = Math.min(18, this.bellyFill + 1);
         this.streak += 1;
         this.bestStreak = Math.max(this.bestStreak, this.streak);
         const pts = 15 + Math.min(25, (this.streak - 1) * 3);
@@ -664,6 +682,16 @@ export class FrogLadderGame {
         if (!fly) return;
         this.activeFly = null;
         this.fliesEscaped += 1;
+        if (this.bellyFill > 0) {
+            this.bellyFill = Math.max(0, this.bellyFill - 1);
+            this.floatingTexts.push({
+                x: (this.ladderLeftX + this.ladderRightX) / 2,
+                y: this.frogY - 38,
+                text: '📉 abgenommen!',
+                color: '#fca5a5',
+                life: 1.05
+            });
+        }
         this.streak = 0;
         this.sadUntilMs = now + 650;
         this.nextFlyAtMs = now + 750;
@@ -890,17 +918,18 @@ export class FrogLadderGame {
         const fx = (this.ladderLeftX + this.ladderRightX) / 2;
         const fy = this.frogY - 8;
         const chomp = now < this.chompUntilMs;
-        const tier = getFrogOutcomeTier(this.score, this.fliesCaught);
-        const fatRatio = Math.max(0, Math.min(1, this.fliesCaught / 18));
+        const totalSeen = this.fliesCaught + this.fliesEscaped;
+        const tier = getFrogOutcomeTier(this.fliesCaught, this.fliesEscaped);
+        const fatRatio = Math.max(0, Math.min(1, this.bellyFill / 12));
         const bodyRx = 16 + fatRatio * 28; // Dünn (16) -> rund & dick vollgefressen (44)
         const bodyRy = 23 + fatRatio * 7;
         const legRx = 9 + fatRatio * 7;
         const legRy = 5 + fatRatio * 4;
         const legOffsetX = Math.max(15, bodyRx * 0.72);
-        const isStarving = this.fliesCaught < 4;
-        const isStuffed = tier.key === 'gluecklich_fett';
-        const isSattOrMore = tier.key === 'satt' || isStuffed;
-        const shiverX = (this.fliesCaught === 0 && !this.tongueVisible) ? Math.sin(now * 0.04) * 1.4 : 0;
+        const isStarving = this.bellyFill < 3;
+        const isStuffed = this.bellyFill >= 9 && (totalSeen === 0 || tier.key === 'gluecklich_fett');
+        const isSattOrMore = this.bellyFill >= 5 || tier.key === 'satt' || isStuffed;
+        const shiverX = (this.bellyFill === 0 && !this.tongueVisible) ? Math.sin(now * 0.04) * 1.4 : 0;
 
         ctx.save();
         ctx.translate(fx + shiverX, fy);
@@ -1191,7 +1220,9 @@ export class FrogLadderGame {
         const centStr = (this.liveMidi !== null && (now - this.lastPitchMs) < 350)
             ? ` · ${this.midiToNoteName(this.liveMidi)} (${this.liveCents >= 0 ? '+' : ''}${this.liveCents}c)`
             : '';
-        const hudText = `🐸 Frosch-Leiter · ⏱ ${mins}:${secs} · ${instStr} · ${this.activeScale?.label || ''}${centStr} · Gefangen: ${this.fliesCaught} · Score: ${this.score}`;
+        const totalSeen = this.fliesCaught + this.fliesEscaped;
+        const quoteStr = totalSeen > 0 ? ` (${Math.round((this.fliesCaught / totalSeen) * 100)}%)` : '';
+        const hudText = `🐸 Frosch-Leiter · ⏱ ${mins}:${secs} · ${instStr} · ${this.activeScale?.label || ''}${centStr} · Gefangen: ${this.fliesCaught}/${totalSeen}${quoteStr} · Score: ${this.score}`;
 
         ctx.save();
         ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';

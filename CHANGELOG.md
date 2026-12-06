@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.36.0] – 2026-12-06
+### Neu & Verbessert
+- **Frosch-Leiter: Abnehmen bei Flucht, Fang-Quote & Hilfelinks (`frogLadderGame.js`, `index.html`, `uicontroller.js`, `app.js`):**
+  - **Gewichtsverlust beim Verpassen:** Entwischt eine Fliege, nimmt der Frosch direkt wieder ab (`bellyFill - 1` inkl. `📉 abgenommen!`-Hinweis).
+  - **Endbildschirm nach Fang-Quote:** Bewertet die Runde fair über das Verhältnis gefangener zu allen Fliegen: `0–20 %` *Verhungernder Frosch*, `21–40 %` *Hungriger Frosch*, `41–70 %` *Satter Frosch*, `71–100 %` *Glücklicher, fetter Frosch*.
+  - **Direkthilfe bei niedriger Quote (`≤ 40 %`):** Blendet konkrete Aktions-Buttons ein für **🎚 Stimmung prüfen**, **🎯 Auto-Gain / Tonerkennung**, **👩‍🏫 Lehrer fragen** und **💬 Feedback senden**.
+- **Individuelle Leersaiten-Kalibrierung pro Profil & Instrument (`profileStore.js`, `audioEngine.js`, `index.html`, `uicontroller.js`, `app.js`):**
+  - Beim Stimmen der leeren Saiten im Modus **🎚 Stimmgerät** erfasst die App Frequenz, Pegel-Balance (tiefe vs. hohe Saiten) und Oberton-Stabilität (`yinVal`) jedes Instruments.
+  - Die Kalibrierung wird getrennt nach **Nutzerprofil und Instrument** (`profile.instrumentCalibrations[instrument]`) gespeichert (ab 2 Saiten manuell bzw. automatisch nach allen Saiten) und passt `yinThreshold`, Bogenansatz-Toleranz (`onsetMaxDiff`), `lowShelf`-Bassanhebung und Rauschschwelle automatisch an, wenn man zwischen Profilen oder Instrumenten (z. B. Cello ↔ Gitarre) wechselt.
+
 ## [1.35.1] – 2026-12-06
 ### Neu & Verbessert
 - **Cartoon-Soundeffekte & Hunger-Wachstum für „🐸 Frosch-Leiter“ (`frogLadderAudio.js`, `frogLadderGame.js`):**

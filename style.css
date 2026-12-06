@@ -3611,7 +3611,8 @@ body.mode-froschleiter-active #appContainer {
 }
 
 #noteFlightThemePreview,
-#chordNinjaPreviewCanvas {
+#chordNinjaPreviewCanvas,
+#frogLadderPreviewCanvas {
     width: 100%;
     height: auto;
     max-height: 112px;
@@ -3622,8 +3623,18 @@ body.mode-froschleiter-active #appContainer {
     background: #060c1a;
 }
 
-#chordNinjaPreviewCanvas {
+#chordNinjaPreviewCanvas,
+#frogLadderPreviewCanvas {
     max-height: 124px;
+}
+
+#frogLadderResultCanvas {
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 12px;
+    display: block;
 }
 
 .chordninja-order-select {
@@ -3666,6 +3677,76 @@ body.mode-froschleiter-active #appContainer {
 
 .noteflight-footer-actions {
     justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+.tuner-calibration-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: rgba(18, 22, 29, 0.9);
+    border: 1px solid #2d333b;
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+
+.tuner-calib-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+}
+
+.tuner-calib-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.16);
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    color: #93c5fd;
+}
+
+.tuner-calib-badge.is-calibrated {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+}
+
+.tuner-calib-status {
+    color: #c9d1d9;
+}
+
+.tuner-calib-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.frogladder-help-box {
+    background: rgba(245, 158, 11, 0.10);
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.frogladder-help-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #fde68a;
+}
+
+.frogladder-help-links {
+    display: flex;
+    gap: 8px;
     flex-wrap: wrap;
 }
 

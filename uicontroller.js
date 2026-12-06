@@ -929,6 +929,12 @@ export class UIController {
         bindClick('btnFrogLadderRetry', () => this.cb.onStartFrogLadder?.());
         bindClick('btnFrogLadderChooseScale', () => this.cb.onQuitFrogLadderToMenu?.());
         bindClick('btnFrogLadderLeave', () => this.cb.onExitFrogLadderMode?.());
+        bindClick('btnFrogHelpTuner', () => this.cb.onFrogHelpAction?.('tuner'));
+        bindClick('btnFrogHelpAutoGain', () => this.cb.onFrogHelpAction?.('autogain'));
+        bindClick('btnFrogHelpTeacher', () => this.cb.onFrogHelpAction?.('teacher'));
+        bindClick('btnFrogHelpFeedback', () => this.cb.onFrogHelpAction?.('feedback'));
+        bindClick('btnSaveTunerCalibration', () => this.cb.onSaveTunerCalibration?.());
+        bindClick('btnResetTunerCalibration', () => this.cb.onResetTunerCalibration?.());
 
         const selectFlInst = document.getElementById('selectFrogLadderInstrument');
         if (selectFlInst) {
@@ -1765,6 +1771,7 @@ export class UIController {
         const melodyBar = document.getElementById('melodyBar');
         const melodyFeedbackBox = document.getElementById('melodyFeedbackBox');
         const tunerStringsPanel = document.getElementById('tunerStringsPanel');
+        const tunerCalibBar = document.getElementById('tunerCalibrationBar');
         const pitchCurvePanel = document.getElementById('pitchCurvePanel');
         const editorSheetWrapper = document.getElementById('editorSheetWrapper');
         const editorBar = document.getElementById('editorBar');
@@ -1795,6 +1802,7 @@ export class UIController {
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
+        if (tunerCalibBar) tunerCalibBar.classList.toggle('hidden', mode !== 'tuner');
         if (pitchCurvePanel) pitchCurvePanel.classList.toggle('hidden', mode !== 'position');
         if (editorSheetWrapper) editorSheetWrapper.classList.toggle('hidden', mode !== 'editor');
         if (editorBar) editorBar.classList.toggle('hidden', mode !== 'editor');
@@ -2606,20 +2614,59 @@ export class UIController {
         this.setModalOpen('frogLadderStartModal', true);
     }
 
-    showFrogLadderGameOver({ score = 0, fliesCaught = 0, fliesEscaped = 0, bestStreak = 0, scaleLabel = '', tier = null, renderResult = null } = {}) {
+    showFrogLadderGameOver({ score = 0, fliesCaught = 0, fliesEscaped = 0, totalFlies = 0, catchRatePct = 0, bestStreak = 0, scaleLabel = '', tier = null, renderResult = null } = {}) {
         this.setFrogLadderRunningUI(false);
         const titleEl = document.getElementById('frogLadderGameOverTitle');
         const statsEl = document.getElementById('frogLadderGameOverStats');
+        const helpBox = document.getElementById('frogLadderHelpBox');
         const resCanvas = document.getElementById('frogLadderResultCanvas');
         const t = tier || { key: 'hungrig', emoji: '🐸', title: 'Runde vorbei!', subtitle: '' };
+        const total = totalFlies || (fliesCaught + fliesEscaped);
+        const rate = Number.isFinite(catchRatePct) ? catchRatePct : (total > 0 ? Math.round((fliesCaught / total) * 100) : 0);
         if (titleEl) titleEl.textContent = `${t.emoji} ${t.title}`;
         if (statsEl) {
-            statsEl.textContent = `${t.subtitle} · Score: ${score} Punkte · ${fliesCaught} Fliegen gefangen (${fliesEscaped} entwischt) · Beste Serie: ${bestStreak} · Tonleiter: ${scaleLabel}.`;
+            statsEl.textContent = `${t.subtitle} · Fang-Quote: ${rate}% (${fliesCaught}/${total} Fliegen) · Score: ${score} Punkte · Beste Serie: ${bestStreak} · Tonleiter: ${scaleLabel}.`;
+        }
+        if (helpBox) {
+            const isLowRate = rate <= 40 || t.key === 'verhungernd' || t.key === 'hungrig';
+            helpBox.classList.toggle('hidden', !isLowRate);
         }
         if (resCanvas && typeof renderResult === 'function') {
             renderResult(resCanvas, t.key);
         }
         this.setModalOpen('frogLadderGameOverModal', true);
+    }
+
+    updateTunerCalibrationUI({ profileName = 'Profil', instrumentLabel = 'Cello', tunedCount = 0, totalStrings = 4, savedCal = null } = {}) {
+        const badge = document.getElementById('tunerCalibBadge');
+        const statusEl = document.getElementById('tunerCalibStatus');
+        const btnSave = document.getElementById('btnSaveTunerCalibration');
+        const btnReset = document.getElementById('btnResetTunerCalibration');
+
+        if (badge) {
+            badge.classList.toggle('is-calibrated', Boolean(savedCal));
+            badge.textContent = savedCal
+                ? `✅ ${profileName} · ${instrumentLabel} eingemessen`
+                : `🎯 ${profileName} · ${instrumentLabel}`;
+        }
+        if (statusEl) {
+            if (savedCal) {
+                const a4Txt = savedCal.estimatedA4Hz ? `~${String(savedCal.estimatedA4Hz).replace('.', ',')} Hz` : '–';
+                const yinTxt = savedCal.yinThreshold !== undefined ? String(savedCal.yinThreshold).replace('.', ',') : '0,28';
+                const boostTxt = savedCal.lowShelfBoostDelta > 0 ? ` · Bass +${String(savedCal.lowShelfBoostDelta).replace('.', ',')} dB` : '';
+                statusEl.textContent = `Aktiv (${savedCal.stringsCount} Saiten · A4 ${a4Txt} · YIN ${yinTxt}${boostTxt}). Neue Messung (${tunedCount}/${totalStrings}) jederzeit speicherbar.`;
+            } else if (tunedCount >= 2) {
+                statusEl.textContent = `${tunedCount}/${totalStrings} leere Saiten erfasst – jetzt als individuelle Instrumenten-Kalibrierung speicherbar!`;
+            } else {
+                statusEl.textContent = `Stimme mindestens 2 leere Saiten sauber (${tunedCount}/${totalStrings}), um Erkennung & Bass-Balance individuell für ${instrumentLabel} zu speichern.`;
+            }
+        }
+        if (btnSave) {
+            btnSave.disabled = tunedCount < 2;
+        }
+        if (btnReset) {
+            btnReset.classList.toggle('hidden', !savedCal);
+        }
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {
@@ -3084,10 +3131,10 @@ export class UIController {
         }
     }
 
-    openSendTeacherModal({ studentName, songName, score, stars, avgAbsCents, noteCount, hasAudio, appVersion }) {
+    openSendTeacherModal({ studentName, songName, score, stars, avgAbsCents, noteCount, hasAudio, appVersion, defaultNote = '' }) {
         const box = document.getElementById('sendTeacherSummary');
         const noteInput = document.getElementById('inputSendTeacherNote');
-        if (noteInput) noteInput.value = '';
+        if (noteInput) noteInput.value = defaultNote || '';
         if (box) {
             box.replaceChildren();
             const addLine = (txt) => {

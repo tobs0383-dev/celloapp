@@ -190,6 +190,9 @@ export class ProfileStore {
         const prof = this.state.profiles[this.state.activeProfileId];
         if (!prof.role) prof.role = 'student';
         if (!Array.isArray(prof.curriculum)) prof.curriculum = new Array();
+        if (!prof.instrumentCalibrations || typeof prof.instrumentCalibrations !== 'object') {
+            prof.instrumentCalibrations = {};
+        }
         return prof;
     }
 
@@ -198,6 +201,9 @@ export class ProfileStore {
             .map(p => {
                 if (!p.role) p.role = 'student';
                 if (!Array.isArray(p.curriculum)) p.curriculum = new Array();
+                if (!p.instrumentCalibrations || typeof p.instrumentCalibrations !== 'object') {
+                    p.instrumentCalibrations = {};
+                }
                 return p;
             })
             .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -233,12 +239,53 @@ export class ProfileStore {
             updatedAt: Date.now(),
             tutorialsSeen: {},
             curriculum: new Array(),
+            instrumentCalibrations: {},
             songStats: isFirstProfile ? this.migrateLegacySongStats() : {}
         };
         this.state.profiles[id] = profile;
         this.state.activeProfileId = id;
         this.saveState();
         return profile;
+    }
+
+    normalizeInstrumentKey(inst = 'cello') {
+        const clean = String(inst || 'cello').trim().toLowerCase();
+        return clean || 'cello';
+    }
+
+    getInstrumentCalibration(instrument = 'cello', profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
+        if (!prof || !prof.instrumentCalibrations) return null;
+        const key = this.normalizeInstrumentKey(instrument);
+        return prof.instrumentCalibrations[key] || null;
+    }
+
+    setInstrumentCalibration(instrument = 'cello', calData = {}, profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
+        if (!prof) return null;
+        if (!prof.instrumentCalibrations || typeof prof.instrumentCalibrations !== 'object') {
+            prof.instrumentCalibrations = {};
+        }
+        const key = this.normalizeInstrumentKey(instrument);
+        const saved = {
+            ...calData,
+            instrument: key,
+            calibratedAt: Number(calData.calibratedAt) || Date.now()
+        };
+        prof.instrumentCalibrations[key] = saved;
+        prof.updatedAt = Date.now();
+        this.saveState();
+        return saved;
+    }
+
+    clearInstrumentCalibration(instrument = 'cello', profileId = null) {
+        const prof = profileId ? this.state.profiles[profileId] : this.getActiveProfile();
+        if (!prof || !prof.instrumentCalibrations) return false;
+        const key = this.normalizeInstrumentKey(instrument);
+        delete prof.instrumentCalibrations[key];
+        prof.updatedAt = Date.now();
+        this.saveState();
+        return true;
     }
 
     setActiveProfileRole(role) {

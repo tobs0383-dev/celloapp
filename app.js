@@ -143,6 +143,7 @@ class CelloApp {
         this.melodyNoteHelpTriggered = false;
         this.tunerTunedStrings = {};
         this.tunerStringTelemetry = {};
+        this.openStringMonitor = this.createEmptyOpenStringMonitor();
         this.vibratoSmoothing = false;
         this.profileStore = new ProfileStore();
         this.pitchCurve = new PitchHistoryCanvas(document.getElementById('pitchCurveCanvas'));
@@ -373,13 +374,24 @@ class CelloApp {
             onChangeAudioMidiSetting: (key, val) => this.updateAudioMidiSetting(key, val),
             onOpenModeTutorial: () => this.openTutorialForMode(this.mode),
             onFinishTutorial: (markSeen) => this.closeTutorialModal(markSeen),
+            onTutorialGoTuner: () => {
+                this.closeTutorialModal(true, { checkWhatsNew: false });
+                if (this.playedInstrument !== 'piano') {
+                    this.setMode('tuner');
+                }
+            },
+            onGoToTunerFromRetune: () => this.goToTunerFromRetune(),
             onClearPitchCurve: () => {
                 this.pitchCurve.clear();
                 this.pitchCurve.draw((m) => this.midiHandler.midiToNoteName(m));
             },
             onResetTutorials: () => {
                 this.profileStore.resetTutorials();
-                this.openTutorialForMode(this.mode);
+                if (this.isTunableInstrument()) {
+                    this.openTutorialForMode('tuning_intro');
+                } else {
+                    this.openTutorialForMode(this.mode);
+                }
             },
             onOpenSendToTeacher: () => this.openSendToTeacherModal(),
             onExportTeacherSubmission: (preferShare, note) => this.exportTeacherSubmission(preferShare, note),
@@ -431,7 +443,8 @@ class CelloApp {
             },
             onGameOver: (stats) => {
                 if (this.noteFlightAudio) this.noteFlightAudio.stop();
-                this.ui.showNoteFlightGameOver(stats);
+                const retuneWarning = this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+                this.ui.showNoteFlightGameOver({ ...stats, retuneWarning });
             }
         });
 
@@ -446,7 +459,8 @@ class CelloApp {
                 if (this.beepEnabled) this.audioEngine.playSuccessBeep();
             },
             onGameOver: (stats) => {
-                this.ui.showChordNinjaGameOver(stats);
+                const retuneWarning = this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+                this.ui.showChordNinjaGameOver({ ...stats, retuneWarning });
             }
         });
 
@@ -457,8 +471,10 @@ class CelloApp {
         this.frogLadderGame = new FrogLadderGame(document.getElementById('frogLadderCanvas'), {
             midiToNoteName: (m) => this.midiHandler.midiToNoteName(m),
             onGameOver: (stats) => {
+                const retuneWarning = this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
                 this.ui.showFrogLadderGameOver({
                     ...stats,
+                    retuneWarning,
                     renderResult: (canvas, key) => this.frogLadderGame.renderResultFrog(canvas, key)
                 });
             }
@@ -678,6 +694,9 @@ class CelloApp {
         const clean = this.profileStore.setPlayedInstrument(instrument);
         await this.selectDefaultExerciseForInstrument(clean, { preserveMode: true });
         this.applyInstrumentSetup(clean, { skipRoute: false });
+        if (!this.awaitingInitialDeviceChoice && this.profileStore.hasActiveProfile()) {
+            this.maybeShowTutorialForMode(this.mode);
+        }
     }
 
     getEffectiveDefaultGain(instrument = this.playedInstrument) {
@@ -1005,6 +1024,8 @@ class CelloApp {
         this.syncToleranceContext();
         this.tunerTunedStrings = {};
         this.tunerStringTelemetry = {};
+        this.resetOpenStringMonitor();
+        this.ui.setRetuneReminderBanner(false);
         this.ui.renderTunerStrings(instrument, this.audioEngine.referenceA4);
         this.applySavedInstrumentCalibration(instrument);
         this.melodyViewMode = instrument;
@@ -1129,9 +1150,13 @@ class CelloApp {
     }
 
     maybeShowTutorialForMode(mode) {
-        if (mode === 'notenflug' || mode === 'akkordninja' || mode === 'froschleiter') return;
         if (this.awaitingInitialDeviceChoice) return;
         if (!this.profileStore.hasActiveProfile()) return;
+        if (this.isTunableInstrument() && !this.profileStore.isTutorialSeen('tuning_intro', this.deviceMode)) {
+            this.openTutorialForMode('tuning_intro');
+            return;
+        }
+        if (mode === 'notenflug' || mode === 'akkordninja' || mode === 'froschleiter') return;
         if (!this.profileStore.isTutorialSeen(mode, this.deviceMode)) {
             this.openTutorialForMode(mode);
         }
@@ -1145,16 +1170,24 @@ class CelloApp {
         this.ui.renderTutorialModal({
             tutorial,
             examples,
+            showTunerButton: mode === 'tuning_intro' && this.isTunableInstrument(),
             onSelectExample: (ex) => this.runTutorialExample(ex)
         });
     }
 
     closeTutorialModal(markSeen = true, { checkWhatsNew = true } = {}) {
         this.ui.setModalOpen('tutorialModal', false);
-        if (markSeen && this.pendingTutorialMode) {
-            this.profileStore.markTutorialSeen(this.pendingTutorialMode, this.deviceMode);
+        const finishedMode = this.pendingTutorialMode;
+        if (markSeen && finishedMode) {
+            this.profileStore.markTutorialSeen(finishedMode, this.deviceMode);
         }
         this.pendingTutorialMode = null;
+        if (finishedMode === 'tuning_intro' && markSeen && checkWhatsNew && this.mode !== 'tuner') {
+            this.maybeShowTutorialForMode(this.mode);
+            if (!document.getElementById('tutorialModal')?.classList.contains('hidden')) {
+                return;
+            }
+        }
         if (checkWhatsNew) this.maybeShowWhatsNew();
     }
 
@@ -1731,6 +1764,7 @@ class CelloApp {
             this.ui.setAudioButtonState(false);
             this.syncWakeLock();
             this.ui.resetDisplay();
+            this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
             this.updateBeginnerGuide();
             this.renderVisuals();
         }
@@ -2225,6 +2259,7 @@ class CelloApp {
         } else {
             if (this.mode === 'position') {
                 this.liveHistory.finalizeActive(this.metronome.getCurrentTime(), nowMs);
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
             }
             this.metronome.stop();
             this.ui.setMetronomeButtonState(false);
@@ -2248,6 +2283,7 @@ class CelloApp {
         if (statusText !== null) {
             this.ui.setRecordState(false, statusText);
         }
+        this.evaluateOpenStringTuningPrompt({ showBanner: this.mode !== 'tuner', resetAfter: true });
         this.renderVisuals();
     }
 
@@ -2462,6 +2498,11 @@ class CelloApp {
 
     async loadManifestEntry(entry, { preserveMode = true } = {}) {
         this.stopAllPlayback();
+        if (this.mode === 'position' && this.currentExerciseKey) {
+            this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+        } else {
+            this.resetOpenStringMonitor();
+        }
         const parsed = await this.midiHandler.loadMidiFromUrl(entry.path);
         this.currentExerciseMeta = entry;
         this.currentExerciseKey = entry.path || entry.name || '';
@@ -2957,6 +2998,7 @@ class CelloApp {
         this.syncMelodyTrainerControls();
         this.syncEarModeUI();
         this.updateEngineContext();
+        this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
     }
 
     buildMelodyEvaluationMap() {
@@ -2975,19 +3017,32 @@ class CelloApp {
     }
 
     setMode(newMode) {
+        const leavingMode = this.mode;
+        if (leavingMode === 'position' && newMode !== 'tuner' && newMode !== 'position') {
+            this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+        }
         if ((newMode === 'notenflug' || newMode === 'akkordninja' || newMode === 'froschleiter') && this.mode !== 'notenflug' && this.mode !== 'akkordninja' && this.mode !== 'froschleiter') {
             this.previousModeBeforeGame = this.mode || 'position';
         }
         if (newMode !== 'notenflug' && this.noteFlightGame) {
+            if (this.noteFlightGame.running && newMode !== 'tuner') {
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+            }
             this.noteFlightGame.stopLoop();
         }
         if (newMode !== 'notenflug' && this.noteFlightAudio) {
             this.noteFlightAudio.stop();
         }
         if (newMode !== 'akkordninja' && this.chordNinjaGame) {
+            if (this.chordNinjaGame.running && newMode !== 'tuner') {
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+            }
             this.chordNinjaGame.stopLoop();
         }
         if (newMode !== 'froschleiter' && this.frogLadderGame) {
+            if (this.frogLadderGame.running && newMode !== 'tuner') {
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+            }
             this.frogLadderGame.stopLoop();
         }
         if (newMode !== 'record' && (this.isCountingIn || this.countInDelayTimer)) {
@@ -3019,6 +3074,8 @@ class CelloApp {
         if (newMode === 'tuner') {
             this.tunerTunedStrings = {};
             this.tunerStringTelemetry = {};
+            this.resetOpenStringMonitor();
+            this.ui.setRetuneReminderBanner(false);
             this.ui.updateTunerStringsPanel({
                 refFreq: this.audioEngine.referenceA4,
                 tunedMap: this.tunerTunedStrings
@@ -3072,6 +3129,9 @@ class CelloApp {
     openNoteFlightStartPopup() {
         if (this.noteFlightAudio) this.noteFlightAudio.stop();
         if (this.noteFlightGame) {
+            if (this.noteFlightGame.running) {
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+            }
             this.noteFlightGame.stopLoop();
             const title = this.currentExerciseMeta?.name || 'C-Dur';
             this.noteFlightGame.loadSong(this.currentMelodyNoteObjects, title);
@@ -3126,6 +3186,8 @@ class CelloApp {
             songNotes: this.currentMelodyNoteObjects,
             songTitle: title
         });
+        this.resetOpenStringMonitor();
+        this.ui.setRetuneReminderBanner(false);
     }
 
     exitNoteFlightMode() {
@@ -3165,6 +3227,9 @@ class CelloApp {
 
     openChordNinjaStartPopup() {
         if (this.chordNinjaGame) {
+            if (this.chordNinjaGame.running) {
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+            }
             this.chordNinjaGame.stopLoop();
             this.chordNinjaGame.configure({
                 setId: this.chordNinjaSetId,
@@ -3203,6 +3268,8 @@ class CelloApp {
             speedId: this.chordNinjaSpeed,
             orderMode: this.chordNinjaOrder
         });
+        this.resetOpenStringMonitor();
+        this.ui.setRetuneReminderBanner(false);
     }
 
     exitChordNinjaMode() {
@@ -3310,6 +3377,9 @@ class CelloApp {
 
     openFrogLadderStartPopup() {
         if (this.frogLadderGame) {
+            if (this.frogLadderGame.running) {
+                this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
+            }
             this.frogLadderGame.stopLoop();
             this.frogLadderInstrument = this.playedInstrument === 'guitar' ? 'guitar' : 'cello';
             this.frogLadderGame.configure({
@@ -3351,6 +3421,8 @@ class CelloApp {
             difficultyId: this.frogLadderDifficulty,
             scaleMode: this.frogLadderScaleMode
         });
+        this.resetOpenStringMonitor();
+        this.ui.setRetuneReminderBanner(false);
     }
 
     exitFrogLadderMode() {
@@ -4100,6 +4172,7 @@ class CelloApp {
             this.ui.setMetronomeButtonState(false);
         }
         this.updateEditorSelectionUI();
+        this.evaluateOpenStringTuningPrompt({ showBanner: this.mode !== 'tuner', resetAfter: true });
         this.renderVisuals();
     }
 
@@ -4385,8 +4458,134 @@ class CelloApp {
         this.updateBeginnerGuide();
     }
 
+    isTunableInstrument(instrument = this.playedInstrument) {
+        return instrument === 'cello' || instrument === 'guitar';
+    }
+
+    getOpenStringDefsForInstrument(instrument = this.playedInstrument) {
+        if (instrument === 'guitar') {
+            return Array.of(
+                { midi: 40, label: 'E2' },
+                { midi: 45, label: 'A2' },
+                { midi: 50, label: 'D3' },
+                { midi: 55, label: 'G3' },
+                { midi: 59, label: 'H3' },
+                { midi: 64, label: 'e4' }
+            );
+        }
+        if (instrument === 'cello') {
+            return Array.of(
+                { midi: 36, label: 'C2' },
+                { midi: 43, label: 'G2' },
+                { midi: 50, label: 'D3' },
+                { midi: 57, label: 'A3' }
+            );
+        }
+        return new Array();
+    }
+
+    createEmptyOpenStringMonitor() {
+        return { totalFrames: 0, offPitchFrames: 0, flatFrames: 0, sharpFrames: 0, byMidi: {} };
+    }
+
+    resetOpenStringMonitor() {
+        this.openStringMonitor = this.createEmptyOpenStringMonitor();
+    }
+
+    recordOpenStringSample(result) {
+        if (!result || result.midi === undefined || result.midi === null) return;
+        if (!this.isTunableInstrument()) return;
+        if (this.mode === 'tuner' || this.mode === 'audiomidi' || this.mode === 'progress' || this.mode === 'teacher') return;
+        if (typeof result.yinVal === 'number' && result.yinVal > 0.24) return;
+        const cents = Number(result.cents);
+        if (!Number.isFinite(cents) || Math.abs(cents) > 45) return;
+
+        const defs = this.getOpenStringDefsForInstrument(this.playedInstrument);
+        const def = defs.find(s => s.midi === result.midi);
+        if (!def) return;
+
+        if (!this.openStringMonitor) this.openStringMonitor = this.createEmptyOpenStringMonitor();
+        const mon = this.openStringMonitor;
+        if (!mon.byMidi[def.midi]) {
+            mon.byMidi[def.midi] = { label: def.label, frames: 0, offFrames: 0, flatFrames: 0, sharpFrames: 0, sumCents: 0 };
+        }
+        const entry = mon.byMidi[def.midi];
+        mon.totalFrames += 1;
+        entry.frames += 1;
+        entry.sumCents += cents;
+
+        if (Math.abs(cents) >= 15) {
+            mon.offPitchFrames += 1;
+            entry.offFrames += 1;
+            if (cents < 0) {
+                mon.flatFrames += 1;
+                entry.flatFrames += 1;
+            } else {
+                mon.sharpFrames += 1;
+                entry.sharpFrames += 1;
+            }
+        }
+    }
+
+    buildOpenStringTuningWarning() {
+        if (!this.isTunableInstrument()) return null;
+        const mon = this.openStringMonitor;
+        if (!mon || mon.totalFrames < 10 || mon.offPitchFrames < 6) return null;
+
+        const offRatio = mon.offPitchFrames / mon.totalFrames;
+        const affectedStrings = Object.values(mon.byMidi)
+            .filter(s => s.frames >= 5 && (s.offFrames / s.frames) >= 0.45 && Math.abs(s.sumCents / s.frames) >= 12)
+            .sort((a, b) => b.offFrames - a.offFrames);
+
+        if (offRatio < 0.45 && affectedStrings.length === 0) return null;
+
+        let dirText = 'verstimmt';
+        if (mon.flatFrames > mon.sharpFrames * 1.4) dirText = 'zu tief';
+        else if (mon.sharpFrames > mon.flatFrames * 1.4) dirText = 'zu hoch';
+
+        const detailParts = affectedStrings.slice(0, 3).map(s => {
+            const avg = Math.round(s.sumCents / s.frames);
+            const sign = avg > 0 ? '+' : '';
+            return `${s.label} (${sign}${avg} Cent)`;
+        });
+        const detailSuffix = detailParts.length > 0 ? ` (${detailParts.join(', ')})` : '';
+        return {
+            dirText,
+            message: `Leersaiten wurden häufig ${dirText} erkannt${detailSuffix} – kurzes Nachstimmen verbessert Erkennung & Fingergefühl.`
+        };
+    }
+
+    evaluateOpenStringTuningPrompt({ showBanner = true, resetAfter = true } = {}) {
+        if (!this.isTunableInstrument() || this.mode === 'tuner') {
+            if (resetAfter) this.resetOpenStringMonitor();
+            return null;
+        }
+        const warning = this.buildOpenStringTuningWarning();
+        if (warning && showBanner) {
+            this.ui.setRetuneReminderBanner(true, warning.message);
+        }
+        if (resetAfter) {
+            this.resetOpenStringMonitor();
+        }
+        return warning ? warning.message : null;
+    }
+
+    goToTunerFromRetune() {
+        this.ui.setModalOpen('noteFlightGameOverModal', false);
+        this.ui.setModalOpen('chordNinjaGameOverModal', false);
+        this.ui.setModalOpen('frogLadderGameOverModal', false);
+        this.ui.setRetuneReminderBanner(false);
+        this.resetOpenStringMonitor();
+        if (this.isTunableInstrument()) {
+            this.setMode('tuner');
+        }
+    }
+
     handlePitchResult(result) {
         const nowMs = performance.now();
+        if (result) {
+            this.recordOpenStringSample(result);
+        }
         if (this.mode === 'notenflug') {
             if (this.noteFlightGame) this.noteFlightGame.onPitchSample(result);
             return;

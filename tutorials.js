@@ -136,12 +136,26 @@ const SVG_BY_MODE = {
         <text x="340" y="45" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="700">👏 Treffer = Heilung</text>
         <text x="340" y="66" text-anchor="middle" fill="#93c5fd" font-size="10">Lauf 1: ±40 Cent</text>
         <text x="340" y="84" text-anchor="middle" fill="#fca5a5" font-size="10">4× Crash = Game Over</text>
+    </svg>`,
+    tuning_intro: `<svg viewBox="0 0 420 120" class="tutorial-svg" aria-hidden="true">
+        <rect x="6" y="6" width="408" height="108" rx="12" fill="#121417" stroke="#2d333b"/>
+        <rect x="18" y="18" width="178" height="84" rx="10" fill="#1e2229" stroke="#ef4444" stroke-width="1.8"/>
+        <text x="107" y="38" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="800">⚠️ Verstimmt</text>
+        <text x="107" y="57" text-anchor="middle" fill="#f0f2f5" font-size="10">Tonerkennung unruhig</text>
+        <text x="107" y="74" text-anchor="middle" fill="#fca5a5" font-size="10">✗ Falsche Griff-Positionen</text>
+        <text x="107" y="91" text-anchor="middle" fill="#8b949e" font-size="9">Ohr &amp; Hand gewöhnen sich falsch</text>
+        <text x="208" y="65" text-anchor="middle" fill="#3b82f6" font-size="18" font-weight="800">→</text>
+        <rect x="220" y="18" width="182" height="84" rx="10" fill="#1e2229" stroke="#10b981" stroke-width="2"/>
+        <text x="311" y="38" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="800">✅ Sorgfältig gestimmt</text>
+        <text x="311" y="57" text-anchor="middle" fill="#f0f2f5" font-size="10">Klare Tonerkennung &amp; Griffe</text>
+        <text x="311" y="74" text-anchor="middle" fill="#93c5fd" font-size="10">🎯 App passt sich automatisch</text>
+        <text x="311" y="91" text-anchor="middle" fill="#8b949e" font-size="9">ans Instrument &amp; Profil an</text>
     </svg>`
 };
 
 export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop', playedInstrument = 'cello') {
     const tut = resolveTutorial(mode, role, deviceMode, playedInstrument);
-    if (deviceMode === 'mobile' && !Array.of('tuner', 'position', 'melody').includes(mode)) {
+    if (deviceMode === 'mobile' && !Array.of('tuner', 'position', 'melody', 'tuning_intro').includes(mode)) {
         return {
             title: tut.title,
             subtitle: `📱 Hinweis: Dieser Modus ist für größere Displays (iPad / PC) optimiert – du kannst ihn aber auch auf dem Handy voll nutzen. (${tut.subtitle})`,
@@ -153,6 +167,20 @@ export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop
 }
 
 function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedInstrument = 'cello') {
+    if (mode === 'tuning_intro') {
+        const isGuitar = playedInstrument === 'guitar';
+        const stringDesc = isGuitar ? '6 Gitarren-Saiten (E–A–D–G–H–e)' : '4 Cello-Saiten (C–G–D–A)';
+        return {
+            title: '🎚 Stimmen ist wichtig',
+            subtitle: 'Warum kurzes, sorgfältiges Stimmen vor dem Spielen gleich dreifach hilft:',
+            svg: SVG_BY_MODE.tuning_intro,
+            steps: [
+                '<strong>Genauere Tonerkennung:</strong> Bei einem schlecht gestimmten Instrument funktioniert die Erkennung schlechter – Töne werden unruhiger erkannt und springen schneller.',
+                '<strong>Noch wichtiger – saubere Fingerpositionen:</strong> Wenn Leersaiten nicht stimmen, lernst du automatisch <strong>falsche Griff- und Fingerpositionen</strong>, weil du unbewusst nachkorrigierst.',
+                `<strong>App passt sich deinem Instrument an:</strong> Während du alle ${stringDesc} stimmst, kalibriert sich die App automatisch auf genau dein Instrument. Bitte stimme deshalb besonders <strong>sorgfältig</strong> – bei Bedarf direkt über <strong>🎚 Jetzt direkt stimmen</strong>.`
+            ]
+        };
+    }
     if (deviceMode === 'mobile') {
         if (mode === 'tuner') {
             const isGuitar = playedInstrument === 'guitar';
@@ -501,6 +529,9 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
 }
 
 export function pickTutorialExamples(mode, manifest = new Array()) {
+    if (mode === 'tuning_intro') {
+        return new Array();
+    }
     if (mode === 'tuner') {
         return Array.of(
             { type: 'tone', midi: 57, label: '🔊 A-Saite (A3)', badge: 'Leersaite' },

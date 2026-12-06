@@ -566,10 +566,12 @@ export class UIController {
         const closeTutorial = () => this.cb.onFinishTutorial(true);
         const btnCloseTutorial = document.getElementById('btnCloseTutorial');
         const btnTutorialDone = document.getElementById('btnTutorialDone');
+        const btnTutorialGoTuner = document.getElementById('btnTutorialGoTuner');
         const btnTutorialLater = document.getElementById('btnTutorialReplayLater');
         const tutorialModal = document.getElementById('tutorialModal');
         if (btnCloseTutorial) btnCloseTutorial.addEventListener('click', () => this.cb.onFinishTutorial(false));
         if (btnTutorialLater) btnTutorialLater.addEventListener('click', () => this.cb.onFinishTutorial(false));
+        if (btnTutorialGoTuner) btnTutorialGoTuner.addEventListener('click', () => this.cb.onTutorialGoTuner?.());
         if (btnTutorialDone) btnTutorialDone.addEventListener('click', closeTutorial);
         if (tutorialModal) {
             tutorialModal.addEventListener('click', (e) => {
@@ -935,6 +937,11 @@ export class UIController {
         bindClick('btnFrogHelpFeedback', () => this.cb.onFrogHelpAction?.('feedback'));
         bindClick('btnSaveTunerCalibration', () => this.cb.onSaveTunerCalibration?.());
         bindClick('btnResetTunerCalibration', () => this.cb.onResetTunerCalibration?.());
+        bindClick('btnRetuneBannerGo', () => this.cb.onGoToTunerFromRetune?.());
+        bindClick('btnRetuneBannerDismiss', () => this.setRetuneReminderBanner(false));
+        bindClick('btnNoteFlightRetune', () => this.cb.onGoToTunerFromRetune?.());
+        bindClick('btnChordNinjaRetune', () => this.cb.onGoToTunerFromRetune?.());
+        bindClick('btnFrogLadderRetune', () => this.cb.onGoToTunerFromRetune?.());
 
         const selectFlInst = document.getElementById('selectFrogLadderInstrument');
         if (selectFlInst) {
@@ -2514,12 +2521,13 @@ export class UIController {
         this.setModalOpen('noteFlightStartModal', true);
     }
 
-    showNoteFlightGameOver({ score = 0, runNumber = 1, bestRun = 1, passedTotal = 0, toleranceCents = 40 } = {}) {
+    showNoteFlightGameOver({ score = 0, runNumber = 1, bestRun = 1, passedTotal = 0, toleranceCents = 40, retuneWarning = null } = {}) {
         this.setNoteFlightRunningUI(false);
         const stats = document.getElementById('noteFlightGameOverStats');
         if (stats) {
             stats.textContent = `Erreichter Score: ${score} Punkte · ${passedTotal} Tore gemeistert · Lauf ${runNumber} (Toleranz ±${toleranceCents} Cent, Best-Lauf: ${bestRun}).`;
         }
+        this.setInlineRetuneHint('noteFlightRetuneHint', 'noteFlightRetuneText', retuneWarning);
         this.setModalOpen('noteFlightGameOverModal', true);
     }
 
@@ -2556,12 +2564,13 @@ export class UIController {
         this.setModalOpen('chordNinjaStartModal', true);
     }
 
-    showChordNinjaGameOver({ score = 0, chordsCleared = 0, bestCombo = 0, waveNumber = 1 } = {}) {
+    showChordNinjaGameOver({ score = 0, chordsCleared = 0, bestCombo = 0, waveNumber = 1, retuneWarning = null } = {}) {
         this.setChordNinjaRunningUI(false);
         const stats = document.getElementById('chordNinjaGameOverStats');
         if (stats) {
             stats.textContent = `Erreichter Score: ${score} Punkte · ${chordsCleared} Akkorde gemeistert · Welle ${waveNumber} (Beste Combo: x${bestCombo}).`;
         }
+        this.setInlineRetuneHint('chordNinjaRetuneHint', 'chordNinjaRetuneText', retuneWarning);
         this.setModalOpen('chordNinjaGameOverModal', true);
     }
 
@@ -2614,7 +2623,7 @@ export class UIController {
         this.setModalOpen('frogLadderStartModal', true);
     }
 
-    showFrogLadderGameOver({ score = 0, fliesCaught = 0, fliesEscaped = 0, totalFlies = 0, catchRatePct = 0, bestStreak = 0, scaleLabel = '', tier = null, renderResult = null } = {}) {
+    showFrogLadderGameOver({ score = 0, fliesCaught = 0, fliesEscaped = 0, totalFlies = 0, catchRatePct = 0, bestStreak = 0, scaleLabel = '', tier = null, renderResult = null, retuneWarning = null } = {}) {
         this.setFrogLadderRunningUI(false);
         const titleEl = document.getElementById('frogLadderGameOverTitle');
         const statsEl = document.getElementById('frogLadderGameOverStats');
@@ -2627,6 +2636,7 @@ export class UIController {
         if (statsEl) {
             statsEl.textContent = `${t.subtitle} · Fang-Quote: ${rate}% (${fliesCaught}/${total} Fliegen) · Score: ${score} Punkte · Beste Serie: ${bestStreak} · Tonleiter: ${scaleLabel}.`;
         }
+        this.setInlineRetuneHint('frogLadderRetuneHint', 'frogLadderRetuneText', retuneWarning);
         if (helpBox) {
             const isLowRate = rate <= 40 || t.key === 'verhungernd' || t.key === 'hungrig';
             helpBox.classList.toggle('hidden', !isLowRate);
@@ -2635,6 +2645,23 @@ export class UIController {
             renderResult(resCanvas, t.key);
         }
         this.setModalOpen('frogLadderGameOverModal', true);
+    }
+
+    setInlineRetuneHint(boxId, textId, message = null) {
+        const box = document.getElementById(boxId);
+        const txt = document.getElementById(textId);
+        if (!box) return;
+        const show = Boolean(message);
+        box.classList.toggle('hidden', !show);
+        if (txt) txt.textContent = message || '';
+    }
+
+    setRetuneReminderBanner(visible, text = '') {
+        const banner = document.getElementById('retuneReminderBanner');
+        const txt = document.getElementById('retuneReminderBannerText');
+        if (!banner) return;
+        banner.classList.toggle('hidden', !visible);
+        if (txt && text) txt.textContent = text;
     }
 
     updateTunerCalibrationUI({ profileName = 'Profil', instrumentLabel = 'Cello', tunedCount = 0, totalStrings = 4, savedCal = null } = {}) {
@@ -2727,7 +2754,7 @@ export class UIController {
         });
     }
 
-    renderTutorialModal({ tutorial, examples = new Array(), onSelectExample = null }) {
+    renderTutorialModal({ tutorial, examples = new Array(), onSelectExample = null, showTunerButton = false } = {}) {
         if (!tutorial) return;
         const titleEl = document.getElementById('tutorialModalTitle');
         const subEl = document.getElementById('tutorialSubtitle');
@@ -2735,10 +2762,12 @@ export class UIController {
         const stepsEl = document.getElementById('tutorialStepsList');
         const exBox = document.getElementById('tutorialExamplesBox');
         const exList = document.getElementById('tutorialExamplesList');
+        const btnGoTuner = document.getElementById('btnTutorialGoTuner');
 
         if (titleEl) titleEl.textContent = tutorial.title;
         if (subEl) subEl.textContent = tutorial.subtitle || '';
         if (svgEl) svgEl.innerHTML = tutorial.svg || '';
+        if (btnGoTuner) btnGoTuner.classList.toggle('hidden', !showTunerButton);
         if (stepsEl) {
             stepsEl.replaceChildren();
             (tutorial.steps || new Array()).forEach(stepHtml => {

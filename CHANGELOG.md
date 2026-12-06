@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.37.0] – 2026-12-06
+### Neu & Verbessert
+- **Erststart-Tutorial „🎚 Stimmen ist wichtig“ (`tutorials.js`, `index.html`, `uicontroller.js`, `app.js`):**
+  - Erklärt direkt beim ersten Start (für stimmbare Saiteninstrumente wie Cello & Gitarre), warum ein schlecht gestimmtes Instrument die Tonerkennung verschlechtert und – noch wichtiger – **falsche Fingerpositionen** antrainiert.
+  - Weist kompakt darauf hin, dass sich die App während des Stimmens automatisch auf das jeweilige Instrument kalibriert, und bittet um sorgfältiges Stimmen (inkl. Direkt-Button **🎚 Jetzt direkt stimmen**).
+- **Automatischer Nachstimm-Hinweis bei verstimmten Leersaiten (`app.js`, `uicontroller.js`, `index.html`, `style.css`):**
+  - Erkennt im Hintergrund in allen Übungs-, Aufnahme-, Editor- und Spiel-Modi (Melodie, Intonation, Aufnahme, Editor, Noten-Flug, Akkord-Ninja, Frosch-Leiter), wenn Leersaiten (`C2/G2/D3/A3` bzw. `E2–e4`) häufig zu tief oder zu hoch gespielt werden.
+  - Zeigt nach Beenden der jeweiligen Übung, Runde oder Aufnahme einen dezenten Hinweis inkl. betroffener Saiten-Abweichung und **🎚 Jetzt stimmen**-Sprungbutton.
+  - Bleibt für Instrumente mit fester Stimmung/Intonation (z. B. **🎹 Klavier / Keyboard**) konsequent deaktiviert.
+
 ## [1.36.0] – 2026-12-06
 ### Neu & Verbessert
 - **Frosch-Leiter: Abnehmen bei Flucht, Fang-Quote & Hilfelinks (`frogLadderGame.js`, `index.html`, `uicontroller.js`, `app.js`):**

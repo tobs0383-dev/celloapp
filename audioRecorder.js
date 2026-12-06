@@ -114,7 +114,7 @@ export class RollingAudioBuffer {
         this.muteGain.connect(audioCtx.destination);
     }
 
-    detach() {
+    detach({ freeMemory = false } = {}) {
         if (this.processor && this.inputNode) {
             try { this.inputNode.disconnect(this.processor); } catch (_) {}
         }
@@ -128,13 +128,23 @@ export class RollingAudioBuffer {
             this.muteGain = null;
         }
         this.inputNode = null;
+        if (freeMemory || this.filledSamples === 0) {
+            this.ring = null;
+            this.writeIdx = 0;
+            this.filledSamples = 0;
+            this.notifiedReady = false;
+        }
     }
 
-    clear() {
+    clear({ freeMemory = true } = {}) {
         this.writeIdx = 0;
         this.filledSamples = 0;
         this.notifiedReady = false;
-        if (this.ring) this.ring.fill(0);
+        if (freeMemory) {
+            this.ring = null;
+        } else if (this.ring) {
+            this.ring.fill(0);
+        }
         if (this.onHasAudio) this.onHasAudio(false);
     }
 

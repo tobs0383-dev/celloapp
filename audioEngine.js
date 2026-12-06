@@ -54,6 +54,8 @@ export class CelloAudioEngine {
         this.toneCtx = null;
         this.lastDetectRunMs = 0;
         this.detectIntervalMs = 32; // ~30 Hz verhindert Hauptthread-Überlastung auf 60/120-Hz-Displays
+        this.isProcessingPaused = false;
+        this.detectRafId = null;
     }
 
     setReferenceFrequency(freq) {
@@ -704,14 +706,56 @@ export class CelloAudioEngine {
         lowpass.connect(this.analyser);
 
         this.isRunning = true;
+        this.isProcessingPaused = false;
         this.lastDetectedFreq = 0;
         this.lastYinVal = 1;
         this.buffer = new Float32Array(this.analyser.fftSize);
-        this.detectLoop();
+        this.scheduleDetectLoop(true);
     }
+
+    scheduleDetectLoop(immediate = false) {
+        if (!this.isRunning || this.isProcessingPaused) return;
+        if (this.detectRafId !== null) {
+            cancelAnimationFrame(this.detectRafId);
+            this.detectRafId = null;
+        }
+        if (immediate) {
+            this.detectLoop();
+        } else {
+            this.detectRafId = requestAnimationFrame(() => {
+                this.detectRafId = null;
+                this.detectLoop();
+            });
+        }
+    }
+
+    setProcessingPaused(paused) {
+        const next = Boolean(paused);
+        if (this.isProcessingPaused === next) return;
+        this.isProcessingPaused = next;
+        if (next) {
+            if (this.detectRafId !== null) {
+                cancelAnimationFrame(this.detectRafId);
+                this.detectRafId = null;
+            }
+            this.pitchHistory = new Array();
+            this.lastDetectedFreq = 0;
+            this.lastYinVal = 1;
+            if (this.onLevelUpdate) this.onLevelUpdate(0);
+        } else if (this.isRunning) {
+            this.lastDetectRunMs = 0;
+            this.scheduleDetectLoop(false);
+        }
+    }
+
     stop() {
         this.stopGradualReferenceTone();
         this.isRunning = false;
+        this.isProcessingPaused = false;
+        if (this.detectRafId !== null) {
+            cancelAnimationFrame(this.detectRafId);
+            this.detectRafId = null;
+        }
         this.inputMerger = null;
         this.highpassFilter = null;
         this.lowShelfFilter = null;
@@ -756,10 +800,10 @@ export class CelloAudioEngine {
     }
 
     detectLoop() {
-        if (!this.isRunning) return;
+        if (!this.isRunning || this.isProcessingPaused) return;
         const now = performance.now();
         if ((now - this.lastDetectRunMs) < this.detectIntervalMs) {
-            requestAnimationFrame(() => this.detectLoop());
+            this.scheduleDetectLoop(false);
             return;
         }
         this.lastDetectRunMs = now;
@@ -815,8 +859,8 @@ export class CelloAudioEngine {
             console.warn('Audio detectLoop Fehler:', err);
         }
 
-        if (this.isRunning) {
-            requestAnimationFrame(() => this.detectLoop());
+        if (this.isRunning && !this.isProcessingPaused) {
+            this.scheduleDetectLoop(false);
         }
     }
 

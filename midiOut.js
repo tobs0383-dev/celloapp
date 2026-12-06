@@ -283,6 +283,16 @@ export class MidiOutputEngine {
         return this.audioCtx;
     }
 
+    releaseAudio(sharedCtx = null) {
+        this.panic();
+        if (this.audioCtx && this.audioCtx !== sharedCtx) {
+            if (this.audioCtx.state !== 'closed') {
+                this.audioCtx.close().catch(() => {});
+            }
+        }
+        this.audioCtx = null;
+    }
+
     midiToFreq(midi) {
         return this.referenceA4 * Math.pow(2, (midi - 69) / 12);
     }

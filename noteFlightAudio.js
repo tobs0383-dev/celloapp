@@ -277,6 +277,18 @@ export class NoteFlightAudioEngine {
         }
     }
 
+    release() {
+        this.stop();
+        this.noiseBuffer = null;
+        this.masterGain = null;
+        if (this.audioCtx) {
+            if (this.audioCtx.state !== 'closed') {
+                this.audioCtx.close().catch(() => {});
+            }
+            this.audioCtx = null;
+        }
+    }
+
     scheduler() {
         if (!this.isRunning || !this.audioCtx) return;
         const ahead = 0.14;

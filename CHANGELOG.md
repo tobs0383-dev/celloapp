@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.38.0] – 2026-12-06
+### Performance & Ressourcen-Management
+- **Sichtbarkeits-Gating beim Rendern (`app.js`):** `renderVisuals()` überspringt in ausgeblendeten Ansichten (`tuner`, `progress`, `teacher`, `audiomidi`, Spiele sowie unsichtbares Griffbrett im `editor` und in der späten Melodie-Gehör-Challenge) unnötige Griffbrett-Neuzeichnungen.
+- **Bedarfsgerechte Mikrofon-/Ringpuffer-Nutzung (`app.js`, `audioEngine.js`, `audioRecorder.js`):**
+  - `RollingAudioBuffer` (`ScriptProcessorNode` + `Float32Array`) wird nur noch in Aufnahme-/Übungsmodi (`position`, `melody`, `record`, `editor`) eingehängt und beim Wechsel in andere Modi abgekoppelt (leere Puffer direkt freigegeben).
+  - Die 30-Hz-YIN-Tonerkennung pausiert in reinen Verwaltungsansichten (`progress`, `teacher`) per `audioEngine.setProcessingPaused(true)` und läuft beim Verlassen sofort ohne erneute Mikrofon-Abfrage weiter.
+- **Saubere `AudioContext`-Freigabe (`noteFlightAudio.js`, `frogLadderAudio.js`, `midiOut.js`, `metronome.js`, `app.js`):** Eigene Spiel-/Synth-Kontexte und Rauschpuffer werden beim Verlassen von `notenflug`, `froschleiter` und `audiomidi` sauber geschlossen bzw. im Metronom nach Stopp pausiert.
+- **Lazy-Refresh für Fortschritt & Lehrer-Dashboard (`app.js`):** `progressPanel` und `teacherPanel` werden nicht mehr nach jedem Melodie-Durchlauf im Hintergrund neu aufgebaut, sondern nur noch wenn der jeweilige Modus sichtbar ist.
+
 ## [1.37.1] – 2026-12-06
 ### Korrektur
 - **Erststart-Tutorial „🎚 Stimmen ist wichtig“ (`tutorials.js`):** Formulierung im dritten Schritt instrumentenneutral angepasst („Während du dein Instrument stimmst …“ statt Nennung einzelner Saitensätze).

@@ -29,6 +29,15 @@ export class FrogSoundEngine {
         }
     }
 
+    release() {
+        if (this.audioCtx) {
+            if (this.audioCtx.state !== 'closed') {
+                this.audioCtx.close().catch(() => {});
+            }
+            this.audioCtx = null;
+        }
+    }
+
     pickVariation(key, count = 3) {
         const prev = this.lastVariant[key];
         let idx = Math.floor(Math.random() * count);

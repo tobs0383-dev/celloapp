@@ -231,8 +231,10 @@ export class Metronome {
 
         if (existingAudioCtx && existingAudioCtx.state !== 'closed') {
             this.audioCtx = existingAudioCtx;
+            this.ownsAudioCtx = false;
         } else if (!this.audioCtx || this.audioCtx.state === 'closed') {
             this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            this.ownsAudioCtx = true;
         }
 
         if (this.audioCtx.state === 'suspended') {
@@ -258,6 +260,9 @@ export class Metronome {
         this.currentSubStep = 0;
         if (this.onBeatCallback) {
             this.onBeatCallback(-1);
+        }
+        if (this.ownsAudioCtx && this.audioCtx && this.audioCtx.state === 'running') {
+            this.audioCtx.suspend().catch(() => {});
         }
     }
 

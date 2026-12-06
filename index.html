@@ -38,6 +38,7 @@
                     <button type="button" class="win-menu-action" data-mode-item="record" role="menuitemradio" aria-checked="false">⏺ Aufnahme</button>
                     <button type="button" class="win-menu-action" data-mode-item="editor" role="menuitemradio" aria-checked="false">✏️ Editor</button>
                     <button type="button" class="win-menu-action" data-mode-item="audiomidi" role="menuitemradio" aria-checked="false">🎛 Audio → MIDI</button>
+                    <button type="button" class="win-menu-action" data-mode-item="notenflug" role="menuitemradio" aria-checked="false">🎮 Noten-Flug</button>
                 </div>
             </div>
 
@@ -721,11 +722,16 @@
                 <div id="teacherStudentsList" class="teacher-students-list"></div>
             </div>
         </section>
+
+        <section class="noteflight-stage hidden" id="noteFlightStage" aria-label="Spielmodus Noten-Flug">
+            <canvas id="noteFlightCanvas" width="1280" height="720"></canvas>
+            <button type="button" id="btnNoteFlightQuit" class="btn-noteflight-quit" title="Zurück zur Songauswahl">⏹ Beenden</button>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.26.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.29.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -888,7 +894,7 @@
                     <h3>First Steps – In 4 Schritten loslegen</h3>
                     <ol class="help-list">
                         <li><strong>Mikrofon starten:</strong> Tippe oben links auf <strong>🎤 Mikrofon starten</strong> und erlaube dem Browser den Mikrofonzugriff. Der grüne Pegelbalken daneben zeigt sofort, ob Ton ankommt.</li>
-                        <li><strong>Übung oder Modus wählen:</strong> Wähle rechts in der Symbolleiste deine Lage (oder dein Lied) und wechsele oben im Menü <strong>🎯 Modus</strong> zwischen <strong>Intonation</strong>, <strong>Stimmgerät</strong>, <strong>Melodie</strong>, <strong>⏺ Aufnahme</strong>, <strong>✏️ Editor</strong> und <strong>🎛 Audio → MIDI</strong>.</li>
+                        <li><strong>Übung oder Modus wählen:</strong> Wähle rechts in der Symbolleiste deine Lage (oder dein Lied) und wechsele oben im Menü <strong>🎯 Modus</strong> zwischen <strong>Intonation</strong>, <strong>Stimmgerät</strong>, <strong>Melodie</strong>, <strong>⏺ Aufnahme</strong>, <strong>✏️ Editor</strong>, <strong>🎛 Audio → MIDI</strong> und dem Tonhöhen-Spiel <strong>🎮 Noten-Flug</strong>.</li>
                         <li><strong>Intonation ablesen:</strong> Die große Anzeige zeigt den erkannten Ton und die Abweichung in Cent. <strong>◀</strong> = zu hoch (tiefer greifen), <strong>▶</strong> = zu tief (höher greifen), <strong>Grün</strong> = sauber (±12 Cent).</li>
                         <li><strong>Gespieltes anhören:</strong> Mit <strong>🔊 Anhören</strong> neben dem Pegelbalken kannst du jederzeit die zuletzt gepufferten bis zu 30 Sekunden vom Mikrofon abhören.</li>
                     </ol>
@@ -1324,6 +1330,56 @@
                     <button type="button" id="btnSaveImportedToProgress" class="btn-secondary">✅ In Schüler-Fortschritt speichern</button>
                     <button type="button" id="btnImportToEditor" class="btn-primary">✏️ Mit Pitch-Farben in Editor öffnen</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="noteFlightStartModal" role="dialog" aria-modal="true" aria-labelledby="noteFlightStartTitle">
+        <div class="modal-card noteflight-modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="noteFlightStartTitle">🎮 Noten-Flug · Spielstart</h2>
+                    <p class="tutorial-subtitle">Steuere deine geflügelte Note per Tonhöhe durch die Lücken des Publikums.</p>
+                </div>
+                <button type="button" id="btnNoteFlightBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
+            </div>
+
+            <div class="tutorial-illustration-box" id="noteFlightTutorialSvg"></div>
+
+            <ol class="tutorial-steps-list">
+                <li><strong>Tonhöhe steuert Höhe:</strong> Spiele sauber den Zielton in der Lücke zwischen <strong>Säule (unten)</strong> und <strong>Schaukel (oben)</strong> (oder ziehe die Note zum Testen direkt per <strong>👆 Touch / Maus</strong>).</li>
+                <li><strong>Toleranz &amp; Heilung:</strong> Du startest mit bequemen <strong>±40 Cent</strong> (Lauf 1) – pro Durchlauf wird es enger. Jedes saubere Tor <strong>heilt um 1 Stufe</strong> und lässt das Publikum applaudieren!</li>
+                <li><strong>4 Treffer-System:</strong> Treffer ärgern das Publikum und geben erst <strong>🩹 1. Pflaster</strong> → <strong>🩹 2. Pflaster</strong> → <strong>🤕 Verband</strong> → beim <strong>4. Treffer 💥 Absturz (Game Over)</strong>.</li>
+            </ol>
+
+            <div class="setting-item">
+                <label for="selectNoteFlightExercise">🎵 Song / Übung für die Tore wählen</label>
+                <select id="selectNoteFlightExercise"></select>
+            </div>
+
+            <div class="noteflight-mic-row">
+                <span id="noteFlightBackingBadge" class="menu-mode-tag">🎼 C-Dur Begleitung · 100 BPM</span>
+                <span id="noteFlightMicStatus" class="feedback-audio-status">🎤 Mikrofon wird beim Start aktiviert</span>
+            </div>
+
+            <div class="tutorial-footer noteflight-footer-actions">
+                <button type="button" id="btnNoteFlightBack" class="btn-secondary">← Zurück zum vorherigen Modus</button>
+                <button type="button" id="btnNoteFlightTestTouch" class="btn-secondary" title="Ohne Mikrofon starten und direkt per Touch/Maus steuern">👆 Touch/Maus testen</button>
+                <button type="button" id="btnNoteFlightStart" class="btn-primary">🎤 Mikrofon starten &amp; Losfliegen</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="noteFlightGameOverModal" role="dialog" aria-modal="true" aria-labelledby="noteFlightGameOverTitle">
+        <div class="modal-card noteflight-modal-card">
+            <div class="modal-header">
+                <h2 id="noteFlightGameOverTitle">💥 Absturz! · Game Over</h2>
+            </div>
+            <p class="profile-intro-text" id="noteFlightGameOverStats">Das Publikum war leider beleidigt – versuche es gleich noch einmal!</p>
+            <div class="tutorial-footer noteflight-footer-actions">
+                <button type="button" id="btnNoteFlightLeave" class="btn-secondary">← Modus verlassen</button>
+                <button type="button" id="btnNoteFlightChooseSong" class="btn-secondary">🎵 Song wählen</button>
+                <button type="button" id="btnNoteFlightRetry" class="btn-primary">🔄 Nochmal fliegen</button>
             </div>
         </div>
     </div>

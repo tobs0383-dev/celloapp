@@ -2,6 +2,41 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.29.0] – 2026-12-06
+### Verbessert
+- **5-Punkte-Upgrade der Tonerkennung (`audioEngine.js`):**
+  - **Confidence-Prüfung & Anstrich-Filter:** Verwirft kratzige oder verrauschte Bogen-/Zupfansätze beim Erstansatz (`diff > 0.18`, E-Cello `> 0.14`) statt sie in den Median aufzunehmen.
+  - **Sofortiger Reset bei Tonwechseln (> 70 Cent):** Verhindert „Verschmieren“ zwischen zwei aufeinanderfolgenden Tönen bei Tonleitern, Melodien und *Noten-Flug*.
+  - **Oktavsprung-Schutz & Hysterese:** Stabilisiert gehaltene Töne (`±8 %`-Tau-Hysterese) und erkennt schwache Grundwellen unter dominanten Obertönen (`2×tau`-Prüfung).
+  - **Sub-Sample-Feinauflösung (`sampleStep = 1`):** Verfeinert den Bereich um `bestTau ± 3` nach der Grobsuche vollständig samplegenau vor der parabolischen Interpolation.
+  - **Tiefton-Anhebung für kleine Mikrofone:** Sanfter `lowshelf`-Filter (+4,5 dB um 135 Hz für akustisches Cello, +2,5 dB für Gitarre, flat für E-Cello/Klavier) stärkt C2/G2 auf iPad & Handy.
+
+## [1.28.1] – 2026-12-06
+### Verbessert
+- **Klatsch-Erkennung in „🎮 Noten-Flug“ deaktiviert (`app.js`):**
+  - `isClapSuppressed()` pausiert die Klatsch- & Klopferkennung automatisch im gesamten `notenflug`-Modus, sodass perkussive Geräusche oder Begleitmusik kein versehentliches Metronom/Tap-Tempo auslösen.
+
+## [1.28.0] – 2026-12-06
+### Neu
+- **Passende Hintergrundmusik & Tempo-Drumloops für „🎮 Noten-Flug“ (`noteFlightAudio.js`, `app.js`, `uicontroller.js`, `index.html`):**
+  - **Eigene Hintergrundmusik für alle 11 Tonleitern:** *C-Dur*, *G-Dur*, *D-Dur*, *F-Dur*, *A-Dur*, *G-Moll*, *A-Moll*, *C-Moll (harmonisch)*, *D-Moll (harmonisch)*, *A-Moll Blues* und *Chromatisch (C2–D4)* erhalten jeweils eine zur Tonart und zum Charakter passende Bass-, Akkord- und Arpeggio-Begleitung bei 100 BPM.
+  - **Tempo- & Genre-Drumloops für alle übrigen Songs:** Alle Melodien, Pop-, Rock-, Techno-, Filmmusik-, Klassik-, Meme-, Game-Musik-, Lagen- und Arpeggio-Übungen erhalten automatisch einen zum BPM-Tempo und Genre passenden Drumloop.
+  - Startet sauber beim Losfliegen und stoppt automatisch bei **⏹ Beenden**, **Game Over** oder Moduswechsel; das Start-Popup zeigt vorab die aktive Begleitung (`#noteFlightBackingBadge`).
+
+## [1.27.1] – 2026-12-06
+### Verbessert
+- **Touch- & Maus-Teststeuerung in „🎮 Noten-Flug“ (`noteFlightGame.js`, `style.css`, `index.html`, `app.js`, `uicontroller.js`):**
+  - Die geflügelte Note lässt sich während des Spiels jederzeit direkt per **Touch-Ziehen oder gedrückter Maus** auf der Spielfläche auf die gewünschte Höhe steuern (exaktes `object-fit: contain`-Koordinatenmapping für Hoch- und Querformat).
+  - Im Start-Popup steht zusätzlich **👆 Touch/Maus testen** bereit, um den Spielmodus auch ohne Mikrofon sofort ausprobieren zu können.
+
+## [1.27.0] – 2026-12-06
+### Neu
+- **Spielmodus „🎮 Noten-Flug“ (`noteFlightGame.js`, `index.html`, `style.css`, `app.js`, `uicontroller.js`, `tutorials.js`):**
+  - Neuer Vollbild-Lernspielmodus unter **🎯 Modus → 🎮 Noten-Flug** im Comic-Cutout-Stil: Die geflügelte Note wird über deine Live-Tonhöhe durch Tor-Lücken des gewählten Songs gesteuert (unten antike Säulen, oben Holzschaukeln).
+  - **Sauberer Start & Fokus-Ansicht:** Start-Popup mit kurzem Tutorial, Songauswahl, Mikrofon-Start und „← Zurück zum vorherigen Modus“; im Spiel selbst bleibt außer der kompakten Canvas-HUD nur **⏹ Beenden** unten links (führt zurück zur Songauswahl).
+  - **Dynamische `±40 Cent`-Lücke & 4-Treffer-System:** Startet in Lauf 1 mit `±40 Cent` Durchflug-Toleranz und verengt sich mit jedem abgeschlossenen Durchlauf (`±40c → ±32c → ±25c → ±18c → ±12c`).
+  - **Publikums-Reaktion, Heilung & Schaden:** Erfolgreiche Tordurchflüge heilen um 1 Stufe und lassen das jeweilige Publikum applaudieren; Kollisionen sorgen für beleidigte Zuschauer, Crash-Effekt und **1. Pflaster → 2. Pflaster → Verband → Absturz & Game Over**.
+
 ## [1.26.1] – 2026-12-06
 ### Verbessert
 - **Breite Browser-Kompatibilität (Chrome, Edge, Safari macOS/iOS, Firefox & Android):**

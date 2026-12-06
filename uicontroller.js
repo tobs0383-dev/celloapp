@@ -785,6 +785,25 @@ export class UIController {
             radio.addEventListener('change', () => this.syncChoiceCards());
         });
         this.syncChoiceCards();
+
+        bindClick('btnNoteFlightStart', () => this.cb.onStartNoteFlight?.({ useMic: true }));
+        bindClick('btnNoteFlightTestTouch', () => this.cb.onStartNoteFlight?.({ useMic: false }));
+        bindClick('btnNoteFlightBack', () => this.cb.onExitNoteFlightMode?.());
+        bindClick('btnNoteFlightBackTop', () => this.cb.onExitNoteFlightMode?.());
+        bindClick('btnNoteFlightQuit', () => this.cb.onQuitNoteFlightToMenu?.());
+        bindClick('btnNoteFlightRetry', () => this.cb.onStartNoteFlight?.());
+        bindClick('btnNoteFlightChooseSong', () => this.cb.onQuitNoteFlightToMenu?.());
+        bindClick('btnNoteFlightLeave', () => this.cb.onExitNoteFlightMode?.());
+
+        const selectNfEx = document.getElementById('selectNoteFlightExercise');
+        if (selectNfEx) {
+            selectNfEx.addEventListener('change', (e) => {
+                const idx = Number(e.target.value);
+                const mainSel = document.getElementById('selectExercise');
+                if (mainSel) mainSel.value = String(idx);
+                this.cb.onSelectExercise?.(idx);
+            });
+        }
     }
 
     syncChoiceCards() {
@@ -1450,6 +1469,7 @@ export class UIController {
 
         fillSelect(document.getElementById('selectExercise'), false);
         fillSelect(document.getElementById('selectEditorLoad'), true);
+        fillSelect(document.getElementById('selectNoteFlightExercise'), false);
     }
 
     updateModeLayout(mode) {
@@ -1466,7 +1486,9 @@ export class UIController {
         const audioMidiPanel = document.getElementById('audioMidiPanel');
         const teacherPanel = document.getElementById('teacherPanel');
         const editorTracksPanel = document.getElementById('editorTracksPanel');
+        const noteFlightStage = document.getElementById('noteFlightStage');
         document.body.classList.toggle('mode-editor-active', mode === 'editor');
+        document.body.classList.toggle('mode-notenflug-active', mode === 'notenflug');
         this.syncActiveModeMenuUI(mode);
         if (appContainer) {
             appContainer.classList.toggle('mode-position', mode === 'position');
@@ -1477,6 +1499,7 @@ export class UIController {
             appContainer.classList.toggle('mode-progress', mode === 'progress');
             appContainer.classList.toggle('mode-audiomidi', mode === 'audiomidi');
             appContainer.classList.toggle('mode-teacher', mode === 'teacher');
+            appContainer.classList.toggle('mode-notenflug', mode === 'notenflug');
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
@@ -1487,6 +1510,11 @@ export class UIController {
         if (progressPanel) progressPanel.classList.toggle('hidden', mode !== 'progress');
         if (audioMidiPanel) audioMidiPanel.classList.toggle('hidden', mode !== 'audiomidi');
         if (teacherPanel) teacherPanel.classList.toggle('hidden', mode !== 'teacher');
+        if (noteFlightStage) noteFlightStage.classList.toggle('hidden', mode !== 'notenflug');
+        if (mode !== 'notenflug') {
+            this.setModalOpen('noteFlightStartModal', false);
+            this.setModalOpen('noteFlightGameOverModal', false);
+        }
         if (mode !== 'melody') this.setEarModeUI(false);
 
         if (mode === 'melody') {
@@ -1523,6 +1551,7 @@ export class UIController {
         document.body.classList.toggle('mode-audiomidi-active', mode === 'audiomidi');
         document.body.classList.toggle('mode-progress-active', mode === 'progress');
         document.body.classList.toggle('mode-teacher-active', mode === 'teacher');
+        document.body.classList.toggle('mode-notenflug-active', mode === 'notenflug');
 
         const sel = document.getElementById('selectDeviceMode');
         if (sel) sel.value = isMobile ? 'mobile' : 'desktop';
@@ -2071,6 +2100,7 @@ export class UIController {
             record: '⏺ Aufnahme',
             editor: '✏️ Editor',
             audiomidi: '🎛 Audio → MIDI',
+            notenflug: '🎮 Noten-Flug',
             progress: '📊 Fortschrittsübersicht',
             teacher: '👩‍🏫 Lehrer-Bereich'
         };
@@ -2118,6 +2148,56 @@ export class UIController {
             const badge = ProfileStore.roleBadge(role);
             userHdr.textContent = `${badge} ${profileName} (${ProfileStore.roleLabel(role)})`;
         }
+    }
+
+    setNoteFlightRunningUI(isFlying) {
+        const quitBtn = document.getElementById('btnNoteFlightQuit');
+        if (quitBtn) quitBtn.classList.toggle('hidden', !isFlying);
+    }
+
+    setNoteFlightBackingLabel(text = '') {
+        const el = document.getElementById('noteFlightBackingBadge');
+        if (el && text) el.textContent = text;
+    }
+
+    openNoteFlightStartPopup({ isMicRunning = false, selectedIndex = 0, tutorialSvg = '', backingLabel = '' } = {}) {
+        this.setNoteFlightRunningUI(false);
+        this.setModalOpen('noteFlightGameOverModal', false);
+
+        const svgBox = document.getElementById('noteFlightTutorialSvg');
+        if (svgBox && tutorialSvg) svgBox.innerHTML = tutorialSvg;
+
+        const nfSel = document.getElementById('selectNoteFlightExercise');
+        if (nfSel && selectedIndex >= 0) nfSel.value = String(selectedIndex);
+
+        if (backingLabel) this.setNoteFlightBackingLabel(backingLabel);
+
+        const micStatus = document.getElementById('noteFlightMicStatus');
+        const startBtn = document.getElementById('btnNoteFlightStart');
+        const touchTestBtn = document.getElementById('btnNoteFlightTestTouch');
+        if (micStatus) {
+            micStatus.textContent = isMicRunning
+                ? '✅ Mikrofon ist aktiv (du kannst jederzeit zusätzlich per Touch/Maus steuern)'
+                : '🎤 Mikrofon wird beim Start aktiviert – oder direkt per Touch/Maus testen';
+        }
+        if (startBtn) {
+            startBtn.textContent = isMicRunning
+                ? '🚀 Jetzt losfliegen!'
+                : '🎤 Mikrofon starten & Losfliegen';
+        }
+        if (touchTestBtn) {
+            touchTestBtn.classList.toggle('hidden', Boolean(isMicRunning));
+        }
+        this.setModalOpen('noteFlightStartModal', true);
+    }
+
+    showNoteFlightGameOver({ score = 0, runNumber = 1, bestRun = 1, passedTotal = 0, toleranceCents = 40 } = {}) {
+        this.setNoteFlightRunningUI(false);
+        const stats = document.getElementById('noteFlightGameOverStats');
+        if (stats) {
+            stats.textContent = `Erreichter Score: ${score} Punkte · ${passedTotal} Tore gemeistert · Lauf ${runNumber} (Toleranz ±${toleranceCents} Cent, Best-Lauf: ${bestRun}).`;
+        }
+        this.setModalOpen('noteFlightGameOverModal', true);
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {

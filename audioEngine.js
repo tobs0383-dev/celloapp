@@ -186,8 +186,10 @@ export class CelloAudioEngine {
 
         this.referenceA4 = 442;
         this.instrumentType = 'cello';
+        this.inputProfile = 'acoustic';
         this.subharmonicTolerance = 2.5;
         this.highpassFilter = null;
+        this.lowShelfFilter = null;
         this.lowpassFilter = null;
         this.yinDiffBuffer = new Float32Array(2049);
         this.allowedMidiNotes = new Array();
@@ -204,6 +206,8 @@ export class CelloAudioEngine {
 
         this.pitchHistory = new Array();
         this.historySize = 4;
+        this.lastDetectedFreq = 0;
+        this.lastYinVal = 1;
         this.allowOctaveMatch = false;
         this.vibratoSmoothing = false;
         this.lastDisplayMidi = null;
@@ -328,8 +332,37 @@ export class CelloAudioEngine {
         this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
     }
 
+    getPreFilterSettings() {
+        const hpFreq = this.instrumentType === 'guitar' ? 65 : 45;
+        const lpFreq = this.instrumentType === 'piano'
+            ? 3200
+            : (this.instrumentType === 'guitar' ? 2200 : 1350);
+        const shelfFreq = this.instrumentType === 'guitar' ? 140 : 135;
+        const shelfGain = (this.inputProfile === 'ecello' || this.instrumentType === 'piano')
+            ? 0
+            : (this.instrumentType === 'guitar' ? 2.5 : 4.5);
+        return { hpFreq, lpFreq, shelfFreq, shelfGain };
+    }
+
+    syncPreFilterChain() {
+        if (!this.audioCtx || this.audioCtx.state === 'closed') return;
+        const { hpFreq, lpFreq, shelfFreq, shelfGain } = this.getPreFilterSettings();
+        const now = this.audioCtx.currentTime;
+        if (this.highpassFilter) {
+            this.highpassFilter.frequency.setValueAtTime(hpFreq, now);
+        }
+        if (this.lowShelfFilter) {
+            this.lowShelfFilter.frequency.setValueAtTime(shelfFreq, now);
+            this.lowShelfFilter.gain.setValueAtTime(shelfGain, now);
+        }
+        if (this.lowpassFilter) {
+            this.lowpassFilter.frequency.setValueAtTime(lpFreq, now);
+        }
+    }
+
     setInputProfile(profile) {
-        if (profile === 'ecello') {
+        this.inputProfile = profile === 'ecello' ? 'ecello' : 'acoustic';
+        if (this.inputProfile === 'ecello') {
             this.baseRmsThreshold = 0.010;  // Filtert Kabel-/Bogen-Nebengeräusche sauber aus
             this.yinThreshold = 0.22;  // Strenge Tonreinheit für direktes Line-Signal
         } else {
@@ -338,39 +371,30 @@ export class CelloAudioEngine {
             this.yinThreshold = 0.28;
         }
         this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
+        this.syncPreFilterChain();
     }
 
     setInstrumentType(instrument = 'cello') {
         this.instrumentType = instrument;
-        let hpFreq = 45;
-        let lpFreq = 1350;
         if (instrument === 'guitar') {
-            hpFreq = 65;
-            lpFreq = 2200;
             this.detectIntervalMs = 18; // ~55 Hz für schnelle Zupf-Ansprache
             this.yinThreshold = 0.30;
             this.historySize = 2;
             this.subharmonicTolerance = 2.2;
         } else if (instrument === 'piano') {
-            hpFreq = 45;
-            lpFreq = 3200;
             this.detectIntervalMs = 18; // ~55 Hz für schnelle Tasten-Ansprache
             this.yinThreshold = 0.29;
             this.historySize = 2;
             this.subharmonicTolerance = 2.0;
         } else {
             this.detectIntervalMs = 32; // ~31 Hz für ruhige Intonations-Analyse
-            this.yinThreshold = 0.28;
+            this.yinThreshold = this.inputProfile === 'ecello' ? 0.22 : 0.28;
             this.historySize = 4;
             this.subharmonicTolerance = 2.5;
         }
-        if (this.highpassFilter && this.audioCtx) {
-            this.highpassFilter.frequency.setValueAtTime(hpFreq, this.audioCtx.currentTime);
-        }
-        if (this.lowpassFilter && this.audioCtx) {
-            this.lowpassFilter.frequency.setValueAtTime(lpFreq, this.audioCtx.currentTime);
-        }
+        this.syncPreFilterChain();
         this.pitchHistory = new Array();
+        this.lastDetectedFreq = 0;
     }
 
     setStabilityLevel(level) {
@@ -627,14 +651,20 @@ export class CelloAudioEngine {
         this.gainNode = this.audioCtx.createGain();
         this.gainNode.gain.value = this.micGain;
 
-        // Bandpass-Filter dynamisch ans gewählte Instrument anpassen
-        const hpFreq = this.instrumentType === 'guitar' ? 65 : 45;
-        const lpFreq = this.instrumentType === 'piano' ? 3200 : (this.instrumentType === 'guitar' ? 2200 : 1350);
+        // Bandpass- & Tiefton-Filter dynamisch ans gewählte Instrument/Mikro-Profil anpassen
+        const { hpFreq, lpFreq, shelfFreq, shelfGain } = this.getPreFilterSettings();
 
         const highpass = this.audioCtx.createBiquadFilter();
         highpass.type = 'highpass';
         highpass.frequency.value = hpFreq;
         this.highpassFilter = highpass;
+
+        // Sanfter Low-Shelf-Boost hebt schwache C2/G2-Grundwellen kleiner iPad-/Handy-Mikros an
+        const lowShelf = this.audioCtx.createBiquadFilter();
+        lowShelf.type = 'lowshelf';
+        lowShelf.frequency.value = shelfFreq;
+        lowShelf.gain.value = shelfGain;
+        this.lowShelfFilter = lowShelf;
 
         const lowpass = this.audioCtx.createBiquadFilter();
         lowpass.type = 'lowpass';
@@ -654,10 +684,13 @@ export class CelloAudioEngine {
         merger.connect(this.gainNode);
         this.gainNode.connect(this.onsetAnalyser);
         this.gainNode.connect(highpass);
-        highpass.connect(lowpass);
+        highpass.connect(lowShelf);
+        lowShelf.connect(lowpass);
         lowpass.connect(this.analyser);
 
         this.isRunning = true;
+        this.lastDetectedFreq = 0;
+        this.lastYinVal = 1;
         this.buffer = new Float32Array(this.analyser.fftSize);
         this.onsetBuffer = new Float32Array(this.onsetAnalyser.fftSize);
         this.detectLoop();
@@ -668,7 +701,10 @@ export class CelloAudioEngine {
         this.inputMerger = null;
         this.onsetAnalyser = null;
         this.highpassFilter = null;
+        this.lowShelfFilter = null;
         this.lowpassFilter = null;
+        this.lastDetectedFreq = 0;
+        this.lastYinVal = 1;
         if (this.mediaStream) {
             this.mediaStream.getTracks().forEach(t => t.stop());
             this.mediaStream = null;
@@ -750,6 +786,14 @@ export class CelloAudioEngine {
             const freq = this.analyzePitch(this.buffer, this.audioCtx.sampleRate);
 
             if (freq > 0) {
+                // Bei sauberem Tonwechsel (> 70 Cent) Puffer direkt leeren, damit Läufe nicht verschmieren
+                if (this.pitchHistory.length > 0 && this.lastYinVal <= 0.18) {
+                    const prevMed = this.getMedian(this.pitchHistory);
+                    const jumpCents = Math.abs(1200 * Math.log2(freq / prevMed));
+                    if (jumpCents > 70) {
+                        this.pitchHistory = new Array();
+                    }
+                }
                 this.pitchHistory.push(freq);
                 if (this.pitchHistory.length > this.historySize) {
                     this.pitchHistory.shift();
@@ -758,14 +802,18 @@ export class CelloAudioEngine {
                 const result = this.evaluateIntonation(smoothedFreq);
                 if (Math.abs(result.cents) > this.maxCentDeviation) {
                     this.pitchHistory = new Array();
+                    this.lastDetectedFreq = 0;
                     this.onPitchDetected(null);
                 } else {
+                    this.lastDetectedFreq = smoothedFreq;
                     this.onPitchDetected(result);
                 }
             } else {
                 this.pitchHistory = new Array();
                 this.displayCentBuffer = new Array();
                 this.lastDisplayMidi = null;
+                this.lastDetectedFreq = 0;
+                this.lastYinVal = 1;
                 this.onPitchDetected(null);
             }
         } catch (err) {
@@ -867,22 +915,87 @@ export class CelloAudioEngine {
         if (dips.length === 0) return -1;
 
         // Erstes Minimum wählen, das annähernd so tief ist wie das globale Minimum
-        // (verhindert Oktavsprünge bei schwachem Grundton, begrenzt Subharmonik bei Klavier/Gitarre)
         const acceptLimit = Math.max(0.003, globalMinVal * (this.subharmonicTolerance || 2.5));
-        let bestTau = dips[0].tau;
+        let chosenDip = dips[0];
         for (const dip of dips) {
             if (dip.val <= acceptLimit) {
-                bestTau = dip.tau;
+                chosenDip = dip;
                 break;
             }
         }
 
-        const s0 = bestTau > 1 ? diff[bestTau - 1] : diff[bestTau];
-        const s1 = diff[bestTau];
-        const s2 = bestTau + 1 <= maxTau ? diff[bestTau + 1] : diff[bestTau];
-        const denom = 2 * (2 * s1 - s2 - s0);
-        const adjustment = denom !== 0 ? (s2 - s0) / denom : 0;
-        const exactTau = bestTau + (isFinite(adjustment) ? adjustment : 0);
+        const isFreshOnset = (this.pitchHistory.length === 0);
+
+        // Oktavsprung-Schutz (Hysterese): Bei gehaltenem Ton bevorzugen wir einen Dip nahe der bisherigen Frequenz
+        if (!isFreshOnset && this.lastDetectedFreq > 0) {
+            const expectedTau = sampleRate / this.lastDetectedFreq;
+            const hystMatch = dips.find(d =>
+                Math.abs(d.tau - expectedTau) <= expectedTau * 0.08 &&
+                d.val <= Math.max(globalMinVal * 3.0, this.yinThreshold * 0.85)
+            );
+            if (hystMatch) {
+                chosenDip = hystMatch;
+            }
+        } else if (isFreshOnset && chosenDip.tau * 2 <= maxTau) {
+            // Bei Erstansatz prüfen, ob bei 2*tau ein deutlich saubererer Grundton statt eines Obertons liegt
+            const subTau = chosenDip.tau * 2;
+            const subMatch = dips.find(d => Math.abs(d.tau - subTau) <= Math.max(2, subTau * 0.04));
+            if (subMatch && subMatch.val < chosenDip.val * 0.72) {
+                const subFreq = sampleRate / subMatch.tau;
+                if (subFreq >= minFreq && subFreq <= maxFreq) {
+                    chosenDip = subMatch;
+                }
+            }
+        }
+
+        // Kratziger / unharmonischer Bogenansatz (hoher diff-Wert beim Erstansatz) wird verworfen
+        const onsetMaxDiff = this.inputProfile === 'ecello' ? 0.14 : 0.18;
+        if (isFreshOnset && chosenDip.val > onsetMaxDiff) {
+            return -1;
+        }
+
+        let bestTau = chosenDip.tau;
+        this.lastYinVal = chosenDip.val;
+
+        // Feinauflösung mit sampleStep = 1 direkt um bestTau (±3 Samples) verhindert Aliasing bei >= 32 kHz
+        let exactTau = bestTau;
+        if (sampleStep > 1 && bestTau > 2 && bestTau < maxTau) {
+            const tLo = Math.max(1, bestTau - 3);
+            const tHi = Math.min(maxTau, bestTau + 3);
+            const exactWin = Math.min(winSize, SIZE - tHi - 1);
+            if (exactWin >= 64) {
+                const localSums = new Float32Array(tHi - tLo + 1);
+                let minIdx = bestTau - tLo;
+                let minSum = Infinity;
+                for (let t = tLo; t <= tHi; t++) {
+                    let sum = 0;
+                    for (let i = 0; i < exactWin; i++) {
+                        const d = buf[i] - buf[i + t];
+                        sum += d * d;
+                    }
+                    const k = t - tLo;
+                    localSums[k] = sum;
+                    if (t >= bestTau - 2 && t <= bestTau + 2 && sum < minSum) {
+                        minSum = sum;
+                        minIdx = k;
+                    }
+                }
+                const refinedTau = tLo + minIdx;
+                const s0 = minIdx > 0 ? localSums[minIdx - 1] : localSums[minIdx];
+                const s1 = localSums[minIdx];
+                const s2 = (minIdx + 1) < localSums.length ? localSums[minIdx + 1] : localSums[minIdx];
+                const denom = 2 * (2 * s1 - s2 - s0);
+                const adjustment = denom !== 0 ? (s2 - s0) / denom : 0;
+                exactTau = refinedTau + (isFinite(adjustment) ? Math.max(-1, Math.min(1, adjustment)) : 0);
+            }
+        } else {
+            const s0 = bestTau > 1 ? diff[bestTau - 1] : diff[bestTau];
+            const s1 = diff[bestTau];
+            const s2 = bestTau + 1 <= maxTau ? diff[bestTau + 1] : diff[bestTau];
+            const denom = 2 * (2 * s1 - s2 - s0);
+            const adjustment = denom !== 0 ? (s2 - s0) / denom : 0;
+            exactTau = bestTau + (isFinite(adjustment) ? Math.max(-1, Math.min(1, adjustment)) : 0);
+        }
 
         return sampleRate / exactTau;
     }
@@ -934,7 +1047,8 @@ export class CelloAudioEngine {
             frequency: detectedFreq,
             midi: reportedMidi,
             cents: rawCents,
-            displayCents
+            displayCents,
+            confidence: Number(Math.max(0, Math.min(1, 1 - (this.lastYinVal || 0))).toFixed(2))
         };
     }
 

@@ -118,6 +118,24 @@ const SVG_BY_MODE = {
         <rect x="304" y="28" width="98" height="58" rx="10" fill="#1e2229" stroke="#f59e0b"/>
         <text x="353" y="52" text-anchor="middle" fill="#f59e0b" font-size="12" font-weight="700">🎹 Synth /</text>
         <text x="353" y="70" text-anchor="middle" fill="#f0f2f5" font-size="11">DAW Port</text>
+    </svg>`,
+    notenflug: `<svg viewBox="0 0 420 120" class="tutorial-svg" aria-hidden="true">
+        <rect x="6" y="6" width="408" height="108" rx="12" fill="#0b152c" stroke="#d4a644"/>
+        <line x1="20" y1="45" x2="400" y2="45" stroke="rgba(218,178,92,0.45)"/>
+        <line x1="20" y1="58" x2="400" y2="58" stroke="rgba(218,178,92,0.45)"/>
+        <line x1="20" y1="71" x2="400" y2="71" stroke="rgba(218,178,92,0.45)"/>
+        <circle cx="88" cy="58" r="11" fill="#181b22" stroke="#d4a644" stroke-width="2"/>
+        <path d="M98 58 L98 33 Q108 38 109 46" fill="none" stroke="#d4a644" stroke-width="2.5"/>
+        <path d="M77 55 L61 46 Q65 60 77 62 Z" fill="#f5eedc" stroke="#1b1713"/>
+        <rect x="200" y="14" width="60" height="12" rx="3" fill="#8b5e34" stroke="#f5eedc"/>
+        <line x1="210" y1="6" x2="210" y2="14" stroke="#b48a52" stroke-width="2"/>
+        <line x1="250" y1="6" x2="250" y2="14" stroke="#b48a52" stroke-width="2"/>
+        <rect x="202" y="92" width="56" height="22" rx="3" fill="#e6decb" stroke="#f5eedc"/>
+        <circle cx="230" cy="58" r="15" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2"/>
+        <text x="230" y="62" text-anchor="middle" fill="#d1fae5" font-size="11" font-weight="800">D3</text>
+        <text x="340" y="45" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="700">👏 Treffer = Heilung</text>
+        <text x="340" y="66" text-anchor="middle" fill="#93c5fd" font-size="10">Lauf 1: ±40 Cent</text>
+        <text x="340" y="84" text-anchor="middle" fill="#fca5a5" font-size="10">4× Crash = Game Over</text>
     </svg>`
 };
 
@@ -356,6 +374,16 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 'Nutze den <strong>🔁 Arpeggiator</strong> (BPM, Notenwert, Schritte, Schrittgröße &amp; Tonart) für musikalische Patterns.',
                 'Regle mit <strong>📈 ADSR (Attack, Decay, Sustain, Release)</strong> den Verlauf der MIDI-Velocity und nutze <strong>🔇 Panic</strong> gegen Notenhänger.'
             ]
+        },
+        notenflug: {
+            title: '🎮 Noten-Flug – Tonhöhen-Spiel',
+            subtitle: 'Fliege mit deiner Note per Tonhöhe durch die Tor-Lücken des begeisterten Publikums!',
+            svg: SVG_BY_MODE.notenflug,
+            steps: [
+                'Wähle im Start-Popup deinen Song, starte das <strong>🎤 Mikrofon</strong> (oder <strong>👆 Touch/Maus testen</strong>) und steuere die Flughöhe über deine Tonhöhe bzw. per Finger/Maus.',
+                'Start-Toleranz in <strong>Lauf 1: ±40 Cent</strong> – nach jedem Durchlauf schrumpft die Lücke. Jedes saubere Tor <strong>heilt um 1 Stufe</strong> und lässt das Publikum klatschen!',
+                'Bei Kollision ärgert sich das Publikum: <strong>🩹 1. Pflaster</strong> → <strong>🩹 2. Pflaster</strong> → <strong>🤕 Verband</strong> → beim 4. Treffer <strong>💥 Absturz (Game Over)</strong>. Unten links kehrst du mit <strong>⏹ Beenden</strong> zur Songauswahl zurück.'
+            ]
         }
     };
     return baseMap[mode] || baseMap.position;
@@ -439,6 +467,9 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
         return role === 'teacher'
             ? '<strong>Fortschrittsübersicht (👤 User):</strong> Prüfe den <strong>📋 Lehrplan</strong> und die Punktzahlen oder wechsle über <strong>👤 User</strong> das Schüler-Profil.'
             : '<strong>Fortschrittsübersicht (👤 User):</strong> Erledige offene Aufgaben aus deinem <strong>📋 Lehrplan</strong> und steigere deine Punktzahlen.';
+    }
+    if (mode === 'notenflug') {
+        return '<strong>🎮 Noten-Flug:</strong> Steuere deine Note per Tonhöhe durch die Lücken – jedes saubere Tor heilt um 1 Stufe, 4 Treffer führen zum Absturz.';
     }
     return '';
 }

@@ -316,6 +316,32 @@ export class UIController {
             });
         }
 
+        const calibModal = document.getElementById('calibrationSampleModal');
+        const btnCloseCalib = document.getElementById('btnCloseCalibModal');
+        if (btnCloseCalib) btnCloseCalib.addEventListener('click', () => this.setModalOpen('calibrationSampleModal', false));
+        if (calibModal) {
+            calibModal.addEventListener('click', (e) => {
+                if (e.target === calibModal) this.setModalOpen('calibrationSampleModal', false);
+            });
+        }
+
+        const btnUnlockCalib = document.getElementById('btnUnlockCalib');
+        const inputCalibPw = document.getElementById('inputCalibPassword');
+        if (btnUnlockCalib && inputCalibPw) {
+            btnUnlockCalib.addEventListener('click', () => this.cb.onUnlockCalibration?.(inputCalibPw.value));
+            inputCalibPw.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') this.cb.onUnlockCalibration?.(inputCalibPw.value);
+            });
+        }
+
+        const selCalibInst = document.getElementById('selectCalibInstrument');
+        if (selCalibInst) {
+            selCalibInst.addEventListener('change', (e) => {
+                const wrap = document.getElementById('calibCustomInstWrap');
+                if (wrap) wrap.classList.toggle('hidden', e.target.value !== 'other');
+            });
+        }
+
         document.getElementById('selectRefFreq').addEventListener('change', (e) => {
             this.cb.onChangeRefFreq(Number(e.target.value));
         });
@@ -383,6 +409,25 @@ export class UIController {
         if (changelogModal) {
             changelogModal.addEventListener('click', (e) => {
                 if (e.target === changelogModal) this.setModalOpen('changelogModal', false);
+            });
+        }
+
+        const btnCloseWhatsNew = document.getElementById('btnCloseWhatsNew');
+        const btnDismissWhatsNew = document.getElementById('btnDismissWhatsNew');
+        const btnWhatsNewChangelog = document.getElementById('btnWhatsNewChangelog');
+        const whatsNewModal = document.getElementById('whatsNewModal');
+        if (btnCloseWhatsNew) {
+            btnCloseWhatsNew.addEventListener('click', () => this.cb.onDismissWhatsNew?.());
+        }
+        if (btnDismissWhatsNew) {
+            btnDismissWhatsNew.addEventListener('click', () => this.cb.onDismissWhatsNew?.());
+        }
+        if (btnWhatsNewChangelog) {
+            btnWhatsNewChangelog.addEventListener('click', () => this.cb.onWhatsNewChangelog?.());
+        }
+        if (whatsNewModal) {
+            whatsNewModal.addEventListener('click', (e) => {
+                if (e.target === whatsNewModal) this.cb.onDismissWhatsNew?.();
             });
         }
 
@@ -750,10 +795,49 @@ export class UIController {
             this.closeAllWinMenus();
             this.cb.onOpenModeTutorial();
         });
+        bindClick('btnMenuShowWhatsNew', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenWhatsNew?.();
+        });
         bindClick('btnMenuOpenFeedback', () => {
             this.closeAllWinMenus();
             this.cb.onOpenFeedback();
         });
+        bindClick('btnMenuOpenCalibration', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenCalibrationModal?.();
+        });
+        bindClick('btnStartCalibRun', () => {
+            const sel = document.getElementById('selectCalibInstrument');
+            const instrumentId = sel?.value || 'cello_acoustic';
+            const optionLabel = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].textContent : instrumentId;
+            const customInstrument = document.getElementById('inputCalibCustomInstrument')?.value || '';
+            const playerRole = document.getElementById('selectCalibPlayerRole')?.value || 'teacher';
+            const signalSel = document.getElementById('selectCalibSignalType');
+            const signalType = signalSel?.value || 'acoustic';
+            const signalLabel = signalSel && signalSel.selectedIndex >= 0 ? signalSel.options[signalSel.selectedIndex].textContent : signalType;
+            const fxSel = document.getElementById('selectCalibEffects');
+            const effectsUsed = fxSel?.value || 'clean';
+            const effectsLabel = fxSel && fxSel.selectedIndex >= 0 ? fxSel.options[fxSel.selectedIndex].textContent : effectsUsed;
+            const sender = document.getElementById('inputCalibSender')?.value || '';
+            const note = document.getElementById('inputCalibNote')?.value || '';
+            this.cb.onStartCalibrationRun?.({
+                instrumentId,
+                optionLabel,
+                customInstrument,
+                playerRole,
+                signalType,
+                signalLabel,
+                effectsUsed,
+                effectsLabel,
+                sender,
+                note
+            });
+        });
+        bindClick('btnCancelCalibRun', () => this.cb.onCancelCalibrationRun?.());
+        bindClick('btnDiscardCalibSample', () => this.cb.onDiscardCalibrationSample?.());
+        bindClick('btnRetryCalibSample', () => this.cb.onRetryCalibrationRun?.());
+        bindClick('btnSubmitCalibSample', () => this.cb.onSubmitCalibrationSample?.());
         bindClick('btnMenuOpenHelp', () => {
             this.closeAllWinMenus();
             this.setHelpTab('first-steps');
@@ -1478,6 +1562,152 @@ export class UIController {
             const msgEl = document.getElementById('inputFeedbackMessage');
             if (msgEl) msgEl.value = '';
         }
+    }
+
+    openCalibrationModal(view = 'lock', { defaultSender = '', defaultRole = 'teacher' } = {}) {
+        const lockView = document.getElementById('calibLockView');
+        const setupView = document.getElementById('calibSetupView');
+        const submitView = document.getElementById('calibSubmitView');
+        if (lockView) lockView.classList.toggle('hidden', view !== 'lock');
+        if (setupView) setupView.classList.toggle('hidden', view !== 'setup');
+        if (submitView) submitView.classList.toggle('hidden', view !== 'submit');
+
+        if (view === 'setup') {
+            const senderInput = document.getElementById('inputCalibSender');
+            if (senderInput && !senderInput.value && defaultSender) senderInput.value = defaultSender;
+            const roleSel = document.getElementById('selectCalibPlayerRole');
+            if (roleSel && defaultRole) roleSel.value = defaultRole;
+            const statusEl = document.getElementById('calibSetupStatus');
+            if (statusEl) statusEl.textContent = '';
+        }
+        this.setModalOpen('calibrationSampleModal', true);
+    }
+
+    setCalibrationLockStatus(text = '', isBusy = false) {
+        const el = document.getElementById('calibLockStatus');
+        const btn = document.getElementById('btnUnlockCalib');
+        if (el) el.textContent = text;
+        if (btn) btn.disabled = isBusy;
+    }
+
+    setCalibrationSetupStatus(text = '') {
+        const el = document.getElementById('calibSetupStatus');
+        if (el) el.textContent = text;
+    }
+
+    setCalibrationRunBanner(active = false, text = '') {
+        const banner = document.getElementById('calibrationRunBanner');
+        const label = document.getElementById('calibrationRunBannerText');
+        if (banner) banner.classList.toggle('hidden', !active);
+        if (label && text) label.textContent = text;
+    }
+
+    renderCalibrationSubmitSummary({ instrumentLabel = '', roleLabel = '', signalLabel = '', effectsLabel = '', note = '', score = 0, stars = '', avgAbsCents = 0, noteCount = 0, appVersion = '', micProfile = '', refFreq = 442, wavUrl = null } = {}) {
+        const box = document.getElementById('calibSummaryBox');
+        if (box) {
+            box.innerHTML = '';
+            const rows = [
+                ['Instrument', instrumentLabel],
+                ['Bauart & Effekte', `${signalLabel}${effectsLabel ? ` · ${effectsLabel}` : ''}`],
+                ['Eingespielt von', roleLabel],
+                ...(note ? [['Beschreibung', note]] : []),
+                ['Ergebnis', `${score} / 100 ${stars} (Ø ${avgAbsCents.toFixed(1).replace('.', ',')} Cent · ${noteCount} Noten)`],
+                ['Technik & App', `Version ${appVersion} · ${micProfile} · A4 = ${refFreq} Hz`]
+            ];
+            for (const [k, v] of rows) {
+                const row = document.createElement('div');
+                row.className = 'submission-summary-row';
+                const strong = document.createElement('strong');
+                strong.textContent = `${k}: `;
+                const span = document.createElement('span');
+                span.textContent = v;
+                row.appendChild(strong);
+                row.appendChild(span);
+                box.appendChild(row);
+            }
+        }
+        const player = document.getElementById('calibAudioPlayer');
+        if (player) {
+            if (wavUrl) {
+                player.src = wavUrl;
+                player.classList.remove('hidden');
+            } else {
+                player.pause();
+                player.removeAttribute('src');
+                player.classList.add('hidden');
+            }
+        }
+    }
+
+    setCalibrationSubmitBusy(isBusy, statusText = null) {
+        const btn = document.getElementById('btnSubmitCalibSample');
+        const statusEl = document.getElementById('calibSubmitStatus');
+        if (btn) {
+            btn.disabled = isBusy;
+            btn.textContent = isBusy ? '⏳ Sende...' : '📨 Referenz absenden';
+        }
+        if (statusEl && statusText !== null) statusEl.textContent = statusText;
+    }
+
+    renderWhatsNewModal({ version = '', intro = '', items = [], onAction = null } = {}) {
+        const badge = document.getElementById('whatsNewVersionBadge');
+        if (badge && version) badge.textContent = `Version ${version}`;
+        const introEl = document.getElementById('whatsNewIntro');
+        if (introEl) introEl.textContent = intro || '';
+
+        const listEl = document.getElementById('whatsNewList');
+        if (listEl) {
+            listEl.replaceChildren();
+            for (const item of items) {
+                const card = document.createElement('div');
+                card.className = 'whatsnew-card';
+
+                const iconEl = document.createElement('div');
+                iconEl.className = 'whatsnew-icon';
+                iconEl.textContent = item.icon || '✨';
+                card.appendChild(iconEl);
+
+                const content = document.createElement('div');
+                content.className = 'whatsnew-content';
+
+                const head = document.createElement('div');
+                head.className = 'whatsnew-card-head';
+                const title = document.createElement('span');
+                title.className = 'whatsnew-card-title';
+                title.textContent = item.title || '';
+                head.appendChild(title);
+                if (item.badge) {
+                    const b = document.createElement('span');
+                    b.className = 'whatsnew-badge';
+                    b.textContent = item.badge;
+                    head.appendChild(b);
+                }
+                content.appendChild(head);
+
+                if (item.description) {
+                    const desc = document.createElement('p');
+                    desc.className = 'whatsnew-desc';
+                    desc.textContent = item.description;
+                    content.appendChild(desc);
+                }
+
+                if (item.actionLabel && typeof onAction === 'function') {
+                    const actions = document.createElement('div');
+                    actions.className = 'whatsnew-card-actions';
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-secondary btn-compact';
+                    btn.textContent = item.actionLabel;
+                    btn.addEventListener('click', () => onAction(item));
+                    actions.appendChild(btn);
+                    content.appendChild(actions);
+                }
+
+                card.appendChild(content);
+                listEl.appendChild(card);
+            }
+        }
+        this.setModalOpen('whatsNewModal', true);
     }
     populateAudioDevices(devices) {
         const select = document.getElementById('selectAudioInput');

@@ -147,9 +147,11 @@
                 <div class="win-menu-dropdown hidden" id="menuHelp" role="menu">
                     <button type="button" class="win-menu-action" id="btnMenuShowTutorial" role="menuitem">🎓 Modus-Anleitung (Tutorial)</button>
                     <button type="button" class="win-menu-action" id="btnMenuOpenHelp" role="menuitem">❓ Kurzanleitung &amp; FAQ</button>
+                    <button type="button" class="win-menu-action" id="btnMenuShowWhatsNew" role="menuitem">✨ Neuheiten &amp; Highlights</button>
                     <button type="button" class="win-menu-action" id="btnResetTutorials" role="menuitem">↺ Tutorials zurücksetzen</button>
                     <div class="win-menu-sep"></div>
                     <button type="button" class="win-menu-action" id="btnMenuOpenFeedback" role="menuitem">💬 Tester-Feedback…</button>
+                    <button type="button" class="win-menu-action" id="btnMenuOpenCalibration" role="menuitem">🎻 Instrument-Referenz aufnehmen…</button>
                 </div>
             </div>
         </nav>
@@ -194,6 +196,16 @@
             <div class="curriculum-banner-actions">
                 <button type="button" id="btnCurriculumNextStart" class="btn-primary btn-compact">▶ Aufgabe üben</button>
                 <button type="button" id="btnCurriculumOpenAll" class="btn-secondary btn-compact">Alle ansehen</button>
+            </div>
+        </section>
+
+        <section class="curriculum-start-banner hidden" id="calibrationRunBanner">
+            <div class="curriculum-banner-left">
+                <span class="curriculum-banner-pill" style="background: rgba(239, 68, 68, 0.22); color: #fca5a5;">🔴 Referenz-Aufnahme</span>
+                <span id="calibrationRunBannerText" class="curriculum-banner-text"></span>
+            </div>
+            <div class="curriculum-banner-actions">
+                <button type="button" id="btnCancelCalibRun" class="btn-secondary btn-compact">✕ Abbrechen</button>
             </div>
         </section>
 
@@ -737,7 +749,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.32.2</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.33.2</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -1464,6 +1476,110 @@
         </div>
     </div>
 
+    <div class="modal-overlay hidden" id="calibrationSampleModal" role="dialog" aria-modal="true" aria-labelledby="calibModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="calibModalTitle">🎻 Instrument-Referenz aufnehmen</h2>
+                <button type="button" id="btnCloseCalibModal" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div id="calibLockView" class="feedback-section">
+                <p class="feedback-hint">Geschützter Bereich zum Einlernen neuer Instrumente und Verbessern der Tonerkennung. Bitte Zugangspasswort eingeben:</p>
+                <div class="feedback-lock-row">
+                    <input type="password" id="inputCalibPassword" placeholder="Passwort" autocomplete="off">
+                    <button type="button" id="btnUnlockCalib" class="btn-primary">🔓 Freischalten</button>
+                </div>
+                <div id="calibLockStatus" class="feedback-status"></div>
+            </div>
+
+            <div id="calibSetupView" class="feedback-section hidden">
+                <p class="profile-intro-text">
+                    Nenne dein Instrument und <strong>beschreibe dein Setup möglichst genau</strong> (z. B. ob akustisch oder elektrisch, mit Tonabnehmer/Verstärker und ob Effekte wie Verzerrung genutzt werden). Spiele anschließend <strong>„C-Dur (2 Oktaven)“</strong> im Melodie-Modus einmal möglichst sauber (gern durch den Lehrer) komplett durch.
+                </p>
+                <div class="settings-grid">
+                    <div class="setting-item">
+                        <label for="selectCalibInstrument">🎻 Instrument wählen</label>
+                        <select id="selectCalibInstrument">
+                            <option value="cello_acoustic">🎻 Cello (Akustik)</option>
+                            <option value="ecello">⚡ E-Cello (Kabel / Direkt)</option>
+                            <option value="guitar_acoustic">🎸 Akustik-Gitarre</option>
+                            <option value="guitar_electric">⚡ E-Gitarre</option>
+                            <option value="viola">🎻 Bratsche (Viola)</option>
+                            <option value="violin">🎻 Violine / Geige</option>
+                            <option value="doublebass">🎻 Kontrabass</option>
+                            <option value="piano">🎹 Klavier / E-Piano</option>
+                            <option value="flute">🎶 Querflöte / Blasinstrument</option>
+                            <option value="other">✏️ Anderes Instrument (bitte angeben)</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label for="selectCalibPlayerRole">👤 Wer spielt ein?</label>
+                        <select id="selectCalibPlayerRole">
+                            <option value="teacher">👩‍🏫 Lehrer / Sehr sauber (Referenz)</option>
+                            <option value="advanced">🎓 Fortgeschritten</option>
+                            <option value="beginner">🎵 Einsteiger</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-item hidden" id="calibCustomInstWrap">
+                    <label for="inputCalibCustomInstrument">Instrument-Name</label>
+                    <input type="text" id="inputCalibCustomInstrument" placeholder="z. B. Barockcello, Tenorsaxophon, Harfe …" maxlength="60">
+                </div>
+                <div class="settings-grid">
+                    <div class="setting-item">
+                        <label for="selectCalibSignalType">🔊 Bauart / Signalweg</label>
+                        <select id="selectCalibSignalType">
+                            <option value="acoustic">🎻 Akustisch (über Mikrofon)</option>
+                            <option value="electric_direct">⚡ Elektrisch / Tonabnehmer (Kabel / Interface)</option>
+                            <option value="electric_amp">🔊 Elektrisch über Verstärker (Amp + Mikrofon)</option>
+                            <option value="hybrid">🔀 Hybrid / E-Akustik (Piezo + Mikrofon)</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label for="selectCalibEffects">🎛️ Genutzte Effekte</label>
+                        <select id="selectCalibEffects">
+                            <option value="clean">✨ Keine Effekte (Clean / Direkt)</option>
+                            <option value="distortion">🔥 Verzerrung / Overdrive / Distortion / Fuzz</option>
+                            <option value="modulation">🌊 Hall / Chorus / Delay / Reverb</option>
+                            <option value="dynamics_pitch">🎚️ Kompressor / EQ / Oktaver</option>
+                            <option value="multi">🧩 Mehrere Effekte / Multi-FX</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <label for="inputCalibNote">📝 Instrument &amp; Klang möglichst genau beschreiben</label>
+                    <textarea id="inputCalibNote" rows="2" maxlength="400" placeholder="Bitte möglichst genau angeben: akustisch oder elektrisch, Bauweise/Modell, Tonabnehmer oder Mikrofonabstand, genutzte Effekte (z. B. leichte Verzerrung, Overdrive, Hall), Saiten oder Besonderheiten …"></textarea>
+                </div>
+                <div class="feedback-row">
+                    <input type="text" id="inputCalibSender" placeholder="Name / Gerät (optional, z. B. Max · iPad)" maxlength="60">
+                </div>
+                <div class="feedback-footer">
+                    <span id="calibSetupStatus" class="feedback-status"></span>
+                    <button type="button" id="btnStartCalibRun" class="btn-primary">🎼 Zu „C-Dur (2 Oktaven)“ &amp; Mikrofon starten</button>
+                </div>
+            </div>
+
+            <div id="calibSubmitView" class="feedback-section hidden">
+                <p class="profile-intro-text">
+                    <strong>✅ Durchlauf abgeschlossen!</strong> Prüfe deine Aufnahme kurz und übermittle sie direkt an uns:
+                </p>
+                <div id="calibSummaryBox" class="submission-summary-box"></div>
+                <div class="feedback-audio-preview">
+                    <audio id="calibAudioPlayer" class="hidden" controls></audio>
+                </div>
+                <p class="privacy-notice-inline">⚠️ <strong>Datenschutz-Hinweis:</strong> Mit dem Absenden werden diese Audio-Aufnahme (<code>.wav</code>), die Intonations-Auswertung sowie App- &amp; Gerätedaten zur Verbesserung der Tonerkennung gespeichert und ggf. durch KI-Werkzeuge ausgewertet.</p>
+                <div class="feedback-footer">
+                    <span id="calibSubmitStatus" class="feedback-status"></span>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="btnDiscardCalibSample" class="btn-secondary">❌ Verwerfen</button>
+                        <button type="button" id="btnRetryCalibSample" class="btn-secondary">🔄 Nochmal spielen</button>
+                        <button type="button" id="btnSubmitCalibSample" class="btn-primary">📨 Referenz absenden</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay hidden" id="changelogModal" role="dialog" aria-modal="true" aria-labelledby="changelogModalTitle">
         <div class="modal-card modal-card-wide">
             <div class="modal-header">
@@ -1472,6 +1588,24 @@
             </div>
             <div class="changelog-body" id="changelogBody">
                 <p class="feedback-hint">Lade Änderungsprotokoll …</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="whatsNewModal" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
+        <div class="modal-card modal-card-wide whatsnew-modal-card">
+            <div class="modal-header">
+                <div class="whatsnew-header-title">
+                    <h2 id="whatsNewTitle">✨ Neu in der App</h2>
+                    <span id="whatsNewVersionBadge" class="whatsnew-version-pill">Version 1.33.2</span>
+                </div>
+                <button id="btnCloseWhatsNew" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <p id="whatsNewIntro" class="profile-intro-text"></p>
+            <div id="whatsNewList" class="whatsnew-list"></div>
+            <div class="feedback-footer whatsnew-footer">
+                <button type="button" id="btnWhatsNewChangelog" class="btn-secondary btn-compact">📋 Alle Änderungen</button>
+                <button type="button" id="btnDismissWhatsNew" class="btn-primary">✅ Verstanden &amp; loslegen</button>
             </div>
         </div>
     </div>

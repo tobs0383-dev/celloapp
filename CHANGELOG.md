@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.33.2] – 2026-12-06
+### Neu
+- **Automatische Feature-Highlights beim Öffnen (`whatsNew.js`, `index.html`, `uicontroller.js`, `app.js`):**
+  - Informiert Nutzer beim Start einmalig pro neuem Highlight-Stand kurz und übersichtlich über wichtige neue Funktionen – aktuell **🚀 Noten-Flug**, **⚔️ Akkord-Ninja** und **🎻 Instrument-Referenz aufnehmen** inkl. direkter Schnellstart-Buttons.
+  - Öffnet erst nach abgeschlossener Geräte-/Profil-Auswahl und lässt sich jederzeit auch über **❓ Hilfe → ✨ Neuheiten & Highlights** wieder aufrufen.
+
+## [1.33.1] – 2026-12-06
+### Verbessert
+- **Detail-Beschreibung im Instrument-Referenz-Dialog (`index.html`, `uicontroller.js`, `app.js`):**
+  - Fragt beim Einmessen nun explizit nach **Bauart / Signalweg** (akustisch per Mikrofon, elektrisch per Kabel/Interface, über Verstärker oder Hybrid) sowie nach **genutzten Effekten** (Clean, Verzerrung/Overdrive/Distortion/Fuzz, Hall/Chorus/Delay, Kompressor/EQ/Oktaver oder Multi-FX).
+  - Größeres Beschreibungsfeld mit Hinweis für genaue Details zu Instrument, Tonabnehmer, Mikrofonabstand und Effekten; alle Angaben erscheinen in der Abschluss-Zusammenfassung und werden in `meta.calibrationSample` mit übermittelt.
+
+## [1.33.0] – 2026-12-06
+### Neu
+- **Instrument-Referenz zum Einlernen & Verbessern der Tonerkennung (`❓ Hilfe → 🎻 Instrument-Referenz aufnehmen…`):**
+  - Neuer passwortgeschützter Menüpunkt auf Basis der Feedback-Funktion (`feedbackService.js`, `index.html`, `uicontroller.js`, `app.js`): Der Nutzer bzw. Lehrer nennt sein Instrument (Cello, E-Cello, Gitarre, Bratsche, Violine, Kontrabass, Klavier, Blasinstrument oder Freitext) und spielt **„C-Dur (2 Oktaven)“** im Melodie-Modus sauber durch.
+  - Direkt nach dem letzten Ton öffnet sich die Vorschau mit Audio-Player (`.wav`), erzieltem Scoring (inkl. Einzelnoten-Cent-Abweichung), Mikrofon-Typ, Kammerton und App-Version zur Übermittlung für die stündliche Auswertung und Instrumenten-Optimierung.
+
 ## [1.32.2] – 2026-12-06
 ### Verbessert
 - **Bereinigte Nutzertexte in UI & Anleitungen (`index.html`, `tutorials.js`, `noteFlightThemes.js`, `uicontroller.js`, `app.js`):**

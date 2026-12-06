@@ -7,6 +7,7 @@ import { RawAudioRecorder, RollingAudioBuffer, WavPlayer } from './audioRecorder
 import { FeedbackService } from './feedbackService.js';
 import { UIController } from './uicontroller.js';
 import { APP_VERSION, VersionChecker } from './versionChecker.js';
+import { WHATS_NEW_INTRO, WHATS_NEW_HIGHLIGHTS, hasUnseenWhatsNew, markWhatsNewSeen } from './whatsNew.js';
 import { ProfileStore } from './profileStore.js';
 import { PitchHistoryCanvas } from './pitchCurve.js';
 import { getTutorialForMode, getBeginnerGuideText, pickTutorialExamples } from './tutorials.js';
@@ -136,6 +137,9 @@ class CelloApp {
         this.dismissedUpdateVersion = null;
         this.latestNotifiedVersion = null;
         this.feedbackPassword = sessionStorage.getItem('cello_feedback_pw') || '';
+        this.pendingCalibrationSample = null;
+        this.completedCalibrationSample = null;
+        this.calibAudioUrl = null;
         this.playingRecordIndex = -1;
         this.playingMelodyIndex = -1;
         this.currentMelodyNoteObjects = new Array();
@@ -277,7 +281,7 @@ class CelloApp {
             onDownloadAudioRecord: () => this.audioRecorder.downloadWav('cello_ipad_test'),
             onClearAudioRecord: () => {
                 this.audioRecorder.clear();
-                this.ui.setAudioRecordState(false, 'Bereit · nimmt das rohe Mikrofonsignal als .wav auf', null);
+                this.ui.setAudioRecordState(false, 'Bereit · nimmt das Mikrofonsignal direkt als .wav auf', null);
             },
             onOpenFeedback: () => this.openFeedbackModal(),
             onUnlockFeedback: (pw) => this.unlockFeedback(pw),
@@ -285,6 +289,13 @@ class CelloApp {
             onUseBufferedAudioInFeedback: () => this.useBufferedAudioInFeedback(),
             onClearFeedbackAudio: () => this.clearFeedbackAudio(),
             onSubmitFeedback: (data) => this.submitFeedback(data),
+            onOpenCalibrationModal: () => this.openCalibrationModal(),
+            onUnlockCalibration: (pw) => this.unlockCalibration(pw),
+            onStartCalibrationRun: (cfg) => this.startCalibrationRun(cfg),
+            onCancelCalibrationRun: () => this.cancelCalibrationRun(),
+            onDiscardCalibrationSample: () => this.discardCalibrationSample(),
+            onRetryCalibrationRun: () => this.retryCalibrationRun(),
+            onSubmitCalibrationSample: () => this.submitCalibrationSample(),
             onChangeRefFreq: (freq) => {
                 this.audioEngine.setReferenceFrequency(freq);
                 if (this.noteFlightAudio) this.noteFlightAudio.setReferenceFrequency(freq);
@@ -318,6 +329,12 @@ class CelloApp {
             onCheckVersion: () => this.versionChecker.checkForUpdates(),
             onApplyUpdate: () => this.versionChecker.applyUpdate(),
             onOpenChangelog: () => this.openChangelogModal(),
+            onOpenWhatsNew: () => this.openWhatsNewModal(),
+            onDismissWhatsNew: () => this.dismissWhatsNewModal(),
+            onWhatsNewChangelog: () => {
+                this.dismissWhatsNewModal();
+                this.openChangelogModal();
+            },
             onDismissUpdateToast: () => this.dismissUpdateNotification(),
             onTogglePlayEditor: (bpm) => this.togglePlayEditor(bpm),
             onToggleEditorRecord: (bpm) => this.toggleEditorRecord(bpm),
@@ -580,6 +597,7 @@ class CelloApp {
         } else {
             const active = this.profileStore.getActiveProfile();
             this.applyRoleRouting(active ? active.role : 'student');
+            this.maybeShowWhatsNew();
         }
     }
 
@@ -606,6 +624,7 @@ class CelloApp {
             return;
         }
         this.maybeShowTutorialForMode(this.mode);
+        this.maybeShowWhatsNew();
     }
 
     selectDeviceMode(mode = 'desktop') {
@@ -628,6 +647,7 @@ class CelloApp {
             return;
         }
         this.maybeShowTutorialForMode(this.mode);
+        this.maybeShowWhatsNew();
     }
 
     async selectDefaultExerciseForInstrument(instrument = 'cello', { preserveMode = true } = {}) {
@@ -1059,6 +1079,7 @@ class CelloApp {
                 this.syncProfileUI();
                 if (selected) this.applyRoleRouting(selected.role);
                 else this.maybeShowTutorialForMode(this.mode);
+                this.maybeShowWhatsNew();
             },
             (id, name) => {
                 if (confirm(`Profil "${name}" und seine lokalen Fortschritte wirklich löschen?`)) {
@@ -1080,6 +1101,7 @@ class CelloApp {
         this.ui.setModalOpen('profileModal', false);
         this.syncProfileUI();
         this.applyRoleRouting(created ? created.role : role);
+        this.maybeShowWhatsNew();
     }
 
     maybeShowTutorialForMode(mode) {
@@ -1103,16 +1125,17 @@ class CelloApp {
         });
     }
 
-    closeTutorialModal(markSeen = true) {
+    closeTutorialModal(markSeen = true, { checkWhatsNew = true } = {}) {
         this.ui.setModalOpen('tutorialModal', false);
         if (markSeen && this.pendingTutorialMode) {
             this.profileStore.markTutorialSeen(this.pendingTutorialMode, this.deviceMode);
         }
         this.pendingTutorialMode = null;
+        if (checkWhatsNew) this.maybeShowWhatsNew();
     }
 
     async runTutorialExample(ex) {
-        this.closeTutorialModal(true);
+        this.closeTutorialModal(true, { checkWhatsNew: false });
         if (!ex) return;
         if (ex.type === 'tone' && ex.midi) {
             this.audioEngine.playReferenceTone(ex.midi, 1.0);
@@ -1350,6 +1373,42 @@ class CelloApp {
         } catch (err) {
             const body = document.getElementById('changelogBody');
             if (body) body.textContent = 'Changelog konnte gerade nicht geladen werden (offline?).';
+        }
+    }
+
+    maybeShowWhatsNew() {
+        if (!hasUnseenWhatsNew()) return;
+        if (this.awaitingInitialDeviceChoice || !this.profileStore.hasActiveProfile()) return;
+        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'calibrationSampleModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
+        const hasBlockingModal = blockingIds.some((id) => {
+            const el = document.getElementById(id);
+            return el && !el.classList.contains('hidden');
+        });
+        if (hasBlockingModal) return;
+        this.openWhatsNewModal();
+    }
+
+    openWhatsNewModal() {
+        this.ui.renderWhatsNewModal({
+            version: APP_VERSION,
+            intro: WHATS_NEW_INTRO,
+            items: WHATS_NEW_HIGHLIGHTS,
+            onAction: (item) => this.handleWhatsNewAction(item)
+        });
+    }
+
+    dismissWhatsNewModal() {
+        markWhatsNewSeen();
+        this.ui.setModalOpen('whatsNewModal', false);
+    }
+
+    handleWhatsNewAction(item) {
+        this.dismissWhatsNewModal();
+        if (!item) return;
+        if (item.actionType === 'mode' && item.actionTarget) {
+            this.setMode(item.actionTarget);
+        } else if (item.actionType === 'calibration') {
+            this.openCalibrationModal();
         }
     }
 
@@ -1750,20 +1809,236 @@ class CelloApp {
         this.ui.setFeedbackModalOpen(true);
     }
 
-    async unlockFeedback(password) {
-        if (!password) {
-            this.ui.setFeedbackLockStatus('Bitte Passwort eingeben.');
-            return;
+    async verifyFeedbackPasswordShared(password) {
+        const pw = String(password || '');
+        if (!pw) {
+            throw new Error('Bitte Passwort eingeben.');
         }
+        await this.feedbackService.verifyPassword(pw);
+        this.feedbackPassword = pw;
+        sessionStorage.setItem('cello_feedback_pw', pw);
+        return pw;
+    }
+
+    async unlockFeedback(password) {
         this.ui.setFeedbackLockStatus('⏳ Prüfe Passwort...', true);
         try {
-            await this.feedbackService.verifyPassword(password);
-            this.feedbackPassword = password;
-            sessionStorage.setItem('cello_feedback_pw', password);
+            await this.verifyFeedbackPasswordShared(password);
             this.ui.setFeedbackLockStatus('', false);
             this.ui.setFeedbackUnlocked(true);
         } catch (err) {
             this.ui.setFeedbackLockStatus(`❌ ${err.message}`, false);
+        }
+    }
+
+    openCalibrationModal() {
+        this.ui.setCalibrationLockStatus('', false);
+        this.ui.setCalibrationSubmitBusy(false, '');
+        if (!this.feedbackPassword) {
+            this.ui.openCalibrationModal('lock');
+            return;
+        }
+        if (this.completedCalibrationSample) {
+            this.showCalibrationSubmitView();
+            return;
+        }
+        const prof = this.profileStore.getActiveProfile();
+        this.ui.openCalibrationModal('setup', {
+            defaultSender: prof ? prof.name : '',
+            defaultRole: prof?.role === 'teacher' ? 'teacher' : 'advanced'
+        });
+    }
+
+    async unlockCalibration(password) {
+        this.ui.setCalibrationLockStatus('⏳ Prüfe Passwort...', true);
+        try {
+            await this.verifyFeedbackPasswordShared(password);
+            this.ui.setCalibrationLockStatus('', false);
+            this.openCalibrationModal();
+        } catch (err) {
+            this.ui.setCalibrationLockStatus(`❌ ${err.message}`, false);
+        }
+    }
+
+    async startCalibrationRun(cfg) {
+        const isOther = cfg.instrumentId === 'other';
+        const customName = String(cfg.customInstrument || '').trim();
+        if (isOther && !customName) {
+            this.ui.setCalibrationSetupStatus('Bitte gib den Namen deines Instruments ein.');
+            return;
+        }
+        const instrumentLabel = isOther ? customName : String(cfg.optionLabel || cfg.instrumentId).trim();
+        const roleLabels = {
+            teacher: '👩‍🏫 Lehrer / Sehr sauber (Referenz)',
+            advanced: '🎓 Fortgeschritten',
+            beginner: '🎵 Einsteiger'
+        };
+
+        this.clearCalibrationSampleAudio();
+        this.completedCalibrationSample = null;
+        this.pendingCalibrationSample = {
+            active: true,
+            instrumentId: cfg.instrumentId,
+            instrumentLabel,
+            customInstrument: customName,
+            playerRole: cfg.playerRole || 'teacher',
+            roleLabel: roleLabels[cfg.playerRole] || 'Referenz',
+            signalType: cfg.signalType || 'acoustic',
+            signalLabel: String(cfg.signalLabel || 'Akustisch (über Mikrofon)').trim(),
+            effectsUsed: cfg.effectsUsed || 'clean',
+            effectsLabel: String(cfg.effectsLabel || 'Keine Effekte (Clean / Direkt)').trim(),
+            sender: String(cfg.sender || '').trim() || instrumentLabel,
+            note: String(cfg.note || '').trim()
+        };
+
+        const cDurIdx = this.midiHandler.manifest.findIndex(
+            m => (m.path || '').includes('c_dur.mid') || (m.name || '').toLowerCase().includes('c-dur (2 oktaven')
+        );
+        const targetIdx = cDurIdx >= 0 ? cDurIdx : 0;
+
+        this.ui.setModalOpen('calibrationSampleModal', false);
+        this.melodyLoopEnabled = false;
+        this.melodyEarEnabled = false;
+        this.ui.setMelodyLoopUI?.(false);
+        this.ui.setMelodyTrainerUI?.('normal');
+
+        this.setMode('melody');
+        const mainSel = document.getElementById('selectExercise');
+        if (mainSel) mainSel.value = String(targetIdx);
+        if (this.midiHandler.manifest[targetIdx]) {
+            await this.loadManifestEntry(this.midiHandler.manifest[targetIdx], { preserveMode: true });
+        }
+
+        if (!this.audioEngine.isRunning) {
+            await this.toggleAudio('', { deferAutoGain: true });
+        }
+        if (this.rollingAudio) {
+            this.rollingAudio.clear();
+        }
+        this.ui.setCalibrationRunBanner(
+            true,
+            `Aufnahme für ${instrumentLabel}: Spiele „C-Dur (2 Oktaven)“ komplett bis zum letzten Ton durch!`
+        );
+    }
+
+    cancelCalibrationRun() {
+        this.pendingCalibrationSample = null;
+        this.ui.setCalibrationRunBanner(false);
+    }
+
+    clearCalibrationSampleAudio() {
+        if (this.calibAudioUrl) {
+            URL.revokeObjectURL(this.calibAudioUrl);
+            this.calibAudioUrl = null;
+        }
+    }
+
+    discardCalibrationSample() {
+        this.pendingCalibrationSample = null;
+        this.completedCalibrationSample = null;
+        this.clearCalibrationSampleAudio();
+        this.ui.setCalibrationRunBanner(false);
+        this.ui.setModalOpen('calibrationSampleModal', false);
+    }
+
+    async retryCalibrationRun() {
+        const prev = this.completedCalibrationSample || this.pendingCalibrationSample;
+        if (!prev) {
+            this.openCalibrationModal();
+            return;
+        }
+        await this.startCalibrationRun({
+            instrumentId: prev.instrumentId,
+            optionLabel: prev.instrumentLabel,
+            customInstrument: prev.customInstrument,
+            playerRole: prev.playerRole,
+            signalType: prev.signalType,
+            signalLabel: prev.signalLabel,
+            effectsUsed: prev.effectsUsed,
+            effectsLabel: prev.effectsLabel,
+            sender: prev.sender,
+            note: prev.note
+        });
+    }
+
+    showCalibrationSubmitView() {
+        const s = this.completedCalibrationSample;
+        if (!s) return;
+        this.ui.renderCalibrationSubmitSummary({
+            instrumentLabel: s.instrumentLabel,
+            roleLabel: s.roleLabel,
+            signalLabel: s.signalLabel,
+            effectsLabel: s.effectsLabel,
+            note: s.note,
+            score: s.score,
+            stars: s.stars,
+            avgAbsCents: s.avgAbsCents,
+            noteCount: s.notes.length,
+            appVersion: s.appVersion,
+            micProfile: s.micProfile,
+            refFreq: s.refFreq,
+            wavUrl: s.wavUrl
+        });
+        this.ui.openCalibrationModal('submit');
+    }
+
+    async submitCalibrationSample() {
+        const s = this.completedCalibrationSample;
+        if (!s) return;
+        this.ui.setCalibrationSubmitBusy(true, '⏳ Übermittle Referenz-Aufnahme...');
+        const noteText = s.note ? `\nBeschreibung: ${s.note}` : '';
+        const message = `Instrument-Referenz: ${s.instrumentLabel} (${s.roleLabel})\nBauart: ${s.signalLabel} · Effekte: ${s.effectsLabel}\nÜbung: ${s.songName}\nScore: ${s.score}/100 ${s.stars} · Ø ${s.avgAbsCents.toFixed(1)} Cent (${s.notes.length} Noten)\nApp-Version: ${s.appVersion} · Mikrofon: ${s.micProfile} · A4=${s.refFreq} Hz${noteText}`;
+
+        try {
+            await this.feedbackService.submitFeedback({
+                password: this.feedbackPassword,
+                sender: s.sender,
+                category: 'Instrument-Referenz',
+                message,
+                wavBlob: s.wavBlob || null,
+                meta: {
+                    ...this.collectRecordingContextMeta(),
+                    appVersion: s.appVersion,
+                    playedInstrument: s.playedInstrument,
+                    deviceMode: s.deviceMode,
+                    calibrationSample: {
+                        instrumentId: s.instrumentId,
+                        instrumentLabel: s.instrumentLabel,
+                        customInstrument: s.customInstrument,
+                        playerRole: s.playerRole,
+                        roleLabel: s.roleLabel,
+                        signalType: s.signalType,
+                        signalLabel: s.signalLabel,
+                        effectsUsed: s.effectsUsed,
+                        effectsLabel: s.effectsLabel,
+                        description: s.note,
+                        songName: s.songName,
+                        songKey: s.songKey,
+                        score: s.score,
+                        stars: s.stars,
+                        avgPercent: s.avgPercent,
+                        avgAbsCents: s.avgAbsCents,
+                        noteCount: s.notes.length,
+                        notes: s.notes,
+                        appVersion: s.appVersion,
+                        micProfile: s.micProfile,
+                        refFreq: s.refFreq,
+                        capturedAtIso: s.capturedAtIso
+                    }
+                }
+            });
+            this.ui.setCalibrationSubmitBusy(false, '✅ Vielen Dank! Referenz-Aufnahme wurde übermittelt.');
+            this.clearCalibrationSampleAudio();
+            this.completedCalibrationSample = null;
+        } catch (err) {
+            if ((err.message || '').toLowerCase().includes('passwort')) {
+                this.feedbackPassword = '';
+                sessionStorage.removeItem('cello_feedback_pw');
+                this.ui.openCalibrationModal('lock');
+                this.ui.setCalibrationLockStatus(`❌ ${err.message}`, false);
+                return;
+            }
+            this.ui.setCalibrationSubmitBusy(false, `❌ ${err.message}`);
         }
     }
 
@@ -2703,13 +2978,37 @@ class CelloApp {
             notes: valid.map(v => ({
                 index: v.index,
                 midi: v.midi,
+                noteName: this.midiHandler.midiToNoteName(v.midi),
                 durationBeats: this.currentMelodyNoteObjects[v.index]?.durationBeats || 1,
                 avgCents: Number(v.avgCents.toFixed(1)),
                 avgAbsCents: Number(v.avgAbsCents.toFixed(1)),
+                sampleCount: v.sampleCount || 0,
                 waitMs: v.waitMs || 0,
                 usedHint: Boolean(v.usedHint)
             }))
         };
+
+        if (this.pendingCalibrationSample?.active) {
+            const pend = this.pendingCalibrationSample;
+            pend.active = false;
+            this.ui.setCalibrationRunBanner(false);
+            const calibWav = this.rollingAudio.exportWavBlob(35) || wavSnapshot || null;
+            this.clearCalibrationSampleAudio();
+            this.calibAudioUrl = calibWav ? URL.createObjectURL(calibWav) : null;
+            this.completedCalibrationSample = {
+                ...pend,
+                ...this.lastMelodyRunSnapshot,
+                wavBlob: calibWav,
+                wavUrl: this.calibAudioUrl,
+                appVersion: APP_VERSION,
+                micProfile: document.getElementById('selectMicMode')?.value || 'acoustic',
+                refFreq: this.audioEngine.referenceA4,
+                playedInstrument: this.playedInstrument,
+                deviceMode: this.deviceMode,
+                capturedAtIso: new Date().toISOString()
+            };
+            this.showCalibrationSubmitView();
+        }
 
         if (this.melodyTempoTrainer) {
             const curBpm = Number(document.getElementById('inputBpm')?.value) || this.metronome.bpm || 80;

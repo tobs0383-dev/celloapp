@@ -403,6 +403,56 @@ export class FretboardUI {
         }
     }
 
+    drawRestGlyph(ctx, { x, topY, lineGap, beats = 1, color = '#e5e7eb' }) {
+        const midY = topY + 2 * lineGap;
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = color;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (beats >= 3.5) {
+            // Ganze Pause: hängt unterhalb der 2. Notenlinie von oben
+            const barH = Math.max(5, lineGap * 0.44);
+            ctx.fillRect(x - 8, topY + lineGap, 16, barH);
+        } else if (beats >= 1.75) {
+            // Halbe Pause: liegt auf der 3. Notenlinie (Mitte)
+            const barH = Math.max(5, lineGap * 0.44);
+            ctx.fillRect(x - 8, midY - barH, 16, barH);
+        } else if (beats >= 0.75) {
+            // Viertelpause: Zickzack + unterer Bogen
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(x - 3, topY + lineGap * 0.6);
+            ctx.lineTo(x + 4, topY + lineGap * 1.45);
+            ctx.lineTo(x - 4, topY + lineGap * 2.25);
+            ctx.lineTo(x + 3, topY + lineGap * 3.0);
+            ctx.quadraticCurveTo(x - 5, topY + lineGap * 3.35, x + 2, topY + lineGap * 3.7);
+            ctx.stroke();
+        } else {
+            // Achtelpause: schräger Strich + oberes Fähnchen-Köpfchen
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x + 4, topY + lineGap * 1.3);
+            ctx.lineTo(x - 3, topY + lineGap * 3.25);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x - 2.5, topY + lineGap * 1.65, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x - 2, topY + lineGap * 1.75);
+            ctx.quadraticCurveTo(x + 1.5, topY + lineGap * 1.9, x + 4, topY + lineGap * 1.3);
+            ctx.stroke();
+        }
+
+        if (beats === 1.5 || beats === 3.0) {
+            ctx.beginPath();
+            ctx.arc(x + 12, midY - lineGap * 0.45, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
     drawNoteGlyph(ctx, { x, y, midi, beats = 1, color = '#e5e7eb', showRhythm = true, bgColor = '#1e2229', accidental = '' }) {
         if (accidental) {
             ctx.fillStyle = color;
@@ -538,39 +588,50 @@ export class FretboardUI {
                 if (idx >= visibleNotes.length) break;
 
                 const item = visibleNotes[idx];
-                const { noteY, accidental } = this.getNoteStaffPosition(item.midi, topY, lineGap);
+                const isRest = Boolean(item.isRest || item.midi === null || item.midi === undefined);
                 const noteX = startX + col * stepX + stepX * 0.35;
                 const avgCents = Math.round(item.avgCents || 0);
-                const noteColor = this.getIntonationColor(avgCents);
+                const noteColor = isRest ? '#94a3b8' : this.getIntonationColor(avgCents);
 
-                this.drawLedgerLines(ctx, noteX, noteY, topY, lineGap, 11);
+                if (isRest) {
+                    this.drawRestGlyph(ctx, {
+                        x: noteX,
+                        topY,
+                        lineGap,
+                        beats: item.durationBeats || 1,
+                        color: noteColor
+                    });
+                } else {
+                    const { noteY, accidental } = this.getNoteStaffPosition(item.midi, topY, lineGap);
+                    this.drawLedgerLines(ctx, noteX, noteY, topY, lineGap, 11);
 
-                if (item.isLive) {
-                    ctx.beginPath();
-                    ctx.arc(noteX, noteY, 13, 0, Math.PI * 2);
-                    ctx.strokeStyle = noteColor;
-                    ctx.lineWidth = 1.5;
-                    ctx.stroke();
+                    if (item.isLive) {
+                        ctx.beginPath();
+                        ctx.arc(noteX, noteY, 13, 0, Math.PI * 2);
+                        ctx.strokeStyle = noteColor;
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+
+                    this.drawNoteGlyph(ctx, {
+                        x: noteX,
+                        y: noteY,
+                        midi: item.midi,
+                        beats: item.durationBeats || 1,
+                        color: noteColor,
+                        showRhythm: Boolean(item.hasMetronomeTiming),
+                        bgColor: '#181a1f',
+                        accidental
+                    });
                 }
-
-                this.drawNoteGlyph(ctx, {
-                    x: noteX,
-                    y: noteY,
-                    midi: item.midi,
-                    beats: item.durationBeats || 1,
-                    color: noteColor,
-                    showRhythm: Boolean(item.hasMetronomeTiming),
-                    bgColor: '#181a1f',
-                    accidental
-                });
 
                 const labelY = topY + 4 * lineGap + (totalRows === 4 ? 22 : 30);
                 ctx.fillStyle = noteColor;
                 ctx.font = 'bold 11px sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(this.midiHandler.midiToNoteName(item.midi), noteX, labelY);
+                ctx.fillText(isRest ? 'Pause' : this.midiHandler.midiToNoteName(item.midi), noteX, labelY);
 
-                const centsText = Math.abs(avgCents) <= this.goodCents ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`;
+                const centsText = isRest ? `${item.durationBeats || 1}T` : (Math.abs(avgCents) <= this.goodCents ? '✓' : `${avgCents > 0 ? '+' : ''}${avgCents}c`);
                 ctx.font = '10px sans-serif';
                 ctx.fillText(centsText, noteX, labelY + 11);
 
@@ -811,96 +872,101 @@ export class FretboardUI {
                 const item = noteObjects[idx];
                 const midi = item.midi;
                 const beats = item.durationBeats || 1;
-
-                const octave = Math.floor(midi / 12) - 1;
-                const pitchClass = midi % 12;
-                const totalSteps = octave * 7 + diatonicSteps[pitchClass];
-                const stepDiff = totalSteps - f3Steps;
-
-                const noteY = (topY + lineGap) - stepDiff * (lineGap / 2);
+                const isRest = Boolean(item.isRest || midi === null || midi === undefined);
                 const noteX = startX + col * stepX;
 
                 const isPlaying = (idx === playingIndex);
                 const isLive = Boolean(item.isLive);
-                const noteColor = isPlaying ? '#f59e0b' : (isLive ? '#10b981' : '#e5e7eb');
+                const noteColor = isPlaying ? '#f59e0b' : (isLive ? '#10b981' : (isRest ? '#cbd5e1' : '#e5e7eb'));
 
-                // Hilfslinien
-                ctx.strokeStyle = '#9ca3af';
-                ctx.lineWidth = 1.5;
-                if (noteY >= topY + 5 * lineGap) {
-                    for (let ly = topY + 5 * lineGap; ly <= noteY; ly += lineGap) {
-                        ctx.beginPath();
-                        ctx.moveTo(noteX - 12, ly);
-                        ctx.lineTo(noteX + 12, ly);
-                        ctx.stroke();
-                    }
-                } else if (noteY <= topY - lineGap) {
-                    for (let ly = topY - lineGap; ly >= noteY; ly -= lineGap) {
-                        ctx.beginPath();
-                        ctx.moveTo(noteX - 12, ly);
-                        ctx.lineTo(noteX + 12, ly);
-                        ctx.stroke();
-                    }
-                }
-
-                // Notenwert bestimmen: >= 3.5 = Ganze, >= 1.75 = Halbe, >= 0.75 = Viertel, < 0.75 = Achtel
-                const isHollow = (beats >= 1.75);
-                const hasStem = (beats < 3.5);
-                const hasFlag = (beats < 0.75);
-
-                // Notenkopf
-                ctx.beginPath();
-                ctx.ellipse(noteX, noteY, 8, 5.6, -0.2, 0, Math.PI * 2);
-                if (isHollow) {
-                    ctx.fillStyle = '#1e2229';
-                    ctx.fill();
-                    ctx.lineWidth = 2.2;
-                    ctx.strokeStyle = noteColor;
-                    ctx.stroke();
+                if (isRest) {
+                    this.drawRestGlyph(ctx, { x: noteX, topY, lineGap, beats, color: noteColor });
                 } else {
-                    ctx.fillStyle = noteColor;
-                    ctx.fill();
-                }
+                    const octave = Math.floor(midi / 12) - 1;
+                    const pitchClass = midi % 12;
+                    const totalSteps = octave * 7 + diatonicSteps[pitchClass];
+                    const stepDiff = totalSteps - f3Steps;
 
-                // Punktierung bei 1.5 oder 3.0 Beats
-                if (beats === 1.5 || beats === 3.0) {
-                    ctx.beginPath();
-                    ctx.arc(noteX + 12, noteY - 2, 2.2, 0, Math.PI * 2);
-                    ctx.fillStyle = noteColor;
-                    ctx.fill();
-                }
+                    const noteY = (topY + lineGap) - stepDiff * (lineGap / 2);
 
-                // Notenhals (ab D3 aufwärts nach unten links, darunter nach oben rechts)
-                if (hasStem) {
-                    const stemDown = (midi >= 50);
-                    const stemX = stemDown ? (noteX - 7) : (noteX + 7);
-                    const stemEndY = stemDown ? (noteY + 28) : (noteY - 28);
-
-                    ctx.beginPath();
-                    ctx.moveTo(stemX, noteY);
-                    ctx.lineTo(stemX, stemEndY);
-                    ctx.strokeStyle = noteColor;
-                    ctx.lineWidth = 1.8;
-                    ctx.stroke();
-
-                    // Achtel-Fähnchen
-                    if (hasFlag) {
-                        ctx.beginPath();
-                        ctx.moveTo(stemX, stemEndY);
-                        if (stemDown) {
-                            ctx.quadraticCurveTo(stemX + 8, stemEndY - 6, stemX + 6, stemEndY - 14);
-                        } else {
-                            ctx.quadraticCurveTo(stemX + 8, stemEndY + 6, stemX + 6, stemEndY + 14);
+                    // Hilfslinien
+                    ctx.strokeStyle = '#9ca3af';
+                    ctx.lineWidth = 1.5;
+                    if (noteY >= topY + 5 * lineGap) {
+                        for (let ly = topY + 5 * lineGap; ly <= noteY; ly += lineGap) {
+                            ctx.beginPath();
+                            ctx.moveTo(noteX - 12, ly);
+                            ctx.lineTo(noteX + 12, ly);
+                            ctx.stroke();
                         }
+                    } else if (noteY <= topY - lineGap) {
+                        for (let ly = topY - lineGap; ly >= noteY; ly -= lineGap) {
+                            ctx.beginPath();
+                            ctx.moveTo(noteX - 12, ly);
+                            ctx.lineTo(noteX + 12, ly);
+                            ctx.stroke();
+                        }
+                    }
+
+                    // Notenwert bestimmen: >= 3.5 = Ganze, >= 1.75 = Halbe, >= 0.75 = Viertel, < 0.75 = Achtel
+                    const isHollow = (beats >= 1.75);
+                    const hasStem = (beats < 3.5);
+                    const hasFlag = (beats < 0.75);
+
+                    // Notenkopf
+                    ctx.beginPath();
+                    ctx.ellipse(noteX, noteY, 8, 5.6, -0.2, 0, Math.PI * 2);
+                    if (isHollow) {
+                        ctx.fillStyle = '#1e2229';
+                        ctx.fill();
+                        ctx.lineWidth = 2.2;
+                        ctx.strokeStyle = noteColor;
                         ctx.stroke();
+                    } else {
+                        ctx.fillStyle = noteColor;
+                        ctx.fill();
+                    }
+
+                    // Punktierung bei 1.5 oder 3.0 Beats
+                    if (beats === 1.5 || beats === 3.0) {
+                        ctx.beginPath();
+                        ctx.arc(noteX + 12, noteY - 2, 2.2, 0, Math.PI * 2);
+                        ctx.fillStyle = noteColor;
+                        ctx.fill();
+                    }
+
+                    // Notenhals (ab D3 aufwärts nach unten links, darunter nach oben rechts)
+                    if (hasStem) {
+                        const stemDown = (midi >= 50);
+                        const stemX = stemDown ? (noteX - 7) : (noteX + 7);
+                        const stemEndY = stemDown ? (noteY + 28) : (noteY - 28);
+
+                        ctx.beginPath();
+                        ctx.moveTo(stemX, noteY);
+                        ctx.lineTo(stemX, stemEndY);
+                        ctx.strokeStyle = noteColor;
+                        ctx.lineWidth = 1.8;
+                        ctx.stroke();
+
+                        // Achtel-Fähnchen
+                        if (hasFlag) {
+                            ctx.beginPath();
+                            ctx.moveTo(stemX, stemEndY);
+                            if (stemDown) {
+                                ctx.quadraticCurveTo(stemX + 8, stemEndY - 6, stemX + 6, stemEndY - 14);
+                            } else {
+                                ctx.quadraticCurveTo(stemX + 8, stemEndY + 6, stemX + 6, stemEndY + 14);
+                            }
+                            ctx.stroke();
+                        }
                     }
                 }
 
-                // Notenname & Dauer darunter
+                // Notenname bzw. Pause darunter
                 ctx.fillStyle = noteColor;
                 ctx.font = isPlaying ? 'bold 12px sans-serif' : '11px sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(this.midiHandler.midiToNoteName(midi), noteX, topY + 5 * lineGap + 26);
+                ctx.fillText(isRest ? 'Pause' : this.midiHandler.midiToNoteName(midi), noteX, topY + 5 * lineGap + 26);
 
                 // Taktstrich prüfen
                 accumulatedBeats += beats;
@@ -1019,15 +1085,18 @@ export class FretboardUI {
                 const item = notes[idx];
                 const midi = item.midi;
                 const beats = item.durationBeats || 1;
-                const { noteY, accidental } = this.getNoteStaffPosition(midi, topY, lineGap);
+                const isRest = Boolean(item.isRest || midi === null || midi === undefined);
+                const staffPos = isRest ? { noteY: topY + 2 * lineGap, accidental: '' } : this.getNoteStaffPosition(midi, topY, lineGap);
+                const noteY = staffPos.noteY;
+                const accidental = staffPos.accidental;
                 const noteX = startX + col * stepX + stepX * 0.42;
 
                 const isInMulti = Boolean(selectedIndices && (selectedIndices instanceof Set ? selectedIndices.has(idx) : selectedIndices.includes(idx)));
                 const isSelected = (!isExport && (idx === selectedIndex || isInMulti));
                 const isPrimarySelected = (!isExport && idx === selectedIndex && (!selectedIndices || selectedIndices.size <= 1 || selectedIndices.length <= 1));
                 const isPlaying = (!isExport && idx === playingIndex);
-                const hasAvgCents = (typeof item.avgCents === 'number');
-                const evalColor = hasAvgCents ? this.getIntonationColor(Math.round(item.avgCents)) : defaultNoteColor;
+                const hasAvgCents = (!isRest && typeof item.avgCents === 'number');
+                const evalColor = hasAvgCents ? this.getIntonationColor(Math.round(item.avgCents)) : (isRest ? (isExport ? '#374151' : '#94a3b8') : defaultNoteColor);
                 const noteColor = isPlaying ? '#f59e0b' : (item.isLive ? '#10b981' : evalColor);
 
                 if (isSelected) {
@@ -1053,19 +1122,23 @@ export class FretboardUI {
                     ctx.restore();
                 }
 
-                this.drawLedgerLines(ctx, noteX, noteY, topY, lineGap, 14);
-                this.drawNoteGlyph(ctx, {
-                    x: noteX,
-                    y: noteY,
-                    midi,
-                    beats,
-                    color: noteColor,
-                    showRhythm: true,
-                    bgColor,
-                    accidental
-                });
+                if (isRest) {
+                    this.drawRestGlyph(ctx, { x: noteX, topY, lineGap, beats, color: noteColor });
+                } else {
+                    this.drawLedgerLines(ctx, noteX, noteY, topY, lineGap, 14);
+                    this.drawNoteGlyph(ctx, {
+                        x: noteX,
+                        y: noteY,
+                        midi,
+                        beats,
+                        color: noteColor,
+                        showRhythm: true,
+                        bgColor,
+                        accidental
+                    });
+                }
 
-                const noteName = this.midiHandler.midiToNoteName(midi);
+                const noteName = isRest ? `⏸ ${beats}T` : this.midiHandler.midiToNoteName(midi);
                 const labelY = topY + 4 * lineGap + 32;
                 ctx.fillStyle = isExport && !hasAvgCents ? '#111827' : noteColor;
                 ctx.font = (isSelected || isPlaying) ? 'bold 12px sans-serif' : 'bold 11px sans-serif';

@@ -1,3 +1,24 @@
+const GM_PROGRAM_MAP = {
+    cello: 42,
+    violin: 40,
+    guitar: 24,
+    bass: 32,
+    choir: 52,
+    piano: 0,
+    organ: 19,
+    marimba: 12
+};
+
+export function getGmProgramForInstrument(instrument = 'cello') {
+    return Object.prototype.hasOwnProperty.call(GM_PROGRAM_MAP, instrument)
+        ? GM_PROGRAM_MAP[instrument]
+        : 42;
+}
+
+export function isRestNote(item) {
+    return Boolean(item && (item.isRest || item.midi === null || item.midi === undefined));
+}
+
 export function quantizeBeats(durationSec, bpm = 80) {
     const safeDur = Math.max(0.08, durationSec);
     const secondsPerBeat = 60.0 / (bpm || 80);
@@ -74,6 +95,7 @@ export function cleanupNoteSequence(noteList) {
             const prev = notes[i - 1];
             const curr = notes[i];
             const next = notes[i + 1];
+            if (isRestNote(prev) || isRestNote(curr) || isRestNote(next)) continue;
             if (prev.midi === next.midi && curr.midi === prev.midi + 12 && curr.durationBeats <= 1.5) {
                 notes.splice(i - 1, 3, mergeNoteGroup(prev.midi, Array.of(prev, curr, next)));
                 changed = true;
@@ -86,6 +108,7 @@ export function cleanupNoteSequence(noteList) {
         for (let i = 0; i < notes.length - 1; i++) {
             const a = notes[i];
             const b = notes[i + 1];
+            if (isRestNote(a) || isRestNote(b)) continue;
             if (Math.abs(a.midi - b.midi) === 12) {
                 const lower = a.midi < b.midi ? a : b;
                 const upper = a.midi > b.midi ? a : b;
@@ -103,6 +126,7 @@ export function cleanupNoteSequence(noteList) {
             const prev = notes[i - 1];
             const curr = notes[i];
             const next = notes[i + 1];
+            if (isRestNote(prev) || isRestNote(curr) || isRestNote(next)) continue;
             const semiDiff = Math.abs(curr.midi - prev.midi);
             const currMs = (curr.endPerfMs !== undefined && curr.startPerfMs !== undefined)
                 ? (curr.endPerfMs - curr.startPerfMs)
@@ -127,6 +151,7 @@ export function cleanupNoteSequence(noteList) {
         for (let i = 0; i < notes.length - 1; i++) {
             const a = notes[i];
             const b = notes[i + 1];
+            if (isRestNote(a) || isRestNote(b)) continue;
             if (a.midi !== b.midi) continue;
 
             const isQuickFragment = (n) => {
@@ -297,6 +322,9 @@ export class MidiRecorder {
         this.activeNote = null;
         this.bpm = bpm || 80;
         this.recordedNotes = notes.map(n => {
+            if (isRestNote(n)) {
+                return { isRest: true, midi: null, durationBeats: n.durationBeats || 1 };
+            }
             const item = {
                 midi: n.midi,
                 durationBeats: n.durationBeats || 1
@@ -394,11 +422,12 @@ export class MidiRecorder {
         let currentOffsetSec = 0.05;
 
         this.recordedNotes.forEach((note, index) => {
-            const durSec = note.durationBeats * secondsPerBeat;
-            const startTime = ctx.currentTime + currentOffsetSec;
-            const freq = referenceA4 * Math.pow(2, (note.midi - 69) / 12);
-
-            this.scheduleInstrumentNote(ctx, freq, startTime, durSec, instrument);
+            const durSec = (note.durationBeats || 1) * secondsPerBeat;
+            if (!isRestNote(note)) {
+                const startTime = ctx.currentTime + currentOffsetSec;
+                const freq = referenceA4 * Math.pow(2, (note.midi - 69) / 12);
+                this.scheduleInstrumentNote(ctx, freq, startTime, durSec, instrument);
+            }
 
             const timer = setTimeout(() => {
                 if (this.isPlaying && onNoteHighlight) {
@@ -443,9 +472,11 @@ export class MidiRecorder {
             const inst = track.instrument || 'cello';
             track.notes.forEach((note, index) => {
                 const durSec = (note.durationBeats || 1) * secondsPerBeat;
-                const startTime = ctx.currentTime + currentOffsetSec;
-                const freq = referenceA4 * Math.pow(2, (note.midi - 69) / 12);
-                this.scheduleInstrumentNote(ctx, freq, startTime, durSec, inst);
+                if (!isRestNote(note)) {
+                    const startTime = ctx.currentTime + currentOffsetSec;
+                    const freq = referenceA4 * Math.pow(2, (note.midi - 69) / 12);
+                    this.scheduleInstrumentNote(ctx, freq, startTime, durSec, inst);
+                }
 
                 if (tIdx === activeTrackIndex) {
                     const timer = setTimeout(() => {
@@ -470,7 +501,7 @@ export class MidiRecorder {
         if (nonEmpty.length === 0) return null;
         if (nonEmpty.length === 1) {
             this.loadFromNotes(nonEmpty[0].notes, bpm);
-            return this.buildMidiBytes();
+            return this.buildMidiBytes(nonEmpty[0].instrument || 'cello');
         }
 
         const tpq = 480;
@@ -500,12 +531,20 @@ export class MidiRecorder {
             trackData.push(0x00, 0xFF, 0x03, ...writeVarLen(nameBytes.length), ...nameBytes);
 
             const ch = idx % 16;
+            const program = getGmProgramForInstrument(track.instrument || 'cello');
+            trackData.push(0x00, 0xC0 | ch, program);
+            let pendingRestTicks = 0;
             track.notes.forEach(note => {
                 const ticks = Math.max(60, Math.round((note.durationBeats || 1) * tpq));
-                trackData.push(...writeVarLen(0), 0x90 | ch, note.midi, 85);
+                if (isRestNote(note)) {
+                    pendingRestTicks += ticks;
+                    return;
+                }
+                trackData.push(...writeVarLen(pendingRestTicks), 0x90 | ch, note.midi, 85);
+                pendingRestTicks = 0;
                 trackData.push(...writeVarLen(ticks), 0x80 | ch, note.midi, 0);
             });
-            trackData.push(0x00, 0xFF, 0x2F, 0x00);
+            trackData.push(...writeVarLen(pendingRestTicks), 0xFF, 0x2F, 0x00);
 
             const tLen = trackData.length;
             const tHeader = Array.of(
@@ -654,7 +693,7 @@ export class MidiRecorder {
         }
     }
 
-    buildMidiBytes() {
+    buildMidiBytes(instrument = 'cello') {
         if (this.recordedNotes.length === 0) return null;
 
         const tpq = 480;
@@ -665,6 +704,8 @@ export class MidiRecorder {
             (usPerBeat >> 8) & 0xFF,
             usPerBeat & 0xFF
         );
+        const program = getGmProgramForInstrument(instrument);
+        trackData.push(0x00, 0xC0, program);
 
         const writeVarLen = (val) => {
             const bytes = Array.of(val & 0x7F);
@@ -676,13 +717,19 @@ export class MidiRecorder {
             return bytes;
         };
 
+        let pendingRestTicks = 0;
         this.recordedNotes.forEach(note => {
-            const ticks = Math.round(note.durationBeats * tpq);
-            trackData.push(...writeVarLen(0), 0x90, note.midi, 85);
+            const ticks = Math.max(60, Math.round((note.durationBeats || 1) * tpq));
+            if (isRestNote(note)) {
+                pendingRestTicks += ticks;
+                return;
+            }
+            trackData.push(...writeVarLen(pendingRestTicks), 0x90, note.midi, 85);
+            pendingRestTicks = 0;
             trackData.push(...writeVarLen(ticks), 0x80, note.midi, 0);
         });
 
-        trackData.push(0x00, 0xFF, 0x2F, 0x00);
+        trackData.push(...writeVarLen(pendingRestTicks), 0xFF, 0x2F, 0x00);
 
         const header = Array.of(
             0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
@@ -699,8 +746,8 @@ export class MidiRecorder {
         return new Uint8Array(header.concat(trackHeader, trackData));
     }
 
-    async saveToAppLibrary(title, posContext = { pos: 1, minFret: 1, maxFret: 6 }) {
-        const bytes = this.buildMidiBytes();
+    async saveToAppLibrary(title, posContext = { pos: 1, minFret: 1, maxFret: 6 }, overrideBytes = null) {
+        const bytes = overrideBytes || this.buildMidiBytes();
         if (!bytes) {
             alert('Es wurden noch keine Töne aufgezeichnet.');
             return null;
@@ -749,8 +796,8 @@ export class MidiRecorder {
         return newEntry;
     }
 
-    downloadMidi(filename = 'cello_aufnahme.mid') {
-        const fileBytes = this.buildMidiBytes();
+    downloadMidi(filename = 'cello_aufnahme.mid', instrument = 'cello') {
+        const fileBytes = this.buildMidiBytes(instrument);
         if (!fileBytes) {
             alert('Es wurden noch keine Töne aufgezeichnet.');
             return;

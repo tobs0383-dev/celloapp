@@ -212,6 +212,7 @@ export class CelloAudioEngine {
         this.calibrationRmsSamples = new Array();
         this.isCapturingGainSamples = false;
         this.gainSampleRecords = new Array();
+        this.gainCaptureAbort = null;
         this.gradualToneNodes = null;
         this.lastDetectRunMs = 0;
         this.detectIntervalMs = 32; // ~30 Hz verhindert Hauptthread-Überlastung auf 60/120-Hz-Displays
@@ -234,25 +235,46 @@ export class CelloAudioEngine {
         this.rmsThreshold = this.baseRmsThreshold * this.noiseGateScale;
     }
 
+    abortGainSampleCapture() {
+        if (this.gainCaptureAbort) {
+            const abortFn = this.gainCaptureAbort;
+            this.gainCaptureAbort = null;
+            abortFn();
+        }
+        this.isCapturingGainSamples = false;
+        this.gainSampleRecords = new Array();
+    }
+
     captureAudioSampleWindow(durationMs = 2500, onTick = null) {
+        this.abortGainSampleCapture();
         return new Promise((resolve) => {
             this.gainSampleRecords = new Array();
             this.isCapturingGainSamples = true;
             const started = performance.now();
+            let finished = false;
+            let timeoutId = null;
             if (onTick) onTick(0, durationMs);
             const tickId = onTick ? setInterval(() => {
+                if (finished) return;
                 const elapsed = Math.min(durationMs, performance.now() - started);
                 onTick(elapsed, durationMs);
             }, 150) : null;
 
-            setTimeout(() => {
+            const finalize = (aborted = false) => {
+                if (finished) return;
+                finished = true;
+                if (timeoutId) clearTimeout(timeoutId);
                 if (tickId) clearInterval(tickId);
+                if (this.gainCaptureAbort === abortHandler) this.gainCaptureAbort = null;
                 this.isCapturingGainSamples = false;
-                const records = this.gainSampleRecords.slice();
+                const records = aborted ? new Array() : this.gainSampleRecords.slice();
                 this.gainSampleRecords = new Array();
-                if (onTick) onTick(durationMs, durationMs);
+                if (!aborted && onTick) onTick(durationMs, durationMs);
                 resolve(records);
-            }, durationMs);
+            };
+            const abortHandler = () => finalize(true);
+            this.gainCaptureAbort = abortHandler;
+            timeoutId = setTimeout(() => finalize(false), durationMs);
         });
     }
 
@@ -268,28 +290,28 @@ export class CelloAudioEngine {
             return { optimalGain: 5.0, recommendedThreshold: 0.0065, weakSignal: true, playPostRms: 0, noisePostRms: 0 };
         }
 
-        const p85Play = usedPlay[Math.min(usedPlay.length - 1, Math.floor(usedPlay.length * 0.85))];
+        const p90Play = usedPlay[Math.min(usedPlay.length - 1, Math.floor(usedPlay.length * 0.90))];
         const p95Peak = playPeaks.length > 0
             ? playPeaks[Math.min(playPeaks.length - 1, Math.floor(playPeaks.length * 0.95))]
-            : (p85Play * 2.5);
+            : (p90Play * 2.5);
 
-        const weakSignal = p85Play < 0.0006;
-        let idealGain = weakSignal ? 8.0 : (0.155 / p85Play);
+        const weakSignal = p90Play < 0.0006;
+        let idealGain = weakSignal ? 8.0 : (0.155 / p90Play);
         if (p95Peak > 0.002) {
             const peakCap = 0.78 / p95Peak;
             idealGain = Math.min(idealGain, Math.max(1.0, peakCap));
         }
         const optimalGain = Math.max(1.0, Math.min(12.0, Math.round(idealGain * 2) / 2));
 
-        const p95QuietRaw = quietRms.length > 0
-            ? quietRms[Math.min(quietRms.length - 1, Math.floor(quietRms.length * 0.95))]
-            : (p85Play * 0.12);
+        const p80QuietRaw = quietRms.length > 0
+            ? quietRms[Math.min(quietRms.length - 1, Math.floor(quietRms.length * 0.80))]
+            : (p90Play * 0.12);
 
-        const playPostRms = p85Play * optimalGain;
-        const noisePostRms = p95QuietRaw * optimalGain;
+        const playPostRms = p90Play * optimalGain;
+        const noisePostRms = p80QuietRaw * optimalGain;
         const rawThresh = Math.max(0.0045, noisePostRms * 1.45);
-        const maxSafeThresh = playPostRms > 0.02 ? playPostRms * 0.42 : 0.08;
-        const recommendedThreshold = Math.max(0.0045, Math.min(0.08, Number(Math.min(rawThresh, maxSafeThresh).toFixed(4))));
+        const maxSafeThresh = playPostRms > 0.02 ? playPostRms * 0.42 : 0.06;
+        const recommendedThreshold = Math.max(0.0045, Math.min(0.06, Number(Math.min(rawThresh, maxSafeThresh).toFixed(4))));
 
         return {
             optimalGain,
@@ -307,16 +329,10 @@ export class CelloAudioEngine {
 
     setInputProfile(profile) {
         if (profile === 'ecello') {
-            this.setMicGain(1.0);
             this.baseRmsThreshold = 0.010;  // Filtert Kabel-/Bogen-Nebengeräusche sauber aus
             this.yinThreshold = 0.22;  // Strenge Tonreinheit für direktes Line-Signal
-        } else if (profile === 'acoustic_far') {
-            this.setMicGain(5.0);
-            this.baseRmsThreshold = 0.005;  // Empfindlich für größeren Abstand ohne Ruhe-Brummen
-            this.yinThreshold = 0.32;  // Hohe Raumhall-Toleranz
         } else {
-            // Standard: 'acoustic' (iPad/iPhone auf dem Notenständer)
-            this.setMicGain(3.0);
+            // Standard: 'acoustic' (eingebautes Mikrofon)
             this.baseRmsThreshold = 0.0075;
             this.yinThreshold = 0.28;
         }

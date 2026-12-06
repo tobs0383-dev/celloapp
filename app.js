@@ -93,7 +93,7 @@ class CelloApp {
         this.editorTitle = 'Meine Aufnahme';
         this.selectedEditorIndex = -1;
         this.selectedEditorIndices = new Set();
-        this.editorTool = 'move'; // 'move' | 'pen' | 'eraser' | 'select'
+        this.editorTool = 'move'; // 'move' | 'pen' | 'rest' | 'eraser' | 'select'
         this.editorClipboard = new Array();
         this.editorMarquee = null;
         this.playingEditorIndex = -1;
@@ -184,6 +184,9 @@ class CelloApp {
         this.autoGainRunning = false;
         this.autoGainCancelRequested = false;
         this.autoGainAutoCloseTimer = null;
+        this.sessionAutoGainShown = (() => {
+            try { return sessionStorage.getItem('cello_autogain_session_v1') === '1'; } catch (_) { return false; }
+        })();
         this.lastSilentFrameRendered = false;
         this.lastSilentCurveDrawMs = 0;
 
@@ -284,7 +287,11 @@ class CelloApp {
             },
             onSelectExercise: (idx) => {
                 if (this.midiHandler.manifest[idx]) {
-                    this.loadManifestEntry(this.midiHandler.manifest[idx], { preserveMode: true });
+                    if (this.mode === 'editor') {
+                        this.loadEditorManifestEntry(idx);
+                    } else {
+                        this.loadManifestEntry(this.midiHandler.manifest[idx], { preserveMode: true });
+                    }
                 }
             },
             onUploadMidi: (file) => this.handleMidiUpload(file),
@@ -654,6 +661,11 @@ class CelloApp {
         }
     }
 
+    markSessionAutoGainShown() {
+        this.sessionAutoGainShown = true;
+        try { sessionStorage.setItem('cello_autogain_session_v1', '1'); } catch (_) {}
+    }
+
     closeAutoGainModal() {
         if (this.autoGainAutoCloseTimer) {
             clearTimeout(this.autoGainAutoCloseTimer);
@@ -661,6 +673,7 @@ class CelloApp {
         }
         if (this.autoGainRunning) {
             this.autoGainCancelRequested = true;
+            this.audioEngine.abortGainSampleCapture();
         }
         if (!this.profileStore.hasGainConfig()) {
             const def = this.getEffectiveDefaultGain(this.playedInstrument);
@@ -782,6 +795,7 @@ class CelloApp {
     selectGainPreset(val) {
         if (this.autoGainRunning) {
             this.autoGainCancelRequested = true;
+            this.audioEngine.abortGainSampleCapture();
         }
         if (val === 'auto') {
             const existing = this.profileStore.getGainConfig();
@@ -1535,7 +1549,10 @@ class CelloApp {
                 this.lastSilentFrameRendered = false;
                 this.syncWakeLock();
                 this.updateBeginnerGuide();
-                if (!this.profileStore.hasGainConfig()) {
+                const gainCfg = this.profileStore.getGainConfig();
+                const isFixedMode = Boolean(gainCfg && gainCfg.mode === 'fixed');
+                if (!this.sessionAutoGainShown && !isFixedMode) {
+                    this.markSessionAutoGainShown();
                     await this.openAutoGainModal({ autoStart: true });
                 }
                 if (this.mode === 'melody' && !this.melodyRunFinished) {
@@ -2114,9 +2131,18 @@ class CelloApp {
                 maxFret: this.fretUI.maxFret
             };
             if (source === 'editor') {
+                this.syncActiveTrackNotesRef();
                 const bpm = Number(document.getElementById('inputBpm')?.value) || this.editorBpm || 80;
-                this.editorPlayer.loadFromNotes(this.editorNotes, bpm);
-                savedEntry = await this.editorPlayer.saveToAppLibrary(cleanTitle, posMeta);
+                const nonEmptyTracks = this.editorTracks.filter(t => t.notes && t.notes.length > 0);
+                let editorBytes = null;
+                if (nonEmptyTracks.length > 1) {
+                    editorBytes = this.editorPlayer.buildMultiTrackMidiBytes(nonEmptyTracks, bpm);
+                } else {
+                    const trackInst = nonEmptyTracks[0]?.instrument || document.getElementById('selectEditorInstrument')?.value || 'cello';
+                    this.editorPlayer.loadFromNotes(this.editorNotes, bpm);
+                    editorBytes = this.editorPlayer.buildMidiBytes(trackInst);
+                }
+                savedEntry = await this.editorPlayer.saveToAppLibrary(cleanTitle, posMeta, editorBytes);
                 this.editorTitle = cleanTitle;
             } else {
                 savedEntry = await this.recorder.saveToAppLibrary(cleanTitle, posMeta);
@@ -2672,6 +2698,9 @@ class CelloApp {
 
     syncEditorFromRecorder() {
         this.editorNotes = this.recorder.recordedNotes.map(n => {
+            if (n.isRest || n.midi === null || n.midi === undefined) {
+                return { isRest: true, midi: null, durationBeats: n.durationBeats || 1 };
+            }
             const copy = { midi: n.midi, durationBeats: n.durationBeats || 1 };
             if (typeof n.avgCents === 'number') copy.avgCents = n.avgCents;
             return copy;
@@ -2806,7 +2835,7 @@ class CelloApp {
     }
 
     setEditorTool(tool = 'move') {
-        if (!Array.of('move', 'pen', 'eraser', 'select').includes(tool)) return;
+        if (!Array.of('move', 'pen', 'rest', 'eraser', 'select').includes(tool)) return;
         this.editorTool = tool;
         this.editorMarquee = null;
         this.ui.setEditorToolState(tool);
@@ -2817,30 +2846,41 @@ class CelloApp {
     updateEditorSelectionUI() {
         const sel = this.getActiveEditorSelectionSorted();
         const note = sel.length > 0 ? this.editorNotes[this.selectedEditorIndex >= 0 ? this.selectedEditorIndex : sel[0]] : null;
+        const hasPitchSel = sel.some(i => {
+            const it = this.editorNotes[i];
+            return Boolean(it && !it.isRest && typeof it.midi === 'number');
+        });
         this.ui.setEditorSelectionUI(
             note,
             this.selectedEditorIndex,
             this.editorNotes.length,
             sel.length,
             this.selectedEditorIndices,
-            this.editorClipboard.length
+            this.editorClipboard.length,
+            hasPitchSel
         );
         if (sel.length > 1) {
-            this.ui.setEditorStatus(`${sel.length} Noten ausgewählt (Kopieren / ▲▼ / 🗑)`);
+            this.ui.setEditorStatus(`${sel.length} Elemente ausgewählt (Kopieren / ▲▼ / 🗑)`);
         } else if (note) {
-            const name = this.midiHandler.midiToNoteName(note.midi);
-            const centsTxt = typeof note.avgCents === 'number'
-                ? ` · ${note.avgCents > 0 ? '+' : ''}${Math.round(note.avgCents)}c`
-                : '';
-            this.ui.setEditorStatus(`Ausgewählt: ${name} (${note.durationBeats}T${centsTxt})`);
+            if (note.isRest || note.midi === null || note.midi === undefined) {
+                this.ui.setEditorStatus(`Ausgewählt: ⏸ Pause (${note.durationBeats || 1}T)`);
+            } else {
+                const name = this.midiHandler.midiToNoteName(note.midi);
+                const centsTxt = typeof note.avgCents === 'number'
+                    ? ` · ${note.avgCents > 0 ? '+' : ''}${Math.round(note.avgCents)}c`
+                    : '';
+                this.ui.setEditorStatus(`Ausgewählt: ${name} (${note.durationBeats}T${centsTxt})`);
+            }
         } else if (this.editorTool === 'pen') {
             this.ui.setEditorStatus('✏️ Klicken / Tippen zum Einzeichnen neuer Noten');
+        } else if (this.editorTool === 'rest') {
+            this.ui.setEditorStatus('⏸ Klicken / Tippen zum Einzeichnen einer Pause');
         } else if (this.editorTool === 'eraser') {
-            this.ui.setEditorStatus('🧽 Klicken / Überfahren löscht Noten sofort');
+            this.ui.setEditorStatus('🧽 Klicken / Überfahren löscht Noten & Pausen sofort');
         } else if (this.editorTool === 'select') {
             this.ui.setEditorStatus('⬚ Rahmen über mehrere Noten ziehen');
         } else {
-            this.ui.setEditorStatus(`${this.editorNotes.length} Noten · antippen/ziehen`);
+            this.ui.setEditorStatus(`${this.editorNotes.length} Elemente · antippen/ziehen`);
         }
     }
 
@@ -2883,6 +2923,16 @@ class CelloApp {
                     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
                 }
                 canvas.classList.add('is-dragging');
+                this.updateEditorSelectionUI();
+                this.renderVisuals();
+                return;
+            }
+
+            if (this.editorTool === 'rest') {
+                const placement = this.fretUI.editorCoordsToPlacement(e.clientX, e.clientY, this.editorNotes.length);
+                const newRest = { isRest: true, midi: null, durationBeats: 1 };
+                this.editorNotes.splice(placement.insertIndex, 0, newRest);
+                this.setEditorSelection(Array.of(placement.insertIndex), placement.insertIndex);
                 this.updateEditorSelectionUI();
                 this.renderVisuals();
                 return;
@@ -2991,12 +3041,15 @@ class CelloApp {
             const scaleY = rect.height ? (canvas.height / rect.height) : 1;
             const scaleX = rect.width ? (canvas.width / rect.width) : 1;
 
-            const semiDelta = Math.round((-dy * scaleY) / 10);
-            const newMidi = Math.max(36, Math.min(76, drag.startMidi + semiDelta));
             let dirty = false;
-            if (this.editorNotes[idx].midi !== newMidi) {
-                this.editorNotes[idx].midi = newMidi;
-                dirty = true;
+            const curItem = this.editorNotes[idx];
+            if (!curItem.isRest && typeof curItem.midi === 'number' && typeof drag.startMidi === 'number') {
+                const semiDelta = Math.round((-dy * scaleY) / 10);
+                const newMidi = Math.max(36, Math.min(76, drag.startMidi + semiDelta));
+                if (curItem.midi !== newMidi) {
+                    curItem.midi = newMidi;
+                    dirty = true;
+                }
             }
 
             if (drag.mode === 'move') {
@@ -3090,7 +3143,9 @@ class CelloApp {
         if (sel.length === 0) return;
         for (const idx of sel) {
             const note = this.editorNotes[idx];
-            if (note) note.midi = Math.max(36, Math.min(76, note.midi + delta));
+            if (note && !note.isRest && typeof note.midi === 'number') {
+                note.midi = Math.max(36, Math.min(76, note.midi + delta));
+            }
         }
         this.updateEditorSelectionUI();
         this.renderVisuals();
@@ -3160,6 +3215,9 @@ class CelloApp {
         if (sel.length === 0) return;
         this.editorClipboard = sel.map(i => {
             const n = this.editorNotes[i];
+            if (n.isRest || n.midi === null || n.midi === undefined) {
+                return { isRest: true, midi: null, durationBeats: n.durationBeats || 1 };
+            }
             const copy = { midi: n.midi, durationBeats: n.durationBeats || 1 };
             if (typeof n.avgCents === 'number') copy.avgCents = n.avgCents;
             return copy;
@@ -3309,19 +3367,58 @@ class CelloApp {
         this.stopAllPlayback();
         if (this.editorRecorder.isRecording) this.stopEditorRecording();
         const parsed = await this.midiHandler.loadMidiFromUrl(entry.path);
-        const objs = parsed.noteObjects && parsed.noteObjects.length > 0
-            ? parsed.noteObjects
-            : parsed.notes.map(m => ({ midi: m, durationBeats: 1 }));
-        this.editorNotes = objs.map(n => ({ midi: n.midi, durationBeats: n.durationBeats || 1 }));
+        const cloneNotes = (list) => (list || new Array()).map(n => (n.isRest || n.midi === null || n.midi === undefined)
+            ? { isRest: true, midi: null, durationBeats: n.durationBeats || 1 }
+            : { midi: n.midi, durationBeats: n.durationBeats || 1 });
+
+        if (Array.isArray(parsed.tracks) && parsed.tracks.length > 0) {
+            this.editorTracks = parsed.tracks.slice(0, 4).map((trk, i) => ({
+                id: i + 1,
+                name: trk.name || (i === 0 ? 'Melodie' : `Spur ${i + 1}`),
+                instrument: trk.instrument || 'cello',
+                muted: false,
+                notes: cloneNotes(trk.notes)
+            }));
+        } else {
+            const objs = parsed.noteObjects && parsed.noteObjects.length > 0
+                ? parsed.noteObjects
+                : parsed.notes.map(m => ({ midi: m, durationBeats: 1 }));
+            this.editorTracks = Array.of({
+                id: 1,
+                name: 'Spur 1 (Cello)',
+                instrument: 'cello',
+                muted: false,
+                notes: cloneNotes(objs)
+            });
+        }
+
+        this.activeEditorTrackIndex = 0;
+        this.editorNotes = this.editorTracks[0].notes;
         this.editorAudioBlob = null;
-        this.syncActiveTrackNotesRef();
-        this.editorBpm = parsed.bpm || Number(document.getElementById('inputBpm')?.value) || 80;
+        const role = this.profileStore.getActiveProfile()?.role || 'student';
+        this.editorMultiTrackExpanded = this.editorTracks.length > 1 || role === 'songwriter';
+
+        this.currentExerciseMeta = entry;
+        this.currentExerciseKey = entry.path || entry.name || '';
+        this.currentNotes = parsed.notes;
+        this.currentMelodyNoteObjects = parsed.noteObjects || parsed.notes.map(m => ({ midi: m, durationBeats: 1 }));
+        this.fretUI.setPositionContext(entry.pos || 1, entry.minFret || 1, entry.maxFret || 6);
+        const selExercise = document.getElementById('selectExercise');
+        if (selExercise) selExercise.value = String(idx);
+
+        this.editorBpm = (parsed.bpm >= 30 && parsed.bpm <= 240)
+            ? parsed.bpm
+            : (Number(document.getElementById('inputBpm')?.value) || 80);
+        this.metronome.setBpm(this.editorBpm);
+        this.ui.setBpmValue(this.editorBpm);
         this.editorTitle = entry.name || 'Geladene Aufnahme';
         this.setEditorSelection(new Array(), -1);
         this.ui.setEditorAudioState(false, false);
         this.syncEditorTracksUI();
         this.updateEditorSelectionUI();
-        this.ui.setEditorStatus(`Geladen: ${this.editorTitle} (${this.editorNotes.length} Noten)`);
+        const totalNotes = this.editorTracks.reduce((sum, trk) => sum + trk.notes.length, 0);
+        const trackHint = this.editorTracks.length > 1 ? ` · ${this.editorTracks.length} Spuren (${totalNotes} Ereignisse)` : ` (${this.editorNotes.length} Noten)`;
+        this.ui.setEditorStatus(`Geladen: ${this.editorTitle}${trackHint}`);
         this.renderVisuals();
     }
 
@@ -3362,8 +3459,9 @@ class CelloApp {
             URL.revokeObjectURL(url);
             return;
         }
+        const trackInst = nonEmptyTracks[0]?.instrument || document.getElementById('selectEditorInstrument')?.value || 'cello';
         this.editorPlayer.loadFromNotes(this.editorNotes, bpm);
-        this.editorPlayer.downloadMidi('cello_notenblatt.mid');
+        this.editorPlayer.downloadMidi('cello_notenblatt.mid', trackInst);
     }
 
     async exportEditorPng() {

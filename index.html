@@ -44,7 +44,7 @@
             <select id="selectExercise" title="Übung oder Lage wählen (nach Schwierigkeit geordnet)"></select>
             <button id="btnMetronome" class="btn-secondary btn-compact" title="Metronom / Drumkit Start/Stop">⏱ Metronom</button>
             <button id="btnOpenProfile" class="btn-secondary btn-profile-pill" title="Lern-Profil wechseln oder Schüler-Profil anlegen">👤 <span id="activeProfileBadge">Profil</span></button>
-            <button type="button" id="btnMobileMenu" class="btn-secondary btn-mobile-menu" title="Instrument, Metronom-Details, Modus, Einstellungen &amp; Hilfe öffnen">☰ Menü</button>
+            <button type="button" id="btnMobileMenu" class="btn-mobile-menu" title="Instrument, Mikrofon-Gain, Metronom, Modus, Einstellungen &amp; Hilfe öffnen">☰ Menü</button>
         </div>
     </header>
 
@@ -553,9 +553,10 @@
             </div>
 
             <div class="editor-group editor-tool-switch" title="Editor-Werkzeug wählen">
-                <button type="button" id="btnToolMove" class="btn-editor-tool active" data-editor-tool="move" title="Noten antippen und verschieben">👆 Bearbeiten</button>
+                <button type="button" id="btnToolMove" class="btn-editor-tool active" data-editor-tool="move" title="Noten &amp; Pausen antippen und verschieben">👆 Bearbeiten</button>
                 <button type="button" id="btnToolPen" class="btn-editor-tool" data-editor-tool="pen" title="Neue Noten direkt ins Notenblatt einzeichnen">✏️ Stift</button>
-                <button type="button" id="btnToolEraser" class="btn-editor-tool" data-editor-tool="eraser" title="Noten durch Antippen oder Überfahren löschen">🧽 Radierer</button>
+                <button type="button" id="btnToolRest" class="btn-editor-tool" data-editor-tool="rest" title="Pausen direkt ins Notenblatt einzeichnen">⏸ Pause</button>
+                <button type="button" id="btnToolEraser" class="btn-editor-tool" data-editor-tool="eraser" title="Noten oder Pausen durch Antippen oder Überfahren löschen">🧽 Radierer</button>
                 <button type="button" id="btnToolSelect" class="btn-editor-tool" data-editor-tool="select" title="Rahmen ziehen für Mehrfachauswahl">⬚ Auswahl</button>
             </div>
 
@@ -583,7 +584,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.22.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.24.1</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -616,11 +617,10 @@
                 </div>
 
                 <div class="setting-item">
-                    <label for="selectMicMode">Mikrofon-Profil</label>
-                    <select id="selectMicMode" title="Eingangs-Profil (E-Cello vs. Akustik)">
-                        <option value="ecello">🎸 E-Cello (1x)</option>
-                        <option value="acoustic" selected>🎻 Akustik (3x)</option>
-                        <option value="acoustic_far">📏 Weit (5x)</option>
+                    <label for="selectMicMode">Mikrofon-Typ</label>
+                    <select id="selectMicMode" title="Eingangs-Typ (E-Cello direkt vs. Akustik-Mikrofon)">
+                        <option value="acoustic" selected>🎙 Akustik-Mikrofon</option>
+                        <option value="ecello">🎸 E-Cello (Kabel / Direkt)</option>
                     </select>
                 </div>
 
@@ -636,24 +636,6 @@
                         <button type="button" id="btnCalibrateSilence" class="btn-secondary btn-compact" title="2 Sekunden Raumstille messen und Schwelle automatisch setzen">🎙 2s Stille messen</button>
                     </div>
                     <span id="silenceCalibStatus" class="feedback-audio-status hidden"></span>
-                </div>
-
-                <div class="setting-item">
-                    <label for="selectGainPreset">Mikrofon-Gain (Empfindlichkeit)</label>
-                    <div class="clap-setting-controls">
-                        <select id="selectGainPreset" title="Auto-Gain oder festen Verstärkungs-Faktor wählen">
-                            <option value="auto" selected>🎯 Auto-Gain (eingemessen)</option>
-                            <option value="1">Fest: 1× (Leise / E-Cello)</option>
-                            <option value="2">Fest: 2× (Nah)</option>
-                            <option value="3">Fest: 3× (Standard)</option>
-                            <option value="5">Fest: 5× (Klavier / Abstand)</option>
-                            <option value="7">Fest: 7× (Leises Klavier)</option>
-                            <option value="9">Fest: 9× (Sehr empfindlich)</option>
-                            <option value="12">Fest: 12× (Maximum)</option>
-                        </select>
-                        <button type="button" id="btnOpenAutoGainSettings" class="btn-secondary btn-compact" title="Auto-Gain Assistent starten">🎯 Einmessen</button>
-                    </div>
-                    <span id="settingsGainStatus" class="feedback-audio-status">Aktiv: 3,0×</span>
                 </div>
 
                 <div class="setting-item">
@@ -1091,18 +1073,19 @@
                     <button type="button" id="btnMenuPlayBuffer" class="btn-secondary btn-compact" disabled>🔊 Anhören</button>
                 </div>
                 <div class="mobile-menu-tools-row">
-                    <button type="button" id="btnMenuAutoGain" class="btn-secondary btn-compact" title="Auto-Gain Assistent zum Einmessen wiederholen">🎯 Auto-Gain</button>
-                    <select id="selectMenuGainPreset" class="btn-secondary btn-compact" title="Alternativ festen Gain-Wert wählen">
-                        <option value="auto" selected>Gain: Auto</option>
-                        <option value="1">Gain: Fest 1×</option>
-                        <option value="2">Gain: Fest 2×</option>
-                        <option value="3">Gain: Fest 3×</option>
-                        <option value="5">Gain: Fest 5×</option>
-                        <option value="7">Gain: Fest 7×</option>
-                        <option value="9">Gain: Fest 9×</option>
-                        <option value="12">Gain: Fest 12×</option>
+                    <label for="selectMenuGainPreset" class="menu-gain-label">🎛 Mikrofon-Gain:</label>
+                    <select id="selectMenuGainPreset" class="btn-secondary btn-compact" title="Auto-Gain oder festen Verstärkungswert wählen">
+                        <option value="auto" selected>🎯 Auto</option>
+                        <option value="1">Fest: 1×</option>
+                        <option value="2">Fest: 2×</option>
+                        <option value="3">Fest: 3×</option>
+                        <option value="5">Fest: 5×</option>
+                        <option value="7">Fest: 7×</option>
+                        <option value="9">Fest: 9×</option>
+                        <option value="12">Fest: 12×</option>
                     </select>
-                    <span id="menuGainStatusBadge" class="menu-mode-tag">3,0×</span>
+                    <button type="button" id="btnMenuAutoGain" class="btn-secondary btn-compact" title="Auto-Gain jetzt neu einmessen">🔄 Einmessen</button>
+                    <span id="menuGainStatusBadge" class="menu-mode-tag">Auto · 3,0×</span>
                 </div>
             </div>
 
@@ -1124,11 +1107,11 @@
     <div class="modal-overlay hidden" id="autoGainModal" role="dialog" aria-modal="true" aria-labelledby="autoGainModalTitle">
         <div class="modal-card">
             <div class="modal-header">
-                <h2 id="autoGainModalTitle">🎯 Auto-Gain · Mikrofon einmessen</h2>
+                <h2 id="autoGainModalTitle">🎯 Auto-Gain · Einmalige Einmessung</h2>
                 <button type="button" id="btnCloseAutoGain" class="btn-secondary btn-icon" title="Schließen">✕</button>
             </div>
             <p class="profile-intro-text">
-                Stelle dein Handy oder iPad am <strong>gewünschten Ort</strong> (z. B. Notenständer oder Klavier) auf. <strong>Spiele zuerst ein paar Töne (4 s)</strong> und sei danach <strong>kurz ruhig (2,5 s)</strong> – die App stellt Gain und Rauschfilter dann optimal ein.
+                Stelle dein Handy oder iPad am <strong>gewünschten Ort</strong> (z. B. Notenständer oder Klavier) auf. <strong>Spiele kurz ein paar Töne (4 s)</strong> und sei danach <strong>kurz ruhig (2,5 s)</strong> – die App passt die Mikrofon-Empfindlichkeit (Gain) jetzt einmalig für diese Session an. Im <strong>☰ Menü</strong> kannst du später jederzeit zwischen <em>Auto</em> und festen Werten wechseln.
             </p>
             <div class="autogain-status-box">
                 <div id="autoGainPhaseText" class="autogain-phase-text">Einmessung startet …</div>
@@ -1137,22 +1120,9 @@
                 </div>
                 <div id="autoGainResultText" class="autogain-result-text hidden"></div>
             </div>
-            <div class="autogain-alt-row">
-                <label for="selectModalFixedGain">Oder festen Gain wählen:</label>
-                <select id="selectModalFixedGain">
-                    <option value="auto" selected>🎯 Auto-Gain</option>
-                    <option value="1">Fest 1×</option>
-                    <option value="2">Fest 2×</option>
-                    <option value="3">Fest 3× (Standard)</option>
-                    <option value="5">Fest 5× (Klavier / Abstand)</option>
-                    <option value="7">Fest 7× (Empfindlich)</option>
-                    <option value="9">Fest 9× (Sehr empfindlich)</option>
-                    <option value="12">Fest 12× (Max)</option>
-                </select>
-                <div class="autogain-actions-row">
-                    <button type="button" id="btnAutoGainRetry" class="btn-secondary hidden">🔄 Wiederholen</button>
-                    <button type="button" id="btnAutoGainCancel" class="btn-secondary">Abbrechen</button>
-                </div>
+            <div class="autogain-footer-row">
+                <button type="button" id="btnAutoGainRetry" class="btn-secondary hidden">🔄 Wiederholen</button>
+                <button type="button" id="btnAutoGainCancel" class="btn-secondary">Abbrechen</button>
             </div>
         </div>
     </div>

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.22.1';
+export const APP_VERSION = '1.24.1';
 export const VERSION_CHECK_INTERVAL_MS = 10 * 60 * 1000; // Alle 10 Minuten
 
 /**

@@ -2065,7 +2065,8 @@ body.mode-editor-active .app-footer {
     font-weight: 600;
 }
 
-#editorCanvas.tool-pen {
+#editorCanvas.tool-pen,
+#editorCanvas.tool-rest {
     cursor: crosshair;
 }
 
@@ -2850,7 +2851,18 @@ body.mode-editor-active .app-footer {
 .btn-mobile-menu {
     display: inline-flex;
     align-items: center;
+    gap: 5px;
     flex-shrink: 0;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    border: 1px solid #818cf8;
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+    transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.btn-mobile-menu:hover {
+    filter: brightness(1.12);
 }
 
 /* Handy Topbar: Modus-Reiter und Nebenkontrollen ins ☰ Menü verlegen */
@@ -3158,14 +3170,18 @@ body.device-mobile .app-container.mode-melody .melody-controls {
     color: var(--color-good);
 }
 
-.autogain-alt-row {
+.menu-gain-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.autogain-footer-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 8px;
-    flex-wrap: wrap;
-    font-size: 12px;
-    color: var(--text-muted);
 }
 
 /* Schwebende Update-Benachrichtigung bei Hintergrundprüfung */

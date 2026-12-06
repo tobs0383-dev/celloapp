@@ -2,6 +2,35 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.24.1] – 2026-12-06
+### Verbessert
+- **Abgerundete Song-Längen bis zu vollständigen Abschlüssen / Da Capos (max. 4×):**
+  - Alle 41 Beispiel-Songs (*Melodien*, *Pop*, *Rock*, *Techno*, *Filmmusik*, *Memes*, *Game-Musik*, *Klassik (Cello)*) auf das **2- bis 4-Fache** verlängert (ca. 20–56 s Spieldauer), sodass keines der Stücke mehr mitten im Thema abbricht.
+  - Stücke enden jetzt jeweils musikalisch sauber nach dem B-/Mittelteil bzw. am **Da Capo** und auf dem Schlussgrundton – z. B. *Ode an die Freude* (`A1–A2–B–A2`), *Für Elise* (`A–B(F-Dur)–A`), *Menuett in G* (`Teil 1–Teil 2–Da Capo bis G`), *Morgen kommt der Weihnachtsmann* (`A–B–Da Capo`), *Korobeiniki* (`A–A–B–A`), *Also sprach Zarathustra* (inkl. 3. Aufschwung bis C-Dur-Kadenz) und *Bruder Jakob* (vollständig aufgelöster 3-stimmiger Kanon-Schluss).
+
+## [1.24.0] – 2026-12-06
+### Verbessert
+- **Verbesserte Rhythmik, Pausen & Mehrstimmigkeit für Beispiel-Songs (`generate_midis.py`):**
+  - Gleichförmige Viertel-Stücke (*Alle meine Entchen*, *Ode an die Freude*, *4-Akkord Pop-Hook*, *Blues Pentatonik in A*, *Dies Irae*, *Morgen kommt der Weihnachtsmann* u. a.) auf authentische Achtel-, punktierte Viertel-, Halbe- und Atem-/Auftakt-Pausen (`(None, beats)`) umgestellt.
+  - Alle 41 Stücke in **Melodien**, **Pop**, **Rock**, **Techno**, **Filmmusik**, **Memes**, **Game-Musik** und **Klassik (Cello)** um passende Begleitstimmen (2–4 Spuren: Klavier, Bass, Violine, Gitarre, Chor, Orgel, Marimba – inkl. echtem 3-stimmigem Kanon bei *Bruder Jakob* & *Kanon in D*) als Standard-MIDI-Format-1 mit General-MIDI Program Changes (`0xC0`) erweitert.
+- **Vollständige Mehrspur-Unterstützung in beiden Editor-Modi (`midihandler.js`, `midiRecorder.js`, `app.js`, `uicontroller.js`):**
+  - `MidiHandler.parseArrayBuffer()` dekodiert Track-Namen (`0xFF 0x03`), GM-Instrumente (`0xC0`) sowie Spur-Pausen sauber getrennt nach Lead-Melodie (für Übe-/Melodie-Modi) und `parsed.tracks` (für den Editor).
+  - `loadEditorManifestEntry()`, das Song-Dropdown (`#selectExercise` im Editor-Modus), `saveToAppLibrary()` und der MIDI-Export/Import laden, synchronisieren (inkl. Song-BPM & Spurenpaneel) und spielen alle Begleitstimmen sowohl im **Songwriter-Editor** als auch im **Lehrer-/Standard-Editor**.
+
+## [1.23.1] – 2026-12-06
+### Hinzugefügt
+- **Pausen in allen Editoren einzeichnen (`⏸ Pause`):**
+  - Neues Werkzeug **`⏸ Pause`** (`#btnToolRest` / `editorTool = 'rest'`) in der Editor-Leiste (für Songwriter, Lehrer & Schüler): Klick/Tap ins Notenblatt fügt eine Pause ein (`1T`), deren Länge sich über **`♩ Länge`** (`Achtel`, `Viertel`, `Punktierte`, `Halbe`, `Ganze`) umschalten, per Ziehen/Pfeiltasten verschieben, kopieren/einfügen und mit `🧽 Radierer` oder `🗑` löschen lässt.
+  - Vollständige Darstellung echter Pausenzeichen (`drawRestGlyph`) im Editor, PNG-Export, Aufnahme-Notenblatt und Live-Verlauf sowie exaktes Timing bei Ein-/Mehrspur-Wiedergabe, Auto-Bereinigen (`cleanupNoteSequence`) und MIDI-Export/Re-Import (`midiRecorder.js`, `midihandler.js`).
+
+## [1.23.0] – 2026-12-06
+### Verbessert
+- **Bereinigte Auto-Gain-Logik & einmalige Session-Erklärung:**
+  - Doppelte Gain-Regler und -Hinweise aus **⚙️ Einstellungen** (`#selectGainPreset`, Gain-Faktoren bei `#selectMicMode`) und dem Auto-Gain-Popup (`#selectModalFixedGain`) entfernt.
+  - Die Gain-Einstellung befindet sich jetzt zentral an einer Stelle im **`☰ Menü`** (`#selectMenuGainPreset` mit **Auto** und festen Stufen `1×`–`12×` sowie `🔄 Einmessen`).
+  - Beim **ersten Start des Mikrofons pro Session** erscheint (im Auto-Modus) automatisch einmalig das Erklär- und Einmess-Popup (`#autoGainModal`); manuelles Abbrechen beendet laufende Messfenster sofort sauber (`abortGainSampleCapture`), und gesetzter fester Gain wird nicht überschrieben.
+- **Farblich hervorgehobener Menü-Button:** Der Button **`☰ Menü`** (`#btnMobileMenu`) hebt sich jetzt deutlich durch einen violett-blauen Farbverlauf (`#6366f1` → `#4f46e5`) in der Kopfleiste ab.
+
 ## [1.22.1] – 2026-12-06
 ### Verbessert
 - **Schnellere Tonerkennung & großzügiger Ton-Spielraum für Klavier und Gitarre:**

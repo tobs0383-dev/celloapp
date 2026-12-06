@@ -792,11 +792,7 @@ export class UIController {
             this.setModalOpen('helpModal', true);
         });
 
-        // Gain- & Auto-Gain-Steuerung (Einstellungen, Handy-Menü, Auto-Gain-Modal)
-        bindClick('btnOpenAutoGainSettings', () => {
-            this.setModalOpen('settingsModal', false);
-            this.cb.onOpenAutoGain?.();
-        });
+        // Gain- & Auto-Gain-Steuerung (nur im Menü + einmaliges Session-Popup)
         bindClick('btnMenuAutoGain', () => {
             this.setModalOpen('mobileMenuModal', false);
             this.cb.onOpenAutoGain?.();
@@ -812,13 +808,12 @@ export class UIController {
             });
         }
 
-        ['selectGainPreset', 'selectMenuGainPreset', 'selectModalFixedGain'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('change', (e) => {
+        const selectMenuGain = document.getElementById('selectMenuGainPreset');
+        if (selectMenuGain) {
+            selectMenuGain.addEventListener('change', (e) => {
                 this.cb.onSelectGainPreset?.(e.target.value);
             });
-        });
+        }
     }
 
     setAudioButtonState(isRunning) {
@@ -832,22 +827,18 @@ export class UIController {
         const formattedGain = numGain.toFixed(1).replace('.', ',');
         const selectVal = mode === 'fixed' ? String(Math.round(numGain)) : 'auto';
 
-        ['selectGainPreset', 'selectMenuGainPreset', 'selectModalFixedGain'].forEach((id) => {
-            const sel = document.getElementById(id);
-            if (!sel) return;
-            const hasOption = Array.from(sel.options).some((opt) => opt.value === selectVal);
-            sel.value = hasOption ? selectVal : (mode === 'fixed' ? 'auto' : 'auto');
-        });
-
-        const statusLabel = mode === 'fixed'
-            ? `Fest: ${formattedGain}×`
-            : (hasCalibrated ? `Auto (${formattedGain}×)` : `Auto-Standard (${formattedGain}×)`);
-
-        const settingsStatus = document.getElementById('settingsGainStatus');
-        if (settingsStatus) settingsStatus.textContent = statusLabel;
+        const menuSel = document.getElementById('selectMenuGainPreset');
+        if (menuSel) {
+            const hasOption = Array.from(menuSel.options).some((opt) => opt.value === selectVal);
+            menuSel.value = hasOption ? selectVal : 'auto';
+        }
 
         const menuBadge = document.getElementById('menuGainStatusBadge');
-        if (menuBadge) menuBadge.textContent = mode === 'fixed' ? `${formattedGain}× (Fest)` : `${formattedGain}×`;
+        if (menuBadge) {
+            menuBadge.textContent = mode === 'fixed'
+                ? `Fest · ${formattedGain}×`
+                : (hasCalibrated ? `Auto · ${formattedGain}×` : `Auto-Std · ${formattedGain}×`);
+        }
     }
 
     setAutoGainProgress({ busy = false, phaseText = '', progress = 0, resultText = '', canRetry = false } = {}) {
@@ -1409,7 +1400,7 @@ export class UIController {
             if (includePlaceholder) {
                 const placeholder = document.createElement('option');
                 placeholder.value = '';
-                placeholder.textContent = '📂 Aufnahme laden…';
+                placeholder.textContent = '📂 Song / Aufnahme laden…';
                 select.appendChild(placeholder);
             }
             const groups = {};
@@ -1647,12 +1638,13 @@ export class UIController {
         if (el) el.textContent = text;
     }
 
-    setEditorSelectionUI(selectedNote, selectedIndex, totalNotes, selectedCount = 0, selectedIndices = new Set(), clipboardCount = 0) {
+    setEditorSelectionUI(selectedNote, selectedIndex, totalNotes, selectedCount = 0, selectedIndices = new Set(), clipboardCount = 0, hasPitchSelection = null) {
         const effCount = selectedCount > 0 ? selectedCount : (selectedNote && selectedIndex >= 0 && selectedIndex < totalNotes ? 1 : 0);
         const hasSel = effCount > 0;
+        const allowPitch = hasPitchSelection !== null
+            ? Boolean(hasPitchSelection)
+            : Boolean(hasSel && (!selectedNote || (!selectedNote.isRest && selectedNote.midi !== null && selectedNote.midi !== undefined)));
         const ids = Array.of(
-            'btnEditorPitchUp',
-            'btnEditorPitchDown',
             'btnEditorMoveLeft',
             'btnEditorMoveRight',
             'btnEditorDuration',
@@ -1662,6 +1654,10 @@ export class UIController {
         ids.forEach(id => {
             const btn = document.getElementById(id);
             if (btn) btn.disabled = !hasSel;
+        });
+        ['btnEditorPitchUp', 'btnEditorPitchDown'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) btn.disabled = !hasSel || !allowPitch;
         });
 
         const sortedSel = Array.from(selectedIndices).filter(i => i >= 0 && i < totalNotes).sort((a, b) => a - b);
@@ -1682,7 +1678,7 @@ export class UIController {
         });
         const canvas = document.getElementById('editorCanvas');
         if (canvas) {
-            canvas.classList.remove('tool-move', 'tool-pen', 'tool-eraser', 'tool-select');
+            canvas.classList.remove('tool-move', 'tool-pen', 'tool-rest', 'tool-eraser', 'tool-select');
             canvas.classList.add(`tool-${tool}`);
         }
     }

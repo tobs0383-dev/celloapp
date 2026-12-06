@@ -2,6 +2,10 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.37.1] – 2026-12-06
+### Korrektur
+- **Erststart-Tutorial „🎚 Stimmen ist wichtig“ (`tutorials.js`):** Formulierung im dritten Schritt instrumentenneutral angepasst („Während du dein Instrument stimmst …“ statt Nennung einzelner Saitensätze).
+
 ## [1.37.0] – 2026-12-06
 ### Neu & Verbessert
 - **Erststart-Tutorial „🎚 Stimmen ist wichtig“ (`tutorials.js`, `index.html`, `uicontroller.js`, `app.js`):**

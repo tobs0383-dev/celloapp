@@ -168,8 +168,6 @@ export function getTutorialForMode(mode, role = 'student', deviceMode = 'desktop
 
 function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedInstrument = 'cello') {
     if (mode === 'tuning_intro') {
-        const isGuitar = playedInstrument === 'guitar';
-        const stringDesc = isGuitar ? '6 Gitarren-Saiten (E–A–D–G–H–e)' : '4 Cello-Saiten (C–G–D–A)';
         return {
             title: '🎚 Stimmen ist wichtig',
             subtitle: 'Warum kurzes, sorgfältiges Stimmen vor dem Spielen gleich dreifach hilft:',
@@ -177,7 +175,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             steps: [
                 '<strong>Genauere Tonerkennung:</strong> Bei einem schlecht gestimmten Instrument funktioniert die Erkennung schlechter – Töne werden unruhiger erkannt und springen schneller.',
                 '<strong>Noch wichtiger – saubere Fingerpositionen:</strong> Wenn Leersaiten nicht stimmen, lernst du automatisch <strong>falsche Griff- und Fingerpositionen</strong>, weil du unbewusst nachkorrigierst.',
-                `<strong>App passt sich deinem Instrument an:</strong> Während du alle ${stringDesc} stimmst, kalibriert sich die App automatisch auf genau dein Instrument. Bitte stimme deshalb besonders <strong>sorgfältig</strong> – bei Bedarf direkt über <strong>🎚 Jetzt direkt stimmen</strong>.`
+                '<strong>App passt sich deinem Instrument an:</strong> Während du dein Instrument stimmst, kalibriert sich die App automatisch auf genau dein Instrument. Bitte stimme deshalb besonders <strong>sorgfältig</strong> – bei Bedarf direkt über <strong>🎚 Jetzt direkt stimmen</strong>.'
             ]
         };
     }

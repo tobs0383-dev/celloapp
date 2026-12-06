@@ -39,6 +39,7 @@
                     <button type="button" class="win-menu-action" data-mode-item="editor" role="menuitemradio" aria-checked="false">✏️ Editor</button>
                     <button type="button" class="win-menu-action" data-mode-item="audiomidi" role="menuitemradio" aria-checked="false">🎛 Audio → MIDI</button>
                     <button type="button" class="win-menu-action" data-mode-item="notenflug" role="menuitemradio" aria-checked="false">🎮 Noten-Flug</button>
+                    <button type="button" class="win-menu-action" data-mode-item="akkordninja" role="menuitemradio" aria-checked="false">⚔️ Akkord-Ninja</button>
                 </div>
             </div>
 
@@ -54,7 +55,7 @@
                     </div>
                     <button type="button" class="win-menu-action active" id="btnMenuKeepAwake" role="menuitem" title="Verhindert automatische Display-Sperre bei aktivem Mikrofon">🔆 Display an: AN</button>
                     <div class="win-menu-sep"></div>
-                    <button type="button" class="win-menu-action" id="btnToggleAudioRecPanel" role="menuitem" title="Roh-Audio für Tonerkennungs-Analyse aufnehmen (.wav)">🎙️ Roh-Audio-Diagnose (.wav)</button>
+                    <button type="button" class="win-menu-action" id="btnToggleAudioRecPanel" role="menuitem" title="Mikrofonsignal direkt als WAV-Datei aufnehmen">🎙️ Mikrofon-Aufnahme (.wav)</button>
                 </div>
             </div>
 
@@ -199,12 +200,12 @@
         <section class="audio-rec-bar hidden" id="audioRecBar">
             <div class="audio-rec-controls">
                 <button id="btnAudioRecToggle" class="btn-record">⏺ WAV aufnehmen</button>
-                <span id="audioRecStatus">Bereit · nimmt das rohe Mikrofonsignal als .wav auf</span>
+                <span id="audioRecStatus">Bereit · nimmt das Mikrofonsignal direkt als .wav auf</span>
             </div>
             <div class="audio-rec-actions">
                 <audio id="audioRecPlayer" class="hidden" controls></audio>
                 <input type="text" id="inputAudioRecNote" class="audio-rec-note hidden" placeholder="Notiz (z. B. iPad C-Saite)" maxlength="60">
-                <button id="btnAudioRecUpload" class="btn-primary hidden" title="Aufnahme direkt an server.py auf dem PC senden">📤 An PC senden</button>
+                <button id="btnAudioRecUpload" class="btn-primary hidden" title="Aufnahme an deinen lokalen PC senden">📤 An PC senden</button>
                 <button id="btnAudioRecDownload" class="btn-secondary hidden" title="Als unkomprimierte .wav-Datei herunterladen">⬇ .wav</button>
                 <button id="btnAudioRecClear" class="btn-secondary hidden" title="Aufnahme verwerfen">🗑</button>
             </div>
@@ -285,7 +286,7 @@
             </div>
             <div class="melody-feedback-worst hidden" id="melodyFeedbackWorst"></div>
             <div class="melody-feedback-actions">
-                <button type="button" id="btnSendToTeacherMelody" class="btn-secondary btn-compact" title="Score, Noten mit Pitch-Bewertung, Audio &amp; Schüler-Info an Lehrer senden">📤 An Lehrer senden</button>
+                <button type="button" id="btnSendToTeacherMelody" class="btn-secondary btn-compact" title="Ergebnis, Intonation, Audio &amp; Schüler-Info an Lehrer senden">📤 An Lehrer senden</button>
             </div>
         </section>
 
@@ -422,7 +423,7 @@
 
         <section class="editor-tracks-panel hidden" id="editorTracksPanel">
             <div class="editor-tracks-head">
-                <span class="editor-tracks-title">🎛 Mehrspur-Arranger (bis zu 4 Spuren · Software-Instrumente)</span>
+                <span class="editor-tracks-title">🎛 Mehrspur-Arranger (bis zu 4 Spuren)</span>
                 <select id="selectAddEditorTrack" class="btn-secondary btn-compact" title="Neue Begleitspur hinzufügen (max. 4)">
                     <option value="">➕ Spur hinzufügen…</option>
                     <option value="bass">🎸 Bass</option>
@@ -569,7 +570,7 @@
                     </div>
                 </div>
                 <div class="setting-item">
-                    <label for="sliderMidiHold">Ansprache (Frames)</label>
+                    <label for="sliderMidiHold">Ansprache-Glättung</label>
                     <input type="range" id="sliderMidiHold" min="1" max="8" value="3">
                 </div>
             </div>
@@ -699,7 +700,7 @@
                 <div class="teacher-header-top">
                     <div>
                         <h2>👩‍🏫 Lehrer-Bereich · <span id="teacherProfileName">Lehrer</span></h2>
-                        <p class="progress-subtitle">Übungen anlegen, Schüler-Abgaben (.zip) mit Pitch-Score &amp; Audio prüfen, Lehrpläne und Fortschritte verwalten.</p>
+                        <p class="progress-subtitle">Übungen anlegen, Schüler-Abgaben (.zip) mit Auswertung &amp; Audio prüfen, Lehrpläne und Fortschritte verwalten.</p>
                     </div>
                     <div class="teacher-actions-row">
                         <button type="button" id="btnTeacherCreateEditor" class="btn-primary btn-compact">➕ Übung im Editor anlegen</button>
@@ -727,11 +728,16 @@
             <canvas id="noteFlightCanvas" width="1280" height="720"></canvas>
             <button type="button" id="btnNoteFlightQuit" class="btn-noteflight-quit" title="Zurück zur Songauswahl">⏹ Beenden</button>
         </section>
+
+        <section class="chordninja-stage hidden" id="chordNinjaStage" aria-label="Spielmodus Akkord-Ninja">
+            <canvas id="chordNinjaCanvas" width="1280" height="720"></canvas>
+            <button type="button" id="btnChordNinjaQuit" class="btn-noteflight-quit" title="Zurück zur Akkordauswahl">⏹ Beenden</button>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.29.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.32.2</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -922,7 +928,7 @@
                         <div class="help-card">
                             <strong>🎯 Hohe Töne werden ignoriert oder falsch angezeigt</strong>
                             <ul>
-                                <li>Im <em>Intonations</em>-Modus filtert die App gezielt auf die Töne der gewählten Übung (Hinweis unter der Note, z. B. <em>Lagen-Filter: 28 Töne aktiv</em>). Wähle für höhere Töne im Dropdown die passende Lage (z. B. 2.–4. Lage).</li>
+                                <li>Im <em>Intonations</em>-Modus hebt die App gezielt die Töne der gewählten Übung hervor (Hinweis unter der Note, z. B. <em>Übungs-Töne: 28 aktiv</em>). Wähle für höhere Töne oben die passende Lage (z. B. 2.–4. Lage).</li>
                             </ul>
                         </div>
 
@@ -1004,7 +1010,7 @@
                         <div class="help-card">
                             <strong>✏️ Modus „Editor“ & Notenblatt-Export</strong>
                             <ul>
-                                <li>Übernimmt automatisch die zuletzt im <em>Aufnahme</em>-Modus eingespielte Aufnahme (inkl. Abweichungs-Einfärbung in Blau / Grün / Orange / Rot); du kannst über <strong>📂 Song / Aufnahme laden…</strong> auch jede gespeicherte Übung öffnen.</li>
+                                <li>Übernimmt automatisch die zuletzt im <em>Aufnahme</em>-Modus eingespielte Aufnahme (farbig nach Intonation markiert: Blau / Grün / Orange / Rot); über <strong>📂 Laden…</strong> öffnest du auch jede gespeicherte Übung.</li>
                                 <li><strong>Werkzeuge:</strong> Wähle im Werkzeug-Dropdown zwischen <strong>👆 Bearbeiten</strong>, <strong>✏️ Stift (Note)</strong>, <strong>⏸ Pause</strong>, <strong>🧽 Radierer</strong> und <strong>⬚ Auswahl</strong>.</li>
                                 <li><strong>Kopieren &amp; Einfügen:</strong> Über <strong>✂️ Auswahl… → 📋 Kopieren / 📌 Einfügen</strong> (oder <em>Strg+C / Strg+V</em>) duplizierst du einzelne Noten oder ganze Gruppen.</li>
                                 <li><strong>⏺ Aufnahme:</strong> Nimmt direkt im Editor per Live-Mikrofonaufnahme auf – ideal zum Einspielen neuer Noten oder zum Anhängen ans Ende.</li>
@@ -1030,7 +1036,7 @@
                             <strong>⚙️ Einstellungen, 👁 Ansicht &amp; 📁 Datei</strong>
                             <ul>
                                 <li><strong>⚙️ Einstellungen:</strong> Gespieltes Instrument, <strong>Mikrofon-Gain (Auto / Fest)</strong> sowie über <strong>🎛 Audio- &amp; Tonerkennung…</strong> Eingang, Typ, <strong>Stille-Schwellenwert</strong> inkl. <strong>🎙 2s Stille messen</strong>, <strong>〰️ Vibrato-Glättung</strong>, Kammerton (<em>440 / 442 Hz</em>), Stabilität, Bestätigungston und Klatsch-Empfindlichkeit.</li>
-                                <li><strong>👁 Ansicht:</strong> Display-Layout (<em>iPad/PC</em> vs. <em>Handy</em>), <em>🔆 Display anlassen</em> sowie <em>🎙️ Roh-Audio-Diagnose (.wav)</em>.</li>
+                                <li><strong>👁 Ansicht:</strong> Display-Layout (<em>iPad/PC</em> vs. <em>Handy</em>), <em>🔆 Display anlassen</em> sowie <em>🎙️ Mikrofon-Aufnahme (.wav)</em>.</li>
                                 <li><strong>📁 Datei:</strong> Eigene <code>.mid</code>-Dateien importieren, <code>.zip</code>-Abgaben prüfen, App-Update prüfen &amp; Changelog anzeigen.</li>
                             </ul>
                         </div>
@@ -1045,9 +1051,9 @@
                         <div class="help-card">
                             <strong>📤 An Lehrer senden &amp; 📥 Abgabe prüfen</strong>
                             <ul>
-                                <li><strong>Als Schüler abgeben:</strong> Nach einem Melodie-Durchlauf bündelt <strong>📤 An Lehrer senden</strong> deinen Score, alle Noten inkl. Pitch-Bewertung, die <strong>Audio-Aufnahme (.wav)</strong>, eine <code>.mid</code>-Datei und Schüler-/App-Infos als <code>.zip</code> fürs Apple Teilen-Menü (bzw. PC-Download).</li>
+                                <li><strong>Als Schüler abgeben:</strong> Nach einem Melodie-Durchlauf bündelt <strong>📤 An Lehrer senden</strong> deinen Score, alle Noten inkl. Intonations-Auswertung, die <strong>Audio-Aufnahme (.wav)</strong>, eine <code>.mid</code>-Datei und deine Profil-Infos als <code>.zip</code> fürs Teilen-Menü (bzw. PC-Download).</li>
                                 <li><strong>Datenschutz:</strong> Beim Absenden wirst du ausdrücklich darauf hingewiesen, dass der Lehrer auch deine Audio-Aufnahme erhält.</li>
-                                <li><strong>Als Lehrer prüfen:</strong> Über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong> (oder im <strong>👤 User → 👩‍🏫 Lehrer-Bereich</strong>) hörst du die Aufnahme ab und lädst alle Noten inkl. Pitch-Färbung in den Editor. Importierte Dateien werden extern <em>nicht geprüft</em> – öffne nur Abgaben von Personen, denen du vertraust!</li>
+                                <li><strong>Als Lehrer prüfen:</strong> Über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong> (oder im <strong>👤 User → 👩‍🏫 Lehrer-Bereich</strong>) hörst du die Aufnahme ab und lädst alle Noten inkl. farbiger Intonation in den Editor. Importierte Dateien werden extern <em>nicht geprüft</em> – öffne nur Abgaben von Personen, denen du vertraust!</li>
                             </ul>
                         </div>
 
@@ -1292,7 +1298,7 @@
                 <input type="text" id="inputSendTeacherNote" placeholder="z. B. Takt 4 fällt mir noch schwer" maxlength="100">
             </div>
             <div class="privacy-notice-inline">
-                ⚠️ <strong>Datenschutz-Hinweis:</strong> Dein Lehrer erhält mit dieser Abgabe neben deinem Score, den Noten inkl. Pitch-Bewertung und deinen App-/Schülerdaten auch deine <strong>Audio-Aufnahme (.wav)</strong> – inklusive möglicher Raum-/Hintergrundgeräusche.
+                ⚠️ <strong>Datenschutz-Hinweis:</strong> Dein Lehrer erhält mit dieser Abgabe neben deinem Score, deinen gespielten Noten und deinen Profil-Infos auch deine <strong>Audio-Aufnahme (.wav)</strong> – inklusive möglicher Raum-/Hintergrundgeräusche.
             </div>
             <div class="tutorial-footer">
                 <button type="button" id="btnCancelSendTeacher" class="btn-secondary">Abbrechen</button>
@@ -1314,7 +1320,7 @@
             <div class="import-picker-row">
                 <label for="inputImportSubmission" class="btn-primary">📂 Vertrauenswürdige Abgabe (.zip) wählen…</label>
                 <input type="file" id="inputImportSubmission" accept=".zip,application/zip" hidden>
-                <span id="importSubmissionStatus" class="feedback-audio-status">Enthält Score, Pitch-Bewertung, Audio &amp; Schüler-Infos</span>
+                <span id="importSubmissionStatus" class="feedback-audio-status">Enthält Punktzahl, Intonation, Audio &amp; Schüler-Infos</span>
             </div>
             <div id="importedSubmissionReview" class="imported-review-box hidden">
                 <div id="importedMetaGrid" class="imported-meta-grid"></div>
@@ -1323,12 +1329,12 @@
                     <audio id="importSubmissionAudio" controls></audio>
                 </div>
                 <div>
-                    <span class="imported-section-label">🎼 Noten &amp; Pitch-Bewertung:</span>
+                    <span class="imported-section-label">🎼 Noten &amp; Intonation:</span>
                     <div id="importSubmissionNotesList" class="imported-notes-list"></div>
                 </div>
                 <div class="tutorial-footer">
                     <button type="button" id="btnSaveImportedToProgress" class="btn-secondary">✅ In Schüler-Fortschritt speichern</button>
-                    <button type="button" id="btnImportToEditor" class="btn-primary">✏️ Mit Pitch-Farben in Editor öffnen</button>
+                    <button type="button" id="btnImportToEditor" class="btn-primary">✏️ Farbig im Editor öffnen</button>
                 </div>
             </div>
         </div>
@@ -1344,17 +1350,26 @@
                 <button type="button" id="btnNoteFlightBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
             </div>
 
-            <div class="tutorial-illustration-box" id="noteFlightTutorialSvg"></div>
+            <div class="noteflight-theme-preview-wrap">
+                <canvas id="noteFlightThemePreview" width="540" height="148" aria-label="Vorschau des gewählten Grafik-Sets"></canvas>
+                <span id="noteFlightThemeDesc" class="noteflight-theme-desc">Marmorsäulen, Schaukeln und gut gelaunte Toga-Kritiker.</span>
+            </div>
 
             <ol class="tutorial-steps-list">
-                <li><strong>Tonhöhe steuert Höhe:</strong> Spiele sauber den Zielton in der Lücke zwischen <strong>Säule (unten)</strong> und <strong>Schaukel (oben)</strong> (oder ziehe die Note zum Testen direkt per <strong>👆 Touch / Maus</strong>).</li>
-                <li><strong>Toleranz &amp; Heilung:</strong> Du startest mit bequemen <strong>±40 Cent</strong> (Lauf 1) – pro Durchlauf wird es enger. Jedes saubere Tor <strong>heilt um 1 Stufe</strong> und lässt das Publikum applaudieren!</li>
-                <li><strong>4 Treffer-System:</strong> Treffer ärgern das Publikum und geben erst <strong>🩹 1. Pflaster</strong> → <strong>🩹 2. Pflaster</strong> → <strong>🤕 Verband</strong> → beim <strong>4. Treffer 💥 Absturz (Game Over)</strong>.</li>
+                <li><strong>Tonhöhe steuert Höhe:</strong> Spiele den gesuchten Ton sauber, um durch die Lücke zwischen dem Publikum zu fliegen (alternativ per <strong>👆 Touch/Maus</strong> steuerbar).</li>
+                <li><strong>3er-Serie, Tempo &amp; Tanz:</strong> Je <strong>3 Tore in Folge</strong> ohne Fehler begeistern das Publikum, lassen es <strong>tanzen</strong> und erhöhen dein Flugtempo bis Stufe 4 (<strong>👟 → ⚡ → 🏎️ → 🦸</strong>) – ein Treffer setzt das Tempo wieder auf Stufe 1.</li>
+                <li><strong>4 Treffer-System:</strong> Treffer ärgern das Publikum und bringen erst <strong>🩹 Pflaster</strong>, dann <strong>🤕 Verband</strong> – beim <strong>4. Treffer 💥 Absturz</strong>; jedes saubere Tor heilt eine Stufe.</li>
             </ol>
 
-            <div class="setting-item">
-                <label for="selectNoteFlightExercise">🎵 Song / Übung für die Tore wählen</label>
-                <select id="selectNoteFlightExercise"></select>
+            <div class="noteflight-select-grid">
+                <div class="setting-item">
+                    <label for="selectNoteFlightExercise">🎵 Song / Übung für die Tore</label>
+                    <select id="selectNoteFlightExercise"></select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectNoteFlightTheme">🎨 Bühne / Stil</label>
+                    <select id="selectNoteFlightTheme"></select>
+                </div>
             </div>
 
             <div class="noteflight-mic-row">
@@ -1380,6 +1395,71 @@
                 <button type="button" id="btnNoteFlightLeave" class="btn-secondary">← Modus verlassen</button>
                 <button type="button" id="btnNoteFlightChooseSong" class="btn-secondary">🎵 Song wählen</button>
                 <button type="button" id="btnNoteFlightRetry" class="btn-primary">🔄 Nochmal fliegen</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="chordNinjaStartModal" role="dialog" aria-modal="true" aria-labelledby="chordNinjaStartTitle">
+        <div class="modal-card noteflight-modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="chordNinjaStartTitle">⚔️ Akkord-Ninja · Spielstart</h2>
+                    <p class="tutorial-subtitle">Die 3 Akkordnoten werden aufs Notenblatt geworfen – triff sie rechtzeitig auf dem Griffbrett!</p>
+                </div>
+                <button type="button" id="btnChordNinjaBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
+            </div>
+
+            <div class="noteflight-theme-preview-wrap">
+                <canvas id="chordNinjaPreviewCanvas" width="540" height="168" aria-label="Vorschau Akkord-Ninja"></canvas>
+            </div>
+
+            <ol class="tutorial-steps-list">
+                <li><strong>Fliegende Akkorde:</strong> Alle <strong>3 Töne des Akkords</strong> werden ins Notenblatt geworfen, schweben dort kurz und fallen wieder herab.</li>
+                <li><strong>Treffen &amp; Zerplatzen:</strong> Spiele die Noten rechtzeitig auf dem Cello (oder wische/tippe zum Testen per <strong>👆 Touch/Maus</strong>) – ein vollständiger Akkord gibt Bonus-Punkte und heilt 1 verlorenes Herz!</li>
+                <li><strong>Griffbrett unten:</strong> Zeigt dir live die passenden Griffe auf den <strong>C–G–D–A</strong>-Saiten inklusive Intonations-Hilfe.</li>
+            </ol>
+
+            <div class="noteflight-select-grid">
+                <div class="setting-item">
+                    <label for="selectChordNinjaSet">🎻 Akkord-Programm</label>
+                    <select id="selectChordNinjaSet"></select>
+                </div>
+                <div class="setting-item">
+                    <label for="selectChordNinjaSpeed">⏱ Schwebzeit / Tempo</label>
+                    <select id="selectChordNinjaSpeed">
+                        <option value="relaxed">🐢 Gemütlich (Einsteiger)</option>
+                        <option value="normal" selected>⚔️ Normal</option>
+                        <option value="fast">⚡ Ninja-Schnell</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="noteflight-mic-row">
+                <select id="selectChordNinjaOrder" class="chordninja-order-select" title="Spielreihenfolge der 3 Akkordtöne">
+                    <option value="frei" selected>🎯 Reihenfolge: Beliebig</option>
+                    <option value="aufsteigend">📈 Reihenfolge: Tief → Hoch</option>
+                </select>
+                <span id="chordNinjaMicStatus" class="feedback-audio-status">🎤 Mikrofon wird beim Start aktiviert</span>
+            </div>
+
+            <div class="tutorial-footer noteflight-footer-actions">
+                <button type="button" id="btnChordNinjaBack" class="btn-secondary">← Zurück zum vorherigen Modus</button>
+                <button type="button" id="btnChordNinjaTestTouch" class="btn-secondary" title="Ohne Mikrofon starten und Noten oder Griffbrett per Touch/Maus antippen">👆 Touch/Maus testen</button>
+                <button type="button" id="btnChordNinjaStart" class="btn-primary">🎤 Mikrofon starten &amp; Loslegen</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="chordNinjaGameOverModal" role="dialog" aria-modal="true" aria-labelledby="chordNinjaGameOverTitle">
+        <div class="modal-card noteflight-modal-card">
+            <div class="modal-header">
+                <h2 id="chordNinjaGameOverTitle">💥 Akkord-Runde vorbei · Game Over</h2>
+            </div>
+            <p class="profile-intro-text" id="chordNinjaGameOverStats">4 Noten sind heruntergefallen – starte gleich die nächste Runde!</p>
+            <div class="tutorial-footer noteflight-footer-actions">
+                <button type="button" id="btnChordNinjaLeave" class="btn-secondary">← Modus verlassen</button>
+                <button type="button" id="btnChordNinjaChooseSet" class="btn-secondary">🎻 Akkorde wählen</button>
+                <button type="button" id="btnChordNinjaRetry" class="btn-primary">🔄 Nochmal spielen</button>
             </div>
         </div>
     </div>

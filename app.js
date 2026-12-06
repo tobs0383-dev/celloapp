@@ -14,6 +14,7 @@ import { MidiOutputEngine } from './midiOut.js';
 import { createSubmissionZip, parseSubmissionFile } from './submissionBundle.js';
 import { NoteFlightGame } from './noteFlightGame.js';
 import { NoteFlightAudioEngine, describeBackingForEntry } from './noteFlightAudio.js';
+import { ChordNinjaGame } from './chordNinjaGame.js';
 
 class CelloApp {
     constructor() {
@@ -410,19 +411,41 @@ class CelloApp {
             },
             onStartNoteFlight: (opts) => this.startNoteFlightSession(opts),
             onQuitNoteFlightToMenu: () => this.openNoteFlightStartPopup(),
-            onExitNoteFlightMode: () => this.exitNoteFlightMode()
+            onExitNoteFlightMode: () => this.exitNoteFlightMode(),
+            onChangeNoteFlightTheme: (themeId) => this.setNoteFlightTheme(themeId),
+            onStartChordNinja: (opts) => this.startChordNinjaSession(opts),
+            onQuitChordNinjaToMenu: () => this.openChordNinjaStartPopup(),
+            onExitChordNinjaMode: () => this.exitChordNinjaMode(),
+            onChangeChordNinjaConfig: (cfg) => this.configureChordNinja(cfg)
         });
 
         this.lastNoteFlightUsedMic = true;
+        this.noteFlightThemeMode = localStorage.getItem('celloCoachNoteFlightThemeMode') || 'random';
         this.noteFlightAudio = new NoteFlightAudioEngine();
         this.noteFlightGame = new NoteFlightGame(document.getElementById('noteFlightCanvas'), {
             midiToNoteName: (m) => this.midiHandler.midiToNoteName(m),
+            themeId: this.noteFlightThemeMode,
             onGatePass: () => {
                 if (this.beepEnabled) this.audioEngine.playSuccessBeep();
             },
             onGameOver: (stats) => {
                 if (this.noteFlightAudio) this.noteFlightAudio.stop();
                 this.ui.showNoteFlightGameOver(stats);
+            }
+        });
+
+        this.lastChordNinjaUsedMic = true;
+        this.chordNinjaSetId = localStorage.getItem('celloCoachChordNinjaSet') || 'dur_grund';
+        this.chordNinjaSpeed = localStorage.getItem('celloCoachChordNinjaSpeed') || 'normal';
+        this.chordNinjaOrder = localStorage.getItem('celloCoachChordNinjaOrder') || 'frei';
+        this.chordNinjaGame = new ChordNinjaGame(document.getElementById('chordNinjaCanvas'), {
+            fretUI: this.fretUI,
+            midiHandler: this.midiHandler,
+            onNoteSlice: () => {
+                if (this.beepEnabled) this.audioEngine.playSuccessBeep();
+            },
+            onGameOver: (stats) => {
+                this.ui.showChordNinjaGameOver(stats);
             }
         });
 
@@ -1060,7 +1083,7 @@ class CelloApp {
     }
 
     maybeShowTutorialForMode(mode) {
-        if (mode === 'notenflug') return;
+        if (mode === 'notenflug' || mode === 'akkordninja') return;
         if (this.awaitingInitialDeviceChoice) return;
         if (!this.profileStore.hasActiveProfile()) return;
         if (!this.profileStore.isTutorialSeen(mode, this.deviceMode)) {
@@ -1886,6 +1909,7 @@ class CelloApp {
         return (
             this.mode === 'melody' ||
             this.mode === 'notenflug' ||
+            this.mode === 'akkordninja' ||
             this.recorder.isRecording ||
             this.editorRecorder.isRecording ||
             this.recordAudioRecorder.isRecording ||
@@ -2714,7 +2738,7 @@ class CelloApp {
     }
 
     setMode(newMode) {
-        if (newMode === 'notenflug' && this.mode !== 'notenflug') {
+        if ((newMode === 'notenflug' || newMode === 'akkordninja') && this.mode !== 'notenflug' && this.mode !== 'akkordninja') {
             this.previousModeBeforeGame = this.mode || 'position';
         }
         if (newMode !== 'notenflug' && this.noteFlightGame) {
@@ -2722,6 +2746,9 @@ class CelloApp {
         }
         if (newMode !== 'notenflug' && this.noteFlightAudio) {
             this.noteFlightAudio.stop();
+        }
+        if (newMode !== 'akkordninja' && this.chordNinjaGame) {
+            this.chordNinjaGame.stopLoop();
         }
         if (newMode !== 'record' && (this.isCountingIn || this.countInDelayTimer)) {
             this.cancelCountIn();
@@ -2778,8 +2805,25 @@ class CelloApp {
         this.renderVisuals();
         if (newMode === 'notenflug') {
             this.openNoteFlightStartPopup();
+        } else if (newMode === 'akkordninja') {
+            this.openChordNinjaStartPopup();
         }
         this.maybeShowTutorialForMode(newMode);
+    }
+
+    setNoteFlightTheme(themeOrMode = 'random') {
+        if (!this.noteFlightGame) return;
+        const mode = themeOrMode === 'random' ? 'random' : themeOrMode;
+        this.noteFlightThemeMode = mode;
+        const theme = this.noteFlightGame.setTheme(mode, { avoidCurrent: true });
+        try {
+            localStorage.setItem('celloCoachNoteFlightThemeMode', this.noteFlightThemeMode);
+        } catch (_) {}
+        this.ui.setNoteFlightThemeUI(this.noteFlightThemeMode, theme.id);
+        const previewCanvas = document.getElementById('noteFlightThemePreview');
+        if (previewCanvas) {
+            this.noteFlightGame.renderPreview(previewCanvas);
+        }
     }
 
     openNoteFlightStartPopup() {
@@ -2788,19 +2832,23 @@ class CelloApp {
             this.noteFlightGame.stopLoop();
             const title = this.currentExerciseMeta?.name || 'C-Dur';
             this.noteFlightGame.loadSong(this.currentMelodyNoteObjects, title);
+            this.noteFlightGame.setTheme(this.noteFlightThemeMode, { avoidCurrent: true });
             this.noteFlightGame.render(performance.now());
         }
         const mainSel = document.getElementById('selectExercise');
         const idx = mainSel ? Number(mainSel.value) : 0;
-        const role = this.profileStore.getActiveProfile()?.role || 'student';
-        const tut = getTutorialForMode('notenflug', role, this.deviceMode, this.playedInstrument);
         const backing = describeBackingForEntry(this.currentExerciseMeta, this.currentExerciseMeta?.bpm || 100);
         this.ui.openNoteFlightStartPopup({
             isMicRunning: this.audioEngine.isRunning,
             selectedIndex: Number.isFinite(idx) ? idx : 0,
-            tutorialSvg: tut?.svg || '',
+            themeMode: this.noteFlightThemeMode,
+            activeThemeId: this.noteFlightGame?.themeId || 'classic',
             backingLabel: backing.label
         });
+        const previewCanvas = document.getElementById('noteFlightThemePreview');
+        if (previewCanvas && this.noteFlightGame) {
+            this.noteFlightGame.renderPreview(previewCanvas);
+        }
     }
 
     async startNoteFlightSession({ useMic = null } = {}) {
@@ -2842,7 +2890,83 @@ class CelloApp {
         if (this.noteFlightGame) this.noteFlightGame.stopLoop();
         this.ui.setModalOpen('noteFlightStartModal', false);
         this.ui.setModalOpen('noteFlightGameOverModal', false);
-        const backMode = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'notenflug')
+        const backMode = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'notenflug' && this.previousModeBeforeGame !== 'akkordninja')
+            ? this.previousModeBeforeGame
+            : 'position';
+        this.setMode(backMode);
+    }
+
+    configureChordNinja({ setId = null, speedId = null, orderMode = null } = {}) {
+        if (setId) {
+            this.chordNinjaSetId = setId;
+            try { localStorage.setItem('celloCoachChordNinjaSet', setId); } catch (_) {}
+        }
+        if (speedId) {
+            this.chordNinjaSpeed = speedId;
+            try { localStorage.setItem('celloCoachChordNinjaSpeed', speedId); } catch (_) {}
+        }
+        if (orderMode) {
+            this.chordNinjaOrder = orderMode;
+            try { localStorage.setItem('celloCoachChordNinjaOrder', orderMode); } catch (_) {}
+        }
+        if (this.chordNinjaGame) {
+            this.chordNinjaGame.configure({
+                setId: this.chordNinjaSetId,
+                speedId: this.chordNinjaSpeed,
+                orderMode: this.chordNinjaOrder
+            });
+            const previewCanvas = document.getElementById('chordNinjaPreviewCanvas');
+            if (previewCanvas) this.chordNinjaGame.renderPreview(previewCanvas);
+        }
+    }
+
+    openChordNinjaStartPopup() {
+        if (this.chordNinjaGame) {
+            this.chordNinjaGame.stopLoop();
+            this.chordNinjaGame.configure({
+                setId: this.chordNinjaSetId,
+                speedId: this.chordNinjaSpeed,
+                orderMode: this.chordNinjaOrder
+            });
+            this.chordNinjaGame.render(performance.now());
+        }
+        this.ui.openChordNinjaStartPopup({
+            isMicRunning: this.audioEngine.isRunning,
+            setId: this.chordNinjaSetId,
+            speedId: this.chordNinjaSpeed,
+            orderMode: this.chordNinjaOrder
+        });
+        const previewCanvas = document.getElementById('chordNinjaPreviewCanvas');
+        if (previewCanvas && this.chordNinjaGame) {
+            this.chordNinjaGame.renderPreview(previewCanvas);
+        }
+    }
+
+    async startChordNinjaSession({ useMic = null } = {}) {
+        const wantMic = (useMic === null) ? this.lastChordNinjaUsedMic : Boolean(useMic);
+        this.lastChordNinjaUsedMic = wantMic;
+        if (wantMic && !this.audioEngine.isRunning) {
+            await this.toggleAudio('', { deferAutoGain: true });
+            if (!this.audioEngine.isRunning) {
+                return;
+            }
+        }
+        this.ui.setModalOpen('chordNinjaStartModal', false);
+        this.ui.setModalOpen('chordNinjaGameOverModal', false);
+        this.ui.setChordNinjaRunningUI(true);
+        this.updateEngineContext();
+        this.chordNinjaGame.startNewGame({
+            setId: this.chordNinjaSetId,
+            speedId: this.chordNinjaSpeed,
+            orderMode: this.chordNinjaOrder
+        });
+    }
+
+    exitChordNinjaMode() {
+        if (this.chordNinjaGame) this.chordNinjaGame.stopLoop();
+        this.ui.setModalOpen('chordNinjaStartModal', false);
+        this.ui.setModalOpen('chordNinjaGameOverModal', false);
+        const backMode = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'notenflug' && this.previousModeBeforeGame !== 'akkordninja')
             ? this.previousModeBeforeGame
             : 'position';
         this.setMode(backMode);
@@ -3719,6 +3843,12 @@ class CelloApp {
             this.audioEngine.setFilterContext('notenflug', chromePool, null);
             return;
         }
+        if (this.mode === 'akkordninja') {
+            const chromePool = new Array();
+            for (let m = 34; m <= 64; m++) chromePool.push(m);
+            this.audioEngine.setFilterContext('notenflug', chromePool, null);
+            return;
+        }
         if (this.mode === 'audiomidi') {
             const chromePool = new Array();
             for (let m = 36; m <= 79; m++) chromePool.push(m);
@@ -3785,7 +3915,7 @@ class CelloApp {
             this.ui.setTargetHint(`Ziel: ${this.midiHandler.midiToNoteName(targetMidi)}${posHint}${retriggerText}`);
             this.ui.setMelodyStatus(`Note ${this.melodyIndex + 1} / ${this.currentNotes.length}${nextText}${loopHint}`);
         } else {
-            this.ui.setTargetHint(`Lagen-Filter: ${Array.from(new Set(this.currentNotes)).length} Töne aktiv`);
+            this.ui.setTargetHint(`Übungs-Töne: ${Array.from(new Set(this.currentNotes)).length} aktiv`);
         }
         this.updateBeginnerGuide();
     }
@@ -3794,6 +3924,10 @@ class CelloApp {
         const nowMs = performance.now();
         if (this.mode === 'notenflug') {
             if (this.noteFlightGame) this.noteFlightGame.onPitchSample(result);
+            return;
+        }
+        if (this.mode === 'akkordninja') {
+            if (this.chordNinjaGame) this.chordNinjaGame.onPitchSample(result);
             return;
         }
         if (!result) {

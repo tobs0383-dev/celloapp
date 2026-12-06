@@ -2,6 +2,49 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.32.2] – 2026-12-06
+### Verbessert
+- **Bereinigte Nutzertexte in UI & Anleitungen (`index.html`, `tutorials.js`, `noteFlightThemes.js`, `uicontroller.js`, `app.js`):**
+  - Interne Entwicklungs-/Technikbegriffe (wie *„exakte Bassschlüssel-Linien“*, *„Paper-Cutout-Look“*, *„Melodie-Griffbrett“*, *„Software-Instrumente/-Synth“*, *„Pitch-Bewertung“*, *„Frames“*, *„Roh-Audio-Diagnose“* oder *„server.py“*) durch klare, natürliche Formulierungen für Musiker ersetzt.
+
+## [1.32.1] – 2026-12-06
+### Verbessert
+- **Zentraler Comic-Akkordname in „⚔️ Akkord-Ninja“ (`chordNinjaGame.js`):**
+  - Zeigt den aktiven Akkordnamen (z. B. `C-Dur`, `A-Moll`) groß und mittig zwischen Notenblatt und Griffbrett in passender Paper-Cutout-Serifenschrift (gold-verlaufend im Ruhezustand, smaragdgrün beim vollständigen Treffen des Dreiklangs).
+
+## [1.32.0] – 2026-12-06
+### Neu
+- **Neuer Spielmodus „⚔️ Akkord-Ninja“ (`chordNinjaGame.js`, `index.html`, `style.css`, `uicontroller.js`, `app.js`):**
+  - Fruit-Ninja-ähnliches Akkord-Training im Vollbild-Comic-Cutout-Stil unter **🎯 Modus → ⚔️ Akkord-Ninja**.
+  - **Hochgeworfene Akkordnoten auf dem Bassschlüssel-Notenblatt:** Die 3 Noten jedes Akkords (z. B. `C3–E3–G3`) werden in Bogenbahn exakt auf ihre Notenlinien geworfen, schweben dort mit Warnring und fallen herab, wenn sie nicht rechtzeitig gespielt werden (4 Herzen).
+  - **Bogen-Slash & Zerplatzen:** Treffer per Live-Cello-Ton (oder per **👆 Touch/Maus** zum Testen durch Wischen oder Antippen) zerschneiden die Note mit goldenem Cello-Bogen-Slash, lassen Comic-Saft/Funken spritzen und heilen beim kompletten Akkord 1 verlorenes Herz.
+  - **Animierte Melodie-Griffbrett-Ansicht unten:** Verwendet das vertraute **A–D–G–C**-Griffbrett (inkl. Lagenzone, Bundzahlen `1..12` und Live-Intonationspfeil aus dem Melodie-Modus) im Comic-Cutout-Rahmen mit pulsierenden Zielpunkten, Finger-Hinweisen und grünen Treffer-Impulsringen.
+  - **5 Akkord-Programme, 3 Tempi & Reihenfolge-Wahl:** Dur-Dreiklänge, Moll-Dreiklänge, Cello-Kadenz (`C·F·G·Am`), Tiefe Saiten (`C2/G2`) und Mix; wahlweise freie oder aufsteigende Spielreihenfolge. Klatsch-Erkennung ist während des Spiels automatisch pausiert.
+
+## [1.31.0] – 2026-12-06
+### Neu
+- **4 Geschwindigkeitsstufen, Genre-Tanz & positive 3er-Serien-Sprechblasen in „🎮 Noten-Flug“ (`noteFlightThemes.js`, `noteFlightGame.js`, `index.html`):**
+  - **Positive Genre-Sprechblasen bei 3er-Serien:** Werden 3 Tore in Folge bei voller Gesundheit durchflogen, jubelt das Publikum mit zum Genre passenden Lob-Sprechblasen (z. B. *„Bravissimo!“*, *„Rock on!“*, *„Pogo-Time!“*, *„Tubular!“*, *„MEGA DROP!“*, *„Erhaben!“*).
+  - **4 Tempo-Stufen der Spielfigur im Genre-Stil:** Mit jeder 3er-Serie bei voller Gesundheit steigt das Tempo um eine Stufe (`1 → 2 → 3 → 4`): **👟 Stufe 1** (Zu Fuß mit Genre-Schuhen) → **⚡ Stufe 2** (Rollschuhe / Skates) → **🏎️ Stufe 3** (Genre-Auto/Motorrad: Streitwagen, Chopper, Punk-Scooter, Retro-DeLorean, Rave-Buggy, Bat-Hotrod) → **🦸 Stufe 4** (Genre-Rakete im Superman-Flug mit wehendem Cape).
+  - **Beeindrucktes Tanz-Publikum:** Ab Geschwindigkeitstufe 2 (sowie bei 3er-Serien) tanzen die Zuschauer sichtbar im passenden Genre-Stil (Walzer, Headbanging mit Pommesgabeln, Pogo-Jump, 80er-Aerobics, Glowstick-Rave, Vampir-Tanz).
+  - **Reset auf Stufe 1:** Jede Hindernis-Kollision setzt Geschwindigkeit und Serie sofort wieder auf Stufe 1 zurück.
+
+## [1.30.1] – 2026-12-06
+### Verbessert
+- **Zufälliges Grafik-Set bei jeder neuen Runde (`noteFlightGame.js`, `noteFlightThemes.js`, `uicontroller.js`, `app.js`):**
+  - **🎲 Zufällig (Standard – pro Runde)** ist ab sofort vorausgewählt: Beim Start jeder neuen Runde (*Mikrofon starten & Losfliegen*, *Touch/Maus testen* sowie *Nochmal fliegen*) wird automatisch ein anderes der 6 Comic-Grafik-Sets ausgelost (inkl. Themen-Anzeige im Start-Banner).
+  - Wer möchte, kann weiterhin im Start-Popup fest auf eines der 6 Genre-Sets umstellen.
+
+## [1.30.0] – 2026-12-06
+### Neu
+- **5 neue Comic-Parodie-Grafik-Sets für „🎮 Noten-Flug“ (`noteFlightThemes.js`, `noteFlightGame.js`, `index.html`, `uicontroller.js`, `app.js`, `style.css`):**
+  - Neben **🏛️ Klassik (Antike Säulen & Holzschaukeln)** stehen im Start-Popup unter **🎨 Grafik-Set** ab sofort 5 weitere Genre-Welten im Paper-Cutout-Parodie-Stil bereit (inkl. Live-Vorschau `#noteFlightThemePreview` und Speicherung):
+    - **🎸 Rock:** Marshall-Amp-Türme, Show-Truss mit Spotlights, Headbanger mit Bandana/Pommesgabel & E-Gitarren-Note.
+    - **🧷 Punk:** Kellerclub-Ziegelmauer, Gaffa-verklebte PA-Boxen, Skateboard-Schaukel, Punks mit bunten Iros & Sicherheitsnadel-Flügel.
+    - **🌴 80er Synthwave:** Retro-Neon-Sonne & Laser-Gitter, Vaporwave-Säulen, fliegende VHS-Kassette, Vokuhila & Keytar-Note.
+    - **🎧 Rave:** 90er-Laserhalle, wummernde Subwoofer mit Acid-Smiley, Discokugel-Schaukel, Fischerhüte & leuchtende Glowsticks.
+    - **🦇 Goth:** Vollmond-Kathedrale, Gruftsäulen mit Kerzen, Fledermaus-Flügel & blasse Toupet-Gruftis.
+
 ## [1.29.0] – 2026-12-06
 ### Verbessert
 - **5-Punkte-Upgrade der Tonerkennung (`audioEngine.js`):**

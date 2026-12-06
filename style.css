@@ -3368,7 +3368,7 @@ body.device-mobile .app-container.mode-melody .melody-controls {
     color: #fde68a;
 }
 
-/* Vollbild-Bühne für Modus "Noten-Flug" (ohne störendes Rest-UI) */
+/* Vollbild-Bühnen für die Spielmodi "Noten-Flug" & "Akkord-Ninja" (ohne störendes Rest-UI) */
 body.mode-notenflug-active #winHeader,
 body.mode-notenflug-active #appFooter,
 body.mode-notenflug-active #beginnerGuideBar,
@@ -3387,11 +3387,31 @@ body.mode-notenflug-active #editorTracksPanel,
 body.mode-notenflug-active #editorSheetWrapper,
 body.mode-notenflug-active #progressPanel,
 body.mode-notenflug-active #audioMidiPanel,
-body.mode-notenflug-active #teacherPanel {
+body.mode-notenflug-active #teacherPanel,
+body.mode-akkordninja-active #winHeader,
+body.mode-akkordninja-active #appFooter,
+body.mode-akkordninja-active #beginnerGuideBar,
+body.mode-akkordninja-active #curriculumStartBanner,
+body.mode-akkordninja-active #mobileDesktopNotice,
+body.mode-akkordninja-active #audioRecBar,
+body.mode-akkordninja-active #stageTop,
+body.mode-akkordninja-active #tunerStringsPanel,
+body.mode-akkordninja-active #pitchCurvePanel,
+body.mode-akkordninja-active #melodyFeedbackBox,
+body.mode-akkordninja-active #recordBar,
+body.mode-akkordninja-active #melodyBar,
+body.mode-akkordninja-active #sheetContainer,
+body.mode-akkordninja-active #editorBar,
+body.mode-akkordninja-active #editorTracksPanel,
+body.mode-akkordninja-active #editorSheetWrapper,
+body.mode-akkordninja-active #progressPanel,
+body.mode-akkordninja-active #audioMidiPanel,
+body.mode-akkordninja-active #teacherPanel {
     display: none !important;
 }
 
-body.mode-notenflug-active #appContainer {
+body.mode-notenflug-active #appContainer,
+body.mode-akkordninja-active #appContainer {
     padding: 0;
     margin: 0;
     gap: 0;
@@ -3404,7 +3424,8 @@ body.mode-notenflug-active #appContainer {
     background: #060c1a;
 }
 
-.noteflight-stage {
+.noteflight-stage,
+.chordninja-stage {
     position: relative;
     width: 100%;
     height: 100%;
@@ -3415,7 +3436,8 @@ body.mode-notenflug-active #appContainer {
     overflow: hidden;
 }
 
-#noteFlightCanvas {
+#noteFlightCanvas,
+#chordNinjaCanvas {
     width: 100%;
     height: 100%;
     max-width: 100%;
@@ -3423,6 +3445,10 @@ body.mode-notenflug-active #appContainer {
     object-fit: contain;
     display: block;
     touch-action: none;
+    cursor: crosshair;
+}
+
+#noteFlightCanvas {
     cursor: ns-resize;
 }
 
@@ -3446,7 +3472,60 @@ body.mode-notenflug-active #appContainer {
 }
 
 .noteflight-modal-card {
-    max-width: 580px;
+    max-width: 640px;
+}
+
+.noteflight-theme-preview-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 6px;
+}
+
+#noteFlightThemePreview,
+#chordNinjaPreviewCanvas {
+    width: 100%;
+    height: auto;
+    max-height: 112px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    object-fit: contain;
+    display: block;
+    background: #060c1a;
+}
+
+#chordNinjaPreviewCanvas {
+    max-height: 124px;
+}
+
+.chordninja-order-select {
+    max-width: 280px;
+    font-size: 0.84rem;
+    padding: 4px 8px;
+}
+
+.noteflight-theme-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.noteflight-modal-card .tutorial-steps-list {
+    margin: 4px 0 8px;
+    gap: 4px;
+    font-size: 0.85rem;
+}
+
+.noteflight-select-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+@media (max-width: 600px) {
+    .noteflight-select-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .noteflight-mic-row {

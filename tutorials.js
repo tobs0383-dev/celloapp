@@ -243,7 +243,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 steps: [
                     'Wechsle oben über <strong>👤 User → 👤 Profil wechseln / Neu…</strong> in das jeweilige Schüler-Profil (oder klicke auf <strong>← Lehrer-Seite</strong> bzw. <strong>👤 User → 👩‍🏫 Lehrer-Bereich</strong>).',
                     'Unter <strong>📋 Lehrplan (To-Do-Liste)</strong> siehst du sofort, welche deiner zugewiesenen Lektionen bereits mit Ziel-Punktzahl erledigt wurden (✅).',
-                    'Über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong> öffnest du Schüler-Pakete (Score, Noten &amp; Audio) von vertrauenswürdigen Schülern direkt mit Pitch-Farben im Editor.'
+                    'Über <strong>📁 Datei → 📥 Schüler-Abgabe (.zip) prüfen…</strong> öffnest du Schüler-Pakete (Ergebnis, Noten &amp; Audio) von vertrauenswürdigen Schülern direkt mit farbiger Intonations-Anzeige im Editor.'
                 ]
             };
         }
@@ -270,7 +270,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 steps: [
                     'Stelle oben in <strong>⏱ Metronom</strong> deinen Wunsch-Groove (<strong>🥁 Drums</strong>) + BPM ein und starte mit <strong>⏺ Aufnahme starten</strong> (oder 4× Klatschen).',
                     'Während der Aufnahme zeichnet die App sowohl deine erkannten <strong>MIDI-Noten</strong> als auch dein rohes <strong>Audio</strong> parallel auf.',
-                    'Exportiere Takes über <strong>⚡ Aktion… → ⬇ Als .mid laden</strong> oder wechsle über <strong>🎯 Modus → ✏️ Editor</strong> zum Arrangieren – unter <strong>👁 Ansicht → 🎙️ Roh-Audio-Diagnose (.wav)</strong> findest du zudem den WAV-Recorder.'
+                    'Exporte über <strong>⚡ Aktion… → ⬇ Als .mid laden</strong> oder wechsle über <strong>🎯 Modus → ✏️ Editor</strong> zum Arrangieren – unter <strong>👁 Ansicht → 🎙️ Mikrofon-Aufnahme (.wav)</strong> kannst du zusätzlich direkt aufnehmen.'
                 ]
             };
         }
@@ -280,7 +280,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 subtitle: 'Arrangiere bis zu 4 Spuren (Bass, Gesang, Klavier, Cello) per Stift oder Live-Aufnahme.',
                 svg: SVG_BY_MODE.editor,
                 steps: [
-                    'Nutze oben im <strong>🎛 Mehrspur-Arranger</strong> das Dropdown <strong>➕ Spur hinzufügen…</strong> (bis <strong>4 Spuren</strong>), um Begleit- und Melodiespuren auf unserem Software-Synth parallel abzuspielen.',
+                    'Nutze oben im <strong>🎛 Mehrspur-Arranger</strong> das Dropdown <strong>➕ Spur hinzufügen…</strong> (bis <strong>4 Spuren</strong>), um Begleit- und Melodiespuren gemeinsam abzuspielen.',
                     'Gib Noten direkt per <strong>⏺ Aufnahme</strong> (<strong>Live-Aufnahme</strong> per Mikrofon/Cello auf der gewählten Spur) oder mit <strong>✏️ Stift</strong> / <strong>⏸ Pause</strong> ein und baue Variationen via <strong>⬚ Auswahl + ✂️ Auswahl…</strong>.',
                     'Exportiere alle aktiven Spuren als echte Mehrspur-MIDI-Datei über <strong>⚡ Blatt / Export… → ⬇ Als MIDI (.mid)</strong> direkt in deine DAW!'
                 ]
@@ -294,7 +294,7 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
                 steps: [
                     'Starte in der Symbolleiste <strong>🎤 Mikrofon starten</strong> (oder teste direkt über <strong>🎹 Test-Ton (C3)</strong>) und stelle den <strong>Halbton-Shift (±24 HT / ±2 Okt.)</strong> ein.',
                     'Schalte bei Bedarf den <strong>🔁 Arpeggiator</strong> (inkl. <strong>BPM</strong>, <strong>Notenwert</strong>, <strong>Schrittanzahl</strong>, <strong>Schrittgröße</strong> und <strong>Tonart</strong>) für rhythmische Patterns ein.',
-                    'Forme den zeitlichen Velocity-Verlauf (<em>Attack, Decay, Sustain, Release</em>) in der <strong>📈 ADSR-Sektion</strong> und sende alles ans interne Instrument oder per Web MIDI an deine DAW.'
+                    'Forme die Dynamik (<em>Attack, Decay, Sustain, Release</em>) in der <strong>📈 ADSR-Sektion</strong> und sende alles ans interne Instrument oder per Web MIDI an deine DAW.'
                 ]
             };
         }
@@ -380,9 +380,19 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
             subtitle: 'Fliege mit deiner Note per Tonhöhe durch die Tor-Lücken des begeisterten Publikums!',
             svg: SVG_BY_MODE.notenflug,
             steps: [
-                'Wähle im Start-Popup deinen Song, starte das <strong>🎤 Mikrofon</strong> (oder <strong>👆 Touch/Maus testen</strong>) und steuere die Flughöhe über deine Tonhöhe bzw. per Finger/Maus.',
-                'Start-Toleranz in <strong>Lauf 1: ±40 Cent</strong> – nach jedem Durchlauf schrumpft die Lücke. Jedes saubere Tor <strong>heilt um 1 Stufe</strong> und lässt das Publikum klatschen!',
-                'Bei Kollision ärgert sich das Publikum: <strong>🩹 1. Pflaster</strong> → <strong>🩹 2. Pflaster</strong> → <strong>🤕 Verband</strong> → beim 4. Treffer <strong>💥 Absturz (Game Over)</strong>. Unten links kehrst du mit <strong>⏹ Beenden</strong> zur Songauswahl zurück.'
+                'Wähle im Start-Popup deinen Song und ein Grafik-Set, starte das <strong>🎤 Mikrofon</strong> (oder <strong>👆 Touch/Maus testen</strong>) und steuere die Flughöhe über deine Tonhöhe.',
+                '3 Tore in Folge ohne Fehler begeistern das Publikum, lassen es <strong>tanzen</strong> und schalten 4 Tempo-Stufen hoch; jedes saubere Tor heilt zudem einen vorherigen Treffer.',
+                'Bei Kollision ärgert sich das Publikum – nach 3 Treffern (Pflaster &amp; Verband) führt der 4. Treffer zum <strong>💥 Absturz</strong>. Unten links kehrst du mit <strong>⏹ Beenden</strong> zur Auswahl zurück.'
+            ]
+        },
+        akkordninja: {
+            title: '⚔️ Akkord-Ninja – Akkorde treffen',
+            subtitle: 'Die 3 Akkordnoten fliegen ins Notenblatt – triff sie rechtzeitig, bevor sie fallen!',
+            svg: SVG_BY_MODE.notenflug,
+            steps: [
+                'Die 3 Töne jedes Akkords fliegen ins Notenblatt und schweben dort kurz.',
+                'Triffst du sie rechtzeitig auf dem Cello (oder per <strong>👆 Touch/Maus</strong>), zerplatzen sie – schaffst du alle 3, heilt 1 verlorenes Herz!',
+                'Das Griffbrett darunter zeigt dir live die passenden Griffe (<strong>C–G–D–A</strong>) inklusive Intonations-Hilfe.'
             ]
         }
     };
@@ -470,6 +480,9 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     }
     if (mode === 'notenflug') {
         return '<strong>🎮 Noten-Flug:</strong> Steuere deine Note per Tonhöhe durch die Lücken – jedes saubere Tor heilt um 1 Stufe, 4 Treffer führen zum Absturz.';
+    }
+    if (mode === 'akkordninja') {
+        return '<strong>⚔️ Akkord-Ninja:</strong> Spiele die 3 auf dem Notenblatt schwebenden Akkordtöne rechtzeitig, bevor sie herabfallen.';
     }
     return '';
 }

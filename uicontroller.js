@@ -1,5 +1,7 @@
 import { DRUM_PATTERNS } from './metronome.js';
 import { ProfileStore } from './profileStore.js';
+import { NOTE_FLIGHT_THEMES, NOTE_FLIGHT_THEME_ORDER, getNoteFlightTheme } from './noteFlightThemes.js';
+import { CHORD_NINJA_SETS } from './chordNinjaGame.js';
 
 export class UIController {
     constructor(callbacks) {
@@ -804,6 +806,61 @@ export class UIController {
                 this.cb.onSelectExercise?.(idx);
             });
         }
+
+        const selectNfTheme = document.getElementById('selectNoteFlightTheme');
+        if (selectNfTheme) {
+            selectNfTheme.innerHTML = '';
+            const randOpt = document.createElement('option');
+            randOpt.value = 'random';
+            randOpt.textContent = '🎲 Zufällig (jede Runde neu)';
+            selectNfTheme.appendChild(randOpt);
+            for (const id of NOTE_FLIGHT_THEME_ORDER) {
+                const t = NOTE_FLIGHT_THEMES[id];
+                if (!t) continue;
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.dropdownLabel;
+                selectNfTheme.appendChild(opt);
+            }
+            selectNfTheme.addEventListener('change', (e) => {
+                this.cb.onChangeNoteFlightTheme?.(e.target.value);
+            });
+        }
+
+        bindClick('btnChordNinjaStart', () => this.cb.onStartChordNinja?.({ useMic: true }));
+        bindClick('btnChordNinjaTestTouch', () => this.cb.onStartChordNinja?.({ useMic: false }));
+        bindClick('btnChordNinjaBack', () => this.cb.onExitChordNinjaMode?.());
+        bindClick('btnChordNinjaBackTop', () => this.cb.onExitChordNinjaMode?.());
+        bindClick('btnChordNinjaQuit', () => this.cb.onQuitChordNinjaToMenu?.());
+        bindClick('btnChordNinjaRetry', () => this.cb.onStartChordNinja?.());
+        bindClick('btnChordNinjaChooseSet', () => this.cb.onQuitChordNinjaToMenu?.());
+        bindClick('btnChordNinjaLeave', () => this.cb.onExitChordNinjaMode?.());
+
+        const selectCnSet = document.getElementById('selectChordNinjaSet');
+        if (selectCnSet) {
+            selectCnSet.innerHTML = '';
+            for (const cfg of Object.values(CHORD_NINJA_SETS)) {
+                const opt = document.createElement('option');
+                opt.value = cfg.id;
+                opt.textContent = cfg.label;
+                selectCnSet.appendChild(opt);
+            }
+            selectCnSet.addEventListener('change', (e) => {
+                this.cb.onChangeChordNinjaConfig?.({ setId: e.target.value });
+            });
+        }
+        const selectCnSpeed = document.getElementById('selectChordNinjaSpeed');
+        if (selectCnSpeed) {
+            selectCnSpeed.addEventListener('change', (e) => {
+                this.cb.onChangeChordNinjaConfig?.({ speedId: e.target.value });
+            });
+        }
+        const selectCnOrder = document.getElementById('selectChordNinjaOrder');
+        if (selectCnOrder) {
+            selectCnOrder.addEventListener('change', (e) => {
+                this.cb.onChangeChordNinjaConfig?.({ orderMode: e.target.value });
+            });
+        }
     }
 
     syncChoiceCards() {
@@ -1487,8 +1544,10 @@ export class UIController {
         const teacherPanel = document.getElementById('teacherPanel');
         const editorTracksPanel = document.getElementById('editorTracksPanel');
         const noteFlightStage = document.getElementById('noteFlightStage');
+        const chordNinjaStage = document.getElementById('chordNinjaStage');
         document.body.classList.toggle('mode-editor-active', mode === 'editor');
         document.body.classList.toggle('mode-notenflug-active', mode === 'notenflug');
+        document.body.classList.toggle('mode-akkordninja-active', mode === 'akkordninja');
         this.syncActiveModeMenuUI(mode);
         if (appContainer) {
             appContainer.classList.toggle('mode-position', mode === 'position');
@@ -1500,6 +1559,7 @@ export class UIController {
             appContainer.classList.toggle('mode-audiomidi', mode === 'audiomidi');
             appContainer.classList.toggle('mode-teacher', mode === 'teacher');
             appContainer.classList.toggle('mode-notenflug', mode === 'notenflug');
+            appContainer.classList.toggle('mode-akkordninja', mode === 'akkordninja');
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
@@ -1511,9 +1571,14 @@ export class UIController {
         if (audioMidiPanel) audioMidiPanel.classList.toggle('hidden', mode !== 'audiomidi');
         if (teacherPanel) teacherPanel.classList.toggle('hidden', mode !== 'teacher');
         if (noteFlightStage) noteFlightStage.classList.toggle('hidden', mode !== 'notenflug');
+        if (chordNinjaStage) chordNinjaStage.classList.toggle('hidden', mode !== 'akkordninja');
         if (mode !== 'notenflug') {
             this.setModalOpen('noteFlightStartModal', false);
             this.setModalOpen('noteFlightGameOverModal', false);
+        }
+        if (mode !== 'akkordninja') {
+            this.setModalOpen('chordNinjaStartModal', false);
+            this.setModalOpen('chordNinjaGameOverModal', false);
         }
         if (mode !== 'melody') this.setEarModeUI(false);
 
@@ -1629,7 +1694,7 @@ export class UIController {
 
             const sel = document.createElement('select');
             sel.className = 'editor-track-inst-select';
-            sel.title = 'Software-Instrument dieser Spur';
+            sel.title = 'Klangfarbe dieser Spur';
             Object.entries(instLabels).forEach(([val, label]) => {
                 const opt = document.createElement('option');
                 opt.value = val;
@@ -2101,6 +2166,7 @@ export class UIController {
             editor: '✏️ Editor',
             audiomidi: '🎛 Audio → MIDI',
             notenflug: '🎮 Noten-Flug',
+            akkordninja: '⚔️ Akkord-Ninja',
             progress: '📊 Fortschrittsübersicht',
             teacher: '👩‍🏫 Lehrer-Bereich'
         };
@@ -2160,12 +2226,23 @@ export class UIController {
         if (el && text) el.textContent = text;
     }
 
-    openNoteFlightStartPopup({ isMicRunning = false, selectedIndex = 0, tutorialSvg = '', backingLabel = '' } = {}) {
+    setNoteFlightThemeUI(themeMode = 'random', activeThemeId = 'classic') {
+        const theme = getNoteFlightTheme(activeThemeId);
+        const sel = document.getElementById('selectNoteFlightTheme');
+        if (sel) sel.value = themeMode === 'random' ? 'random' : theme.id;
+        const desc = document.getElementById('noteFlightThemeDesc');
+        if (desc) {
+            desc.textContent = themeMode === 'random'
+                ? `🎲 Zufällig: Jede neue Runde wählt eine Welt (Vorschau: ${theme.emoji} ${theme.name}).`
+                : `${theme.emoji} ${theme.name}: ${theme.description}`;
+        }
+    }
+
+    openNoteFlightStartPopup({ isMicRunning = false, selectedIndex = 0, themeMode = 'random', activeThemeId = 'classic', backingLabel = '' } = {}) {
         this.setNoteFlightRunningUI(false);
         this.setModalOpen('noteFlightGameOverModal', false);
 
-        const svgBox = document.getElementById('noteFlightTutorialSvg');
-        if (svgBox && tutorialSvg) svgBox.innerHTML = tutorialSvg;
+        this.setNoteFlightThemeUI(themeMode, activeThemeId);
 
         const nfSel = document.getElementById('selectNoteFlightExercise');
         if (nfSel && selectedIndex >= 0) nfSel.value = String(selectedIndex);
@@ -2198,6 +2275,48 @@ export class UIController {
             stats.textContent = `Erreichter Score: ${score} Punkte · ${passedTotal} Tore gemeistert · Lauf ${runNumber} (Toleranz ±${toleranceCents} Cent, Best-Lauf: ${bestRun}).`;
         }
         this.setModalOpen('noteFlightGameOverModal', true);
+    }
+
+    setChordNinjaRunningUI(isPlaying) {
+        const quitBtn = document.getElementById('btnChordNinjaQuit');
+        if (quitBtn) quitBtn.classList.toggle('hidden', !isPlaying);
+    }
+
+    openChordNinjaStartPopup({ isMicRunning = false, setId = 'dur_grund', speedId = 'normal', orderMode = 'frei' } = {}) {
+        this.setChordNinjaRunningUI(false);
+        this.setModalOpen('chordNinjaGameOverModal', false);
+
+        const selSet = document.getElementById('selectChordNinjaSet');
+        if (selSet) selSet.value = setId;
+        const selSpd = document.getElementById('selectChordNinjaSpeed');
+        if (selSpd) selSpd.value = speedId;
+        const selOrd = document.getElementById('selectChordNinjaOrder');
+        if (selOrd) selOrd.value = orderMode;
+
+        const micStatus = document.getElementById('chordNinjaMicStatus');
+        const startBtn = document.getElementById('btnChordNinjaStart');
+        const touchTestBtn = document.getElementById('btnChordNinjaTestTouch');
+        if (micStatus) {
+            micStatus.textContent = isMicRunning
+                ? '✅ Mikrofon ist aktiv (du kannst jederzeit zusätzlich per Touch/Maus wischen)'
+                : '🎤 Mikrofon wird beim Start aktiviert – oder direkt per Touch/Maus testen';
+        }
+        if (startBtn) {
+            startBtn.textContent = isMicRunning ? '⚔️ Jetzt loslegen!' : '🎤 Mikrofon starten & Loslegen';
+        }
+        if (touchTestBtn) {
+            touchTestBtn.classList.toggle('hidden', Boolean(isMicRunning));
+        }
+        this.setModalOpen('chordNinjaStartModal', true);
+    }
+
+    showChordNinjaGameOver({ score = 0, chordsCleared = 0, bestCombo = 0, waveNumber = 1 } = {}) {
+        this.setChordNinjaRunningUI(false);
+        const stats = document.getElementById('chordNinjaGameOverStats');
+        if (stats) {
+            stats.textContent = `Erreichter Score: ${score} Punkte · ${chordsCleared} Akkorde gemeistert · Welle ${waveNumber} (Beste Combo: x${bestCombo}).`;
+        }
+        this.setModalOpen('chordNinjaGameOverModal', true);
     }
 
     renderProfileModal(profiles = new Array(), activeId = null, allowClose = true, onSelectProfile = null, onDeleteProfile = null) {
@@ -2677,7 +2796,7 @@ export class UIController {
             addLine(`🎵 Stück: ${songName} (${noteCount} Noten)`);
             addLine(score !== null && score !== undefined
                 ? `📊 Ergebnis: ${score} / 100 Pkt ${stars} · Ø ${Number(avgAbsCents || 0).toFixed(1).replace('.', ',')} Cent`
-                : '📊 Enthält alle gespielten Noten & Pitch-Daten');
+                : '📊 Enthält alle gespielten Noten & Intonations-Daten');
             addLine(hasAudio ? '🔊 Audio-Aufnahme (.wav): Enthalten' : '🔇 Audio-Aufnahme: Nicht vorhanden (Mikrofon war aus)');
         }
         this.setModalOpen('sendTeacherModal', true);
@@ -2694,7 +2813,7 @@ export class UIController {
             aud.pause();
             aud.removeAttribute('src');
         }
-        if (st) st.textContent = 'Enthält Score, Pitch-Bewertung, Audio & Schüler-Infos';
+        if (st) st.textContent = 'Enthält Punktzahl, Intonation, Audio & Schüler-Infos';
         this.setModalOpen('importSubmissionModal', true);
     }
 

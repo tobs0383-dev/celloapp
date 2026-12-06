@@ -1,32 +1,32 @@
+import {
+    getNoteFlightTheme,
+    pickRandomThemeId,
+    drawThemeBackdrop,
+    drawThemeStaffLines,
+    drawThemeFrame,
+    drawThemeBottomObstacle,
+    drawThemeTopObstacle,
+    drawThemeHeroWings,
+    drawThemeHeroBow,
+    drawThemeHeroCrown,
+    drawThemeHeroSpeedVisual,
+    drawThemedSpectator,
+    roundRectPath
+} from './noteFlightThemes.js';
+
 /**
  * "Noten-Flug": Tonhöhen-gesteuertes Lernspiel im Monty-Python-Cutout-Stil.
+ * - Unterstützt 6 parodistische Genre-Grafik-Sets (classic, rock, punk, synthwave, rave, goth).
  * - Gesteuert durch Live-Tonhöhe (MIDI + Cent) entlang der Notenlinien.
- * - Tore aus dem gewählten Song (unten antike Säule, oben Holzschaukel).
  * - Start-Toleranz: ±40 Cent (Lauf 1), wird nach jedem geschafften Durchlauf enger.
  * - 4 Treffer-Stufen: 1. kleines Pflaster -> 2. zweites Pflaster -> 3. Verband -> 4. Absturz (Game Over).
  * - Jedes sauber durchflogene Tor heilt um 1 Stufe und lässt das jeweilige Publikum applaudieren.
  */
 
-const HURT_QUIPS = Array.of('Autsch!', 'Schief!', 'Buh!', 'Oh nein!', 'Daneben!');
 const TOLERANCE_STEPS = Array.of(40, 32, 25, 18, 12);
 
-function roundRectPath(ctx, x, y, w, h, r) {
-    const rad = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.lineTo(x + w - rad, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-    ctx.lineTo(x + w, y + h - rad);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-    ctx.lineTo(x + rad, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-    ctx.lineTo(x, y + rad);
-    ctx.quadraticCurveTo(x, y, x + rad, y);
-    ctx.closePath();
-}
-
 export class NoteFlightGame {
-    constructor(canvas, { midiToNoteName = null, onGatePass = null, onHit = null, onGameOver = null, onRunComplete = null } = {}) {
+    constructor(canvas, { midiToNoteName = null, onGatePass = null, onHit = null, onGameOver = null, onRunComplete = null, themeId = 'random' } = {}) {
         this.canvas = canvas;
         this.ctx = canvas ? canvas.getContext('2d') : null;
         this.midiToNoteName = midiToNoteName || ((m) => `M${m}`);
@@ -66,6 +66,9 @@ export class NoteFlightGame {
         this.birdY = 360;
         this.birdRadius = 16;
         this.damageLevel = 0; // 0: gesund, 1: 1 Pflaster, 2: 2 Pflaster, 3: Verband, 4: Absturz
+        this.speedTier = 1; // 1: Zu Fuß, 2: Rollschuhe, 3: Genre-Fahrzeug, 4: Rakete + Superman-Cape
+        this.fullHealthStreak = 0;
+        this.speedBoostFlashUntilMs = 0;
         this.crashing = false;
         this.crashVy = 0;
         this.crashRot = 0;
@@ -89,8 +92,36 @@ export class NoteFlightGame {
         this.activePointerId = null;
         this.pointerControlUntilMs = 0;
 
+        this.themeMode = (themeId === 'random' || !themeId) ? 'random' : themeId;
+        this.lastPlayedThemeId = null;
+        const initialId = this.themeMode === 'random' ? pickRandomThemeId() : this.themeMode;
+        this.themeId = initialId;
+        this.theme = getNoteFlightTheme(this.themeId);
         this.sprites = this.buildAudienceSprites();
         this.bindPointerControls();
+    }
+
+    setTheme(themeOrMode = 'random', { avoidCurrent = true, excludeIds = null } = {}) {
+        const requested = themeOrMode || 'random';
+        this.themeMode = requested === 'random' ? 'random' : getNoteFlightTheme(requested).id;
+        const excludeList = excludeIds || (avoidCurrent ? [this.themeId] : null);
+        const resolvedId = this.themeMode === 'random'
+            ? pickRandomThemeId(excludeList)
+            : this.themeMode;
+        const nextTheme = getNoteFlightTheme(resolvedId);
+        if (nextTheme.id !== this.themeId || !this.sprites) {
+            this.themeId = nextTheme.id;
+            this.theme = nextTheme;
+            this.sprites = this.buildAudienceSprites();
+            const quips = this.theme.quips || ['Autsch!'];
+            for (const g of this.gates) {
+                g.quip = quips[g.index % quips.length];
+            }
+        }
+        if (!this.running) {
+            this.render(performance.now());
+        }
+        return this.theme;
     }
 
     bindPointerControls() {
@@ -151,271 +182,29 @@ export class NoteFlightGame {
     }
 
     buildAudienceSprites() {
+        const theme = this.theme || getNoteFlightTheme('classic');
         const makePair = (pose, variant) => {
             const c = document.createElement('canvas');
             c.width = 168;
             c.height = 112;
             const g = c.getContext('2d');
-            const archetypes = variant === 0
-                ? [
-                    { x: 54, skin: '#ecc39b', tunic: '#e9dfc7', trim: '#a67b3c', beard: true, hair: '#9e9589', hairStyle: 'curly', helmet: false },
-                    { x: 112, skin: '#e4b388', tunic: '#8b5e34', trim: '#c79a4b', beard: false, hair: '#4a3525', hairStyle: 'short', helmet: false }
-                ]
-                : (variant === 1
-                    ? [
-                        { x: 54, skin: '#ecc39b', tunic: '#4b6b8a', trim: '#d4b468', beard: false, hair: '#69625b', hairStyle: 'short', helmet: false },
-                        { x: 112, skin: '#e6b88e', tunic: '#b64937', trim: '#d9b55d', beard: true, hair: '#3b281c', hairStyle: 'short', helmet: true }
-                    ]
-                    : [
-                        { x: 54, skin: '#efd0ad', tunic: '#d8cfb8', trim: '#6f5b3e', beard: true, hair: '#c5beb2', hairStyle: 'bald', helmet: false },
-                        { x: 112, skin: '#deb084', tunic: '#5d7a52', trim: '#c9a653', beard: false, hair: '#3b2b20', hairStyle: 'curly', helmet: false }
-                    ]);
+            const archetypes = theme.archetypes[variant % theme.archetypes.length] || theme.archetypes[0];
 
-            // Paper-Cutout Umriss-Schatten
+            // Paper-Cutout Umriss-Schatten + Genre-Charakter
             g.save();
-            archetypes.forEach(a => this.drawComicSpectator(g, a, pose, true));
-            archetypes.forEach(a => this.drawComicSpectator(g, a, pose, false));
+            archetypes.forEach(a => drawThemedSpectator(g, a, theme, pose, true));
+            archetypes.forEach(a => drawThemedSpectator(g, a, theme, pose, false));
             g.restore();
             return c;
         };
 
-        const cache = {
+        return {
             listening: [makePair('listening', 0), makePair('listening', 1), makePair('listening', 2)],
             applause: [makePair('applause', 0), makePair('applause', 1), makePair('applause', 2)],
-            offended: [makePair('offended', 0), makePair('offended', 1), makePair('offended', 2)]
+            offended: [makePair('offended', 0), makePair('offended', 1), makePair('offended', 2)],
+            dance0: [makePair('dance0', 0), makePair('dance0', 1), makePair('dance0', 2)],
+            dance1: [makePair('dance1', 0), makePair('dance1', 1), makePair('dance1', 2)]
         };
-        return cache;
-    }
-
-    drawComicSpectator(g, cfg, pose, isOutlinePass) {
-        const cx = cfg.x;
-        const baseY = 104;
-        g.save();
-
-        if (isOutlinePass) {
-            g.fillStyle = '#f5eedc';
-            g.strokeStyle = '#f5eedc';
-            g.lineWidth = 10;
-            g.lineJoin = 'round';
-            g.lineCap = 'round';
-        } else {
-            g.strokeStyle = '#1b1713';
-            g.lineWidth = 2.2;
-            g.lineJoin = 'round';
-            g.lineCap = 'round';
-        }
-
-        // Sandalen & Beine
-        [-8, 8].forEach(dx => {
-            g.fillStyle = isOutlinePass ? '#f5eedc' : '#d6aa82';
-            g.beginPath();
-            g.rect(cx + dx - 4, baseY - 18, 8, 13);
-            if (isOutlinePass) g.stroke();
-            else { g.fill(); g.stroke(); }
-
-            g.fillStyle = isOutlinePass ? '#f5eedc' : '#6f4827';
-            g.beginPath();
-            g.ellipse(cx + dx + (dx > 0 ? 2 : -1), baseY - 3, 7, 3.5, 0, 0, Math.PI * 2);
-            if (isOutlinePass) g.stroke();
-            else { g.fill(); g.stroke(); }
-        });
-
-        // Tunika / Körper
-        g.fillStyle = isOutlinePass ? '#f5eedc' : cfg.tunic;
-        g.beginPath();
-        g.moveTo(cx - 17, baseY - 16);
-        g.lineTo(cx - 14, baseY - 54);
-        g.lineTo(cx + 14, baseY - 54);
-        g.lineTo(cx + 17, baseY - 16);
-        g.closePath();
-        if (isOutlinePass) g.stroke();
-        else {
-            g.fill();
-            g.stroke();
-            // Schärpe / Toga-Falte
-            g.fillStyle = cfg.trim;
-            g.beginPath();
-            g.moveTo(cx - 13, baseY - 53);
-            g.lineTo(cx + 13, baseY - 26);
-            g.lineTo(cx + 15, baseY - 19);
-            g.lineTo(cx - 15, baseY - 43);
-            g.closePath();
-            g.fill();
-            g.stroke();
-        }
-
-        // Kopf (leicht übergroß im Terry-Gilliam-Stil)
-        const headY = baseY - 70;
-        const headTilt = pose === 'listening' ? 0.08 : (pose === 'offended' ? -0.07 : 0);
-        g.save();
-        g.translate(cx, headY);
-        g.rotate(headTilt);
-
-        // Übergroße Comic-Ohren
-        g.fillStyle = isOutlinePass ? '#f5eedc' : cfg.skin;
-        [-16, 16].forEach(ex => {
-            g.beginPath();
-            g.ellipse(ex, 2, pose === 'listening' ? 7 : 5, pose === 'listening' ? 9 : 6.5, 0, 0, Math.PI * 2);
-            if (isOutlinePass) g.stroke();
-            else { g.fill(); g.stroke(); }
-        });
-
-        // Kopfform
-        g.fillStyle = isOutlinePass ? '#f5eedc' : cfg.skin;
-        g.beginPath();
-        g.ellipse(0, 0, 15, 17, 0, 0, Math.PI * 2);
-        if (isOutlinePass) g.stroke();
-        else { g.fill(); g.stroke(); }
-
-        if (!isOutlinePass) {
-            // Bart (optional)
-            if (cfg.beard) {
-                g.fillStyle = cfg.hair;
-                g.beginPath();
-                g.moveTo(-13, 4);
-                g.quadraticCurveTo(0, 24, 13, 4);
-                g.quadraticCurveTo(0, 11, -13, 4);
-                g.closePath();
-                g.fill();
-                g.stroke();
-            }
-
-            // Haare oder Römer-Helm
-            if (cfg.helmet) {
-                g.fillStyle = '#c89b3c';
-                g.beginPath();
-                g.arc(0, -5, 16, Math.PI, 0);
-                g.lineTo(16, -2);
-                g.lineTo(-16, -2);
-                g.closePath();
-                g.fill();
-                g.stroke();
-                g.fillStyle = '#b93829';
-                g.beginPath();
-                g.ellipse(0, -21, 13, 6, 0, Math.PI, 0);
-                g.fill();
-                g.stroke();
-            } else if (cfg.hairStyle !== 'bald') {
-                g.fillStyle = cfg.hair;
-                g.beginPath();
-                g.arc(0, -6, 15, Math.PI * 0.95, Math.PI * 2.05);
-                g.fill();
-                g.stroke();
-            }
-
-            // Expressive Augen
-            g.fillStyle = '#ffffff';
-            [-5.5, 5.5].forEach(ex => {
-                g.beginPath();
-                g.ellipse(ex, -3, 4.2, 4.6, 0, 0, Math.PI * 2);
-                g.fill();
-                g.stroke();
-                g.fillStyle = '#141414';
-                g.beginPath();
-                const py = pose === 'applause' ? -4 : -2.5;
-                g.arc(ex, py, 1.8, 0, Math.PI * 2);
-                g.fill();
-                g.fillStyle = '#ffffff';
-            });
-
-            // Große Comic-Nase
-            g.fillStyle = '#d99e72';
-            g.beginPath();
-            g.ellipse(1, 2, 3.3, 4.5, 0.2, 0, Math.PI * 2);
-            g.fill();
-            g.stroke();
-
-            // Augenbrauen & Mund nach Pose
-            g.strokeStyle = '#1b1713';
-            g.lineWidth = 2.2;
-            if (pose === 'offended') {
-                // Wütende V-Brauen + Schmollmund
-                g.beginPath();
-                g.moveTo(-10, -10); g.lineTo(-2, -7);
-                g.moveTo(10, -10); g.lineTo(2, -7);
-                g.stroke();
-                g.beginPath();
-                g.arc(0, 11, 5.5, Math.PI * 1.15, Math.PI * 1.85);
-                g.stroke();
-            } else if (pose === 'applause') {
-                // Freudig strahlender Mund + rosige Wangen
-                g.fillStyle = 'rgba(232, 93, 93, 0.45)';
-                g.beginPath();
-                g.arc(-8, 4, 3, 0, Math.PI * 2);
-                g.arc(8, 4, 3, 0, Math.PI * 2);
-                g.fill();
-                g.fillStyle = '#70201c';
-                g.beginPath();
-                g.arc(0, 7, 6.5, 0, Math.PI);
-                g.closePath();
-                g.fill();
-                g.stroke();
-            } else {
-                // Erwartungsfrohes O-Staunen
-                g.fillStyle = '#7a332b';
-                g.beginPath();
-                g.ellipse(0, 9.5, 3.2, 4, 0, 0, Math.PI * 2);
-                g.fill();
-                g.stroke();
-            }
-        }
-        g.restore();
-
-        // Arme & Hände je Pose
-        g.fillStyle = isOutlinePass ? '#f5eedc' : cfg.skin;
-        if (pose === 'listening') {
-            // Hände erwartungsfreudig hinter beide Ohren gelegt
-            [-1, 1].forEach(dir => {
-                g.beginPath();
-                g.moveTo(cx + dir * 13, baseY - 48);
-                g.lineTo(cx + dir * 24, headY - 2);
-                g.lineTo(cx + dir * 18, headY - 8);
-                g.lineTo(cx + dir * 9, baseY - 43);
-                g.closePath();
-                if (isOutlinePass) g.stroke();
-                else { g.fill(); g.stroke(); }
-
-                g.beginPath();
-                g.ellipse(cx + dir * 21, headY - 3, 4.5, 6, dir * 0.25, 0, Math.PI * 2);
-                if (isOutlinePass) g.stroke();
-                else { g.fill(); g.stroke(); }
-            });
-        } else if (pose === 'applause') {
-            // Hände klatschen hoch vor Gesicht/Brust
-            [-1, 1].forEach(dir => {
-                g.beginPath();
-                g.moveTo(cx + dir * 13, baseY - 47);
-                g.lineTo(cx + dir * 6, headY + 12);
-                g.lineTo(cx + dir * 2, headY + 8);
-                g.lineTo(cx + dir * 10, baseY - 41);
-                g.closePath();
-                if (isOutlinePass) g.stroke();
-                else { g.fill(); g.stroke(); }
-
-                g.beginPath();
-                g.ellipse(cx + dir * 4, headY + 10, 4.5, 5.5, dir * -0.25, 0, Math.PI * 2);
-                if (isOutlinePass) g.stroke();
-                else { g.fill(); g.stroke(); }
-            });
-        } else {
-            // Beleidigt: Arme verschränkt / Faust erhoben
-            [-1, 1].forEach(dir => {
-                g.beginPath();
-                g.moveTo(cx + dir * 13, baseY - 46);
-                g.lineTo(cx + dir * 22, baseY - 56);
-                g.lineTo(cx + dir * 18, baseY - 62);
-                g.lineTo(cx + dir * 10, baseY - 42);
-                g.closePath();
-                if (isOutlinePass) g.stroke();
-                else { g.fill(); g.stroke(); }
-                g.beginPath();
-                g.arc(cx + dir * 20, baseY - 60, 4.5, 0, Math.PI * 2);
-                if (isOutlinePass) g.stroke();
-                else { g.fill(); g.stroke(); }
-            });
-        }
-
-        g.restore();
     }
 
     loadSong(noteObjects = new Array(), title = 'Übung') {
@@ -457,12 +246,19 @@ export class NoteFlightGame {
 
     startNewGame({ songNotes = null, songTitle = '' } = {}) {
         if (songNotes) this.loadSong(songNotes, songTitle);
+        if (this.themeMode === 'random') {
+            this.setTheme('random', { excludeIds: [this.lastPlayedThemeId, this.themeId] });
+        }
+        this.lastPlayedThemeId = this.themeId;
         this.runNumber = 1;
         this.toleranceCents = this.getToleranceForRun(1);
         this.score = 0;
         this.passedTotal = 0;
         this.bestRun = 1;
         this.damageLevel = 0;
+        this.speedTier = 1;
+        this.fullHealthStreak = 0;
+        this.speedBoostFlashUntilMs = 0;
         this.crashing = false;
         this.crashVy = 0;
         this.crashRot = 0;
@@ -482,7 +278,7 @@ export class NoteFlightGame {
         this.lastDetectedCents = 0;
 
         this.spawnRunGates(1);
-        this.bannerText = `Lauf 1 · Starttoleranz ±${this.toleranceCents} Cent`;
+        this.bannerText = `Lauf 1 · ${this.theme.emoji} ${this.theme.name} · ±${this.toleranceCents} Cent`;
         this.bannerUntilMs = performance.now() + 2600;
 
         this.startLoop();
@@ -491,6 +287,7 @@ export class NoteFlightGame {
     spawnRunGates(run = 1) {
         this.toleranceCents = this.getToleranceForRun(run);
         const startX = this.birdX + 470;
+        const quips = (this.theme && this.theme.quips) || ['Autsch!'];
         this.gates = this.songMidis.map((midi, idx) => ({
             id: `${run}_${idx}`,
             index: idx,
@@ -501,7 +298,8 @@ export class NoteFlightGame {
             variant: idx % 3,
             state: 'listening', // 'listening' | 'passed' | 'hit'
             stateUntilMs: 0,
-            quip: HURT_QUIPS[idx % HURT_QUIPS.length]
+            quip: quips[idx % quips.length],
+            praiseQuip: ''
         }));
     }
 
@@ -596,8 +394,9 @@ export class NoteFlightGame {
         }
         this.birdY = Math.max(58, Math.min(this.height - 48, this.midiToY(this.birdMidi)));
 
-        // Tore nach links scrollen (Tempo steigt pro Durchlauf moderat an)
-        const speed = this.scrollSpeedPx + Math.min(75, (this.runNumber - 1) * 14);
+        // Tore nach links scrollen (4 Geschwindigkeitsstufen + moderates Lauf-Scaling)
+        const tierBoostPx = [0, 34, 72, 114][Math.max(0, Math.min(3, this.speedTier - 1))] || 0;
+        const speed = this.scrollSpeedPx + tierBoostPx + Math.min(60, (this.runNumber - 1) * 12);
         for (const gate of this.gates) {
             gate.x -= speed * dt;
         }
@@ -648,38 +447,63 @@ export class NoteFlightGame {
         this.passedTotal += 1;
         this.score += 10 * this.runNumber;
 
+        const wasFullHealth = this.damageLevel === 0;
         const healed = this.damageLevel > 0;
         if (healed) {
             this.damageLevel = Math.max(0, this.damageLevel - 1);
             this.healFlashUntilMs = now + 700;
+            this.fullHealthStreak = 0;
+        } else if (wasFullHealth) {
+            this.fullHealthStreak += 1;
+        }
+
+        let praisedAndBoosted = false;
+        if (wasFullHealth && this.fullHealthStreak > 0 && this.fullHealthStreak % 3 === 0) {
+            praisedAndBoosted = true;
+            const praisePool = this.theme?.praiseQuips || ['Bravissimo!'];
+            const praiseIdx = Math.floor(this.fullHealthStreak / 3 + gate.index) % praisePool.length;
+            gate.praiseQuip = praisePool[praiseIdx];
+            const prevTier = this.speedTier;
+            this.speedTier = Math.min(4, this.speedTier + 1);
+            this.speedBoostFlashUntilMs = now + 1200;
+            this.score += 15 * this.runNumber;
+            if (this.speedTier > prevTier) {
+                const tierLabels = { 2: '⚡ Rollschuhe!', 3: '🏎️ Fahrzeug-Boost!', 4: '🦸 Rakete + Cape!' };
+                this.bannerText = `⚡ Tempo-Stufe ${this.speedTier}/4 · ${tierLabels[this.speedTier] || 'Turbo!'}`;
+                this.bannerUntilMs = now + 2200;
+            }
         }
 
         const gy = this.midiToY(gate.midi);
-        for (let i = 0; i < 16; i++) {
-            const ang = (Math.PI * 2 * i) / 16;
-            const spd = 65 + Math.random() * 120;
+        const pCols = this.theme?.particles?.pass || ['#10b981', '#fbbf24'];
+        const burstCount = praisedAndBoosted ? 26 : 16;
+        for (let i = 0; i < burstCount; i++) {
+            const ang = (Math.PI * 2 * i) / burstCount;
+            const spd = (praisedAndBoosted ? 85 : 65) + Math.random() * 125;
             this.particles.push({
                 x: gate.x,
                 y: gy,
                 vx: Math.cos(ang) * spd - 30,
                 vy: Math.sin(ang) * spd,
-                life: 0.75 + Math.random() * 0.35,
-                maxLife: 1.0,
-                color: i % 2 === 0 ? '#10b981' : '#fbbf24',
-                size: 3 + Math.random() * 4,
-                kind: i % 4 === 0 ? 'note' : 'star'
+                life: 0.75 + Math.random() * 0.4,
+                maxLife: 1.05,
+                color: pCols[i % pCols.length],
+                size: (praisedAndBoosted ? 4 : 3) + Math.random() * 4,
+                kind: i % 3 === 0 ? 'note' : 'star'
             });
         }
         this.floatingTexts.push({
             x: gate.x,
             y: gy - 42,
-            text: healed ? `👏 +${10 * this.runNumber} · 💚 Geheilt!` : `👏 +${10 * this.runNumber}`,
-            color: healed ? '#6ee7b7' : '#fde68a',
-            life: 1.25
+            text: praisedAndBoosted
+                ? `🔥 3er-Serie! +${10 * this.runNumber + 15 * this.runNumber} · Tempo St.${this.speedTier}`
+                : (healed ? `👏 +${10 * this.runNumber} · 💚 Geheilt!` : `👏 +${10 * this.runNumber}`),
+            color: praisedAndBoosted ? '#fde047' : (healed ? '#6ee7b7' : '#fde68a'),
+            life: 1.35
         });
 
         if (this.onGatePass) {
-            this.onGatePass({ gate, score: this.score, healed, damageLevel: this.damageLevel });
+            this.onGatePass({ gate, score: this.score, healed, damageLevel: this.damageLevel, speedTier: this.speedTier });
         }
     }
 
@@ -687,10 +511,14 @@ export class NoteFlightGame {
         gate.state = 'hit';
         gate.stateUntilMs = now + 2000;
         this.damageLevel += 1;
+        const wasBoosted = this.speedTier > 1;
+        this.speedTier = 1;
+        this.fullHealthStreak = 0;
         this.invulnUntilMs = now + 850;
         this.hitFlashUntilMs = now + 520;
 
         // Crash-Effekt um die Note herum
+        const cCols = this.theme?.particles?.crash || ['#ef4444', '#f59e0b', '#ffffff'];
         for (let i = 0; i < 22; i++) {
             const ang = Math.random() * Math.PI * 2;
             const spd = 90 + Math.random() * 185;
@@ -701,7 +529,7 @@ export class NoteFlightGame {
                 vy: Math.sin(ang) * spd,
                 life: 0.55 + Math.random() * 0.35,
                 maxLife: 0.9,
-                color: i % 3 === 0 ? '#ef4444' : (i % 3 === 1 ? '#f59e0b' : '#ffffff'),
+                color: cCols[i % cCols.length],
                 size: 4 + Math.random() * 5,
                 kind: 'crash'
             });
@@ -716,9 +544,9 @@ export class NoteFlightGame {
         this.floatingTexts.push({
             x: this.birdX,
             y: this.birdY - 40,
-            text: labelByHit[this.damageLevel] || '💥 Treffer!',
+            text: (labelByHit[this.damageLevel] || '💥 Treffer!') + (wasBoosted && this.damageLevel < 4 ? ' · Tempo → St. 1' : ''),
             color: '#fca5a5',
-            life: 1.35
+            life: 1.4
         });
 
         if (this.onHit) {
@@ -761,18 +589,13 @@ export class NoteFlightGame {
             ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
         }
 
-        // Bühnen-Hintergrund (tiefes Nachtblau)
-        const bgGrad = ctx.createRadialGradient(W * 0.45, H * 0.45, 60, W * 0.5, H * 0.5, W * 0.72);
-        bgGrad.addColorStop(0, '#132347');
-        bgGrad.addColorStop(0.65, '#0b152c');
-        bgGrad.addColorStop(1, '#060c1a');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
+        // Bühnen-Hintergrund je aktivem Grafik-Set
+        drawThemeBackdrop(ctx, this.theme, W, H, now);
 
-        // 5 goldene Notenlinien zentriert um das aktive Tor-Fenster
-        this.drawStaffLines(ctx, W, H);
+        // 5 Notenlinien zentriert um das aktive Tor-Fenster
+        drawThemeStaffLines(ctx, this.theme, W, H);
 
-        // Tore (antike Säule + Publikum unten, Holzschaukel + Publikum oben)
+        // Tore (unten Hindernis + Publikum, oben Schaukel + Publikum)
         for (const gate of this.gates) {
             if (gate.x < -170 || gate.x > W + 170) continue;
             this.drawGate(ctx, gate, now);
@@ -781,11 +604,11 @@ export class NoteFlightGame {
         // Partikel & schwebende Texte
         this.drawParticles(ctx);
 
-        // Geflügelte Note ("Spielfigur") inkl. Crash-Effekt / Pflaster / Verband
+        // Geflügelte Note ("Spielfigur") inkl. Genre-Accessoires & Pflaster / Verband
         this.drawNoteHero(ctx, now);
 
-        // Papier-Cutout Rahmen (Terry-Gilliam-Collage-Rand)
-        this.drawParchmentFrame(ctx, W, H);
+        // Papier-Cutout- / Genre-Collage-Rahmen
+        drawThemeFrame(ctx, this.theme, W, H);
 
         // Kompakte HUD-Pille oben (kein Stör-UI)
         this.drawTopHud(ctx, W, now);
@@ -798,25 +621,6 @@ export class NoteFlightGame {
         ctx.restore();
     }
 
-    drawStaffLines(ctx, W) {
-        const centerY = this.height * 0.52;
-        const lineSpacing = 22;
-        for (let i = -2; i <= 2; i++) {
-            const y = centerY + i * lineSpacing;
-            const grad = ctx.createLinearGradient(0, y, W, y);
-            grad.addColorStop(0, 'rgba(218, 178, 92, 0.08)');
-            grad.addColorStop(0.25, 'rgba(218, 178, 92, 0.34)');
-            grad.addColorStop(0.75, 'rgba(218, 178, 92, 0.34)');
-            grad.addColorStop(1, 'rgba(218, 178, 92, 0.08)');
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(W, y);
-            ctx.stroke();
-        }
-    }
-
     drawGate(ctx, gate, now) {
         const gx = gate.x;
         const { gapTop, gapBottom, centerY: effectiveCenterY } = this.getGateGeometry(gate);
@@ -824,6 +628,7 @@ export class NoteFlightGame {
         // Sanftes vertikales Durchflug-Leuchten im Korridor (ohne Kasten-Rahmen!)
         const isPassed = gate.state === 'passed';
         const isHit = gate.state === 'hit';
+        const bp = this.theme.badgePalette;
         const glowGrad = ctx.createRadialGradient(gx, effectiveCenterY, 8, gx, effectiveCenterY, Math.max(55, gate.gapHalf * 1.15));
         if (isPassed) {
             glowGrad.addColorStop(0, 'rgba(16, 185, 129, 0.34)');
@@ -832,34 +637,40 @@ export class NoteFlightGame {
             glowGrad.addColorStop(0, 'rgba(239, 68, 68, 0.30)');
             glowGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
         } else {
-            glowGrad.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
-            glowGrad.addColorStop(0.65, 'rgba(245, 198, 92, 0.08)');
-            glowGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+            glowGrad.addColorStop(0, bp.glowIdle[0]);
+            glowGrad.addColorStop(0.65, bp.glowIdle[1]);
+            glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         }
         ctx.fillStyle = glowGrad;
         ctx.fillRect(gx - 55, gapTop, 110, Math.max(20, gapBottom - gapTop));
 
-        // Pose bestimmen + leichte Animation beim Klatschen oder Beleidigtsein
-        const poseKey = isPassed ? 'applause' : (isHit ? 'offended' : 'listening');
+        // Pose bestimmen: Beleidigt bei Treffer, beeindruckt tanzend ab Tempo-Stufe 2 oder 3er-Serie!
+        const shouldDance = !isHit && (this.speedTier >= 2 || (isPassed && Boolean(gate.praiseQuip)));
+        const danceFrame = Math.floor(now * (0.006 + (this.speedTier - 1) * 0.0022)) % 2 === 0 ? 'dance0' : 'dance1';
+        const poseKey = isHit ? 'offended' : (shouldDance ? danceFrame : (isPassed ? 'applause' : 'listening'));
         const sprite = this.sprites[poseKey][gate.variant % 3];
-        const cheerBounce = isPassed ? Math.abs(Math.sin(now * 0.015)) * 7 : 0;
+        const cheerBounce = isPassed
+            ? Math.abs(Math.sin(now * 0.015)) * (7 + (this.speedTier - 1) * 2)
+            : (shouldDance ? Math.abs(Math.sin(now * (0.009 + this.speedTier * 0.002))) * (3 + this.speedTier * 1.4) : 0);
         const shakeX = (isHit && now < gate.stateUntilMs) ? Math.sin(now * 0.05) * 4 : 0;
 
-        // --- UNTEN: Antike Marmorsäule + Publikum ---
+        // --- UNTEN: Genre-Podest + Publikum ---
         const specW = 108;
         const specH = 72;
         const pillarTopY = gapBottom + specH - 8;
-        this.drawAntiqueColumn(ctx, gx + shakeX, pillarTopY, this.height);
+        drawThemeBottomObstacle(ctx, this.theme, gx + shakeX, pillarTopY, this.height, now);
         ctx.drawImage(sprite, gx - specW / 2 + shakeX, gapBottom - cheerBounce, specW, specH);
 
-        // --- OBEN: Schaukel an Seilen + Publikum ---
+        // --- OBEN: Genre-Schaukel + Publikum ---
         const swingPlankY = gapTop - 6;
-        this.drawWoodenSwing(ctx, gx + shakeX, swingPlankY);
+        drawThemeTopObstacle(ctx, this.theme, gx + shakeX, swingPlankY);
         ctx.drawImage(sprite, gx - specW / 2 + shakeX, swingPlankY - specH + 5 - cheerBounce * 0.5, specW, specH);
 
-        // Beleidigte Comic-Sprechblase bei Treffer
+        // Beleidigte oder begeisterte Genre-Comic-Sprechblase
         if (isHit) {
-            this.drawComicSpeechBubble(ctx, gx + 48, gapBottom + 18, gate.quip || 'Autsch!');
+            this.drawComicSpeechBubble(ctx, gx + 48, gapBottom + 18, gate.quip || 'Autsch!', 'hurt');
+        } else if (isPassed && gate.praiseQuip) {
+            this.drawComicSpeechBubble(ctx, gx + 48, gapBottom - 10, gate.praiseQuip, 'praise');
         }
 
         // Zielton-Medaillon in der Lücke
@@ -867,25 +678,16 @@ export class NoteFlightGame {
         ctx.beginPath();
         ctx.arc(gx, effectiveCenterY, 23, 0, Math.PI * 2);
         const badgeGrad = ctx.createRadialGradient(gx - 6, effectiveCenterY - 6, 3, gx, effectiveCenterY, 24);
-        if (isPassed) {
-            badgeGrad.addColorStop(0, '#6ee7b7');
-            badgeGrad.addColorStop(1, '#059669');
-            ctx.strokeStyle = '#d1fae5';
-        } else if (isHit) {
-            badgeGrad.addColorStop(0, '#fca5a5');
-            badgeGrad.addColorStop(1, '#b91c1c');
-            ctx.strokeStyle = '#fee2e2';
-        } else {
-            badgeGrad.addColorStop(0, '#fde68a');
-            badgeGrad.addColorStop(1, '#b7791f');
-            ctx.strokeStyle = '#fef3c7';
-        }
+        const pal = isPassed ? bp.passed : (isHit ? bp.hit : bp.idle);
+        badgeGrad.addColorStop(0, pal[0]);
+        badgeGrad.addColorStop(1, pal[1]);
+        ctx.strokeStyle = pal[2];
         ctx.fillStyle = badgeGrad;
         ctx.lineWidth = 2.5;
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = isPassed || isHit ? '#ffffff' : '#1b1408';
+        ctx.fillStyle = pal[3];
         ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -893,111 +695,19 @@ export class NoteFlightGame {
         ctx.restore();
     }
 
-    drawAntiqueColumn(ctx, cx, topY, bottomY) {
-        if (topY >= bottomY) return;
-        const shaftW = 58;
-        const capW = 86;
-        const capH = 26;
+    drawComicSpeechBubble(ctx, x, y, text, variant = 'hurt') {
         ctx.save();
-
-        // Cutout-Rand hinter Säule
-        ctx.fillStyle = '#f5eedc';
-        ctx.fillRect(cx - capW / 2 - 4, topY - 4, capW + 8, capH + 8);
-        ctx.fillRect(cx - shaftW / 2 - 4, topY + capH - 2, shaftW + 8, bottomY - topY + 6);
-
-        // Säulenschaft (Marmor-Verlauf + Kanneluren)
-        const sGrad = ctx.createLinearGradient(cx - shaftW / 2, 0, cx + shaftW / 2, 0);
-        sGrad.addColorStop(0, '#c6beab');
-        sGrad.addColorStop(0.35, '#ebe5d6');
-        sGrad.addColorStop(0.75, '#d6cebb');
-        sGrad.addColorStop(1, '#a99f8c');
-        ctx.fillStyle = sGrad;
-        ctx.strokeStyle = '#241e18';
-        ctx.lineWidth = 2;
-        ctx.fillRect(cx - shaftW / 2, topY + capH, shaftW, bottomY - topY);
-        ctx.strokeRect(cx - shaftW / 2, topY + capH, shaftW, bottomY - topY);
-
-        ctx.strokeStyle = 'rgba(72, 62, 48, 0.45)';
-        ctx.lineWidth = 1.6;
-        for (let dx = -20; dx <= 20; dx += 10) {
-            ctx.beginPath();
-            ctx.moveTo(cx + dx, topY + capH + 3);
-            ctx.lineTo(cx + dx, bottomY);
-            ctx.stroke();
-        }
-
-        // Ionisches Kapitell mit Schnecken-Voluten
-        ctx.fillStyle = '#e6decb';
-        ctx.strokeStyle = '#241e18';
-        ctx.lineWidth = 2.2;
-        roundRectPath(ctx, cx - capW / 2, topY, capW, capH, 5);
-        ctx.fill();
-        ctx.stroke();
-
-        [-capW / 2 + 10, capW / 2 - 10].forEach(vx => {
-            ctx.fillStyle = '#d7ceb8';
-            ctx.beginPath();
-            ctx.arc(cx + vx, topY + capH / 2 + 1, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(cx + vx, topY + capH / 2 + 1, 3.2, 0, Math.PI * 1.7);
-            ctx.stroke();
-        });
-
-        ctx.restore();
-    }
-
-    drawWoodenSwing(ctx, cx, plankY) {
-        const plankW = 94;
-        const plankH = 11;
-        const ropeOffset = plankW / 2 - 9;
-        ctx.save();
-
-        // Hanfseile bis an den oberen Rand
-        ctx.strokeStyle = '#f5eedc';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(cx - ropeOffset, 0); ctx.lineTo(cx - ropeOffset, plankY);
-        ctx.moveTo(cx + ropeOffset, 0); ctx.lineTo(cx + ropeOffset, plankY);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#b48a52';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(cx - ropeOffset, 0); ctx.lineTo(cx - ropeOffset, plankY);
-        ctx.moveTo(cx + ropeOffset, 0); ctx.lineTo(cx + ropeOffset, plankY);
-        ctx.stroke();
-
-        // Cutout + Holzbrett
-        ctx.fillStyle = '#f5eedc';
-        roundRectPath(ctx, cx - plankW / 2 - 3, plankY - plankH - 3, plankW + 6, plankH + 6, 4);
-        ctx.fill();
-
-        const wGrad = ctx.createLinearGradient(cx, plankY - plankH, cx, plankY);
-        wGrad.addColorStop(0, '#9f6b3a');
-        wGrad.addColorStop(1, '#6f4621');
-        ctx.fillStyle = wGrad;
-        ctx.strokeStyle = '#21160d';
-        ctx.lineWidth = 2;
-        roundRectPath(ctx, cx - plankW / 2, plankY - plankH, plankW, plankH, 3);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.restore();
-    }
-
-    drawComicSpeechBubble(ctx, x, y, text) {
-        ctx.save();
-        ctx.fillStyle = '#fff8e7';
-        ctx.strokeStyle = '#1b1713';
-        ctx.lineWidth = 2;
-        roundRectPath(ctx, x - 34, y - 15, 68, 26, 9);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#b91c1c';
         ctx.font = '800 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const bw = Math.max(70, ctx.measureText(text).width + 20);
+        const isPraise = variant === 'praise';
+        ctx.fillStyle = isPraise ? '#ecfdf5' : '#fff8e7';
+        ctx.strokeStyle = isPraise ? '#047857' : '#1b1713';
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, x - bw / 2, y - 15, bw, 26, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isPraise ? '#047857' : '#b91c1c';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(text, x, y - 2);
@@ -1017,11 +727,21 @@ export class NoteFlightGame {
             ctx.rotate(this.crashRot);
         } else {
             const pitchVelTilt = Math.max(-0.28, Math.min(0.28, (this.birdMidi - this.targetBirdMidi) * 0.25));
-            ctx.rotate(pitchVelTilt);
+            const supermanTilt = this.speedTier >= 4 ? 0.30 : 0;
+            ctx.rotate(pitchVelTilt + supermanTilt);
         }
 
         if (isBlink && !this.crashing) {
             ctx.globalAlpha = 0.65;
+        }
+
+        // Geschwindigkeits-Upgrade Schimmer
+        if (now < this.speedBoostFlashUntilMs) {
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 34 + Math.sin(now * 0.03) * 4, 0, Math.PI * 2);
+            ctx.stroke();
         }
 
         // Crash-Effekt-Stern um die Note
@@ -1052,25 +772,15 @@ export class NoteFlightGame {
             ctx.stroke();
         }
 
-        // Flügel (schlägt sanft animiert)
-        const flap = Math.sin(now * 0.018) * 0.35;
-        ctx.save();
-        ctx.translate(-10, -4);
-        ctx.rotate(-0.35 + flap);
-        ctx.fillStyle = '#f5eedc';
-        ctx.strokeStyle = '#1b1713';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(-24, -18, -28, -4);
-        ctx.quadraticCurveTo(-22, 6, -4, 7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        // Geschwindigkeitsstufe hinter der Note (Füße -> Rollschuhe -> Fahrzeug -> Rakete + Cape)
+        drawThemeHeroSpeedVisual(ctx, this.theme, this.speedTier, now, 'back');
 
-        // Notenhals + Fähnchen (schwarz-golden im Paper-Cutout-Rand)
-        ctx.strokeStyle = '#f5eedc';
+        // Flügel + Genre-Requisit + Notenhals
+        const cut = this.theme.cutoutColor || '#f5eedc';
+        const hc = this.theme.hero;
+        drawThemeHeroWings(ctx, this.theme, now);
+
+        ctx.strokeStyle = cut;
         ctx.lineWidth = 8.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -1079,7 +789,7 @@ export class NoteFlightGame {
         ctx.quadraticCurveTo(23, -24, 24, -13);
         ctx.stroke();
 
-        ctx.strokeStyle = '#d4a644';
+        ctx.strokeStyle = hc.stemColor || '#d4a644';
         ctx.lineWidth = 4.2;
         ctx.beginPath();
         ctx.moveTo(11, 0);
@@ -1087,37 +797,28 @@ export class NoteFlightGame {
         ctx.quadraticCurveTo(23, -24, 24, -13);
         ctx.stroke();
 
-        // Mini-Cellobogen neben der Note
-        ctx.save();
-        ctx.translate(21, -2);
-        ctx.rotate(0.28);
-        ctx.strokeStyle = '#f5eedc';
-        ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 18); ctx.stroke();
-        ctx.strokeStyle = '#8b4513';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 18); ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(2.2, -16); ctx.lineTo(2.2, 16); ctx.stroke();
-        ctx.restore();
+        // Genre-Bogen / Gitarre / Keytar / Glowstick neben der Note
+        drawThemeHeroBow(ctx, this.theme);
 
         // Notenkopf ("Körper")
-        ctx.fillStyle = '#f5eedc';
+        ctx.fillStyle = cut;
         ctx.beginPath();
         ctx.ellipse(0, 2, 18, 14, -0.25, 0, Math.PI * 2);
         ctx.fill();
 
         const headGrad = ctx.createRadialGradient(-4, -2, 2, 0, 2, 16);
-        headGrad.addColorStop(0, '#444b57');
-        headGrad.addColorStop(1, '#111419');
+        headGrad.addColorStop(0, hc.headTop || '#444b57');
+        headGrad.addColorStop(1, hc.headBottom || '#111419');
         ctx.fillStyle = headGrad;
-        ctx.strokeStyle = '#d4a644';
+        ctx.strokeStyle = hc.headRim || '#d4a644';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(0, 2, 15, 11.5, -0.25, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        // Genre-Stirnband / Iro / Rüschenkragen
+        drawThemeHeroCrown(ctx, this.theme);
 
         // --- VERLETZUNGEN AUF DER NOTE (Stufe 1..3+) ---
         if (this.damageLevel >= 3) {
@@ -1169,6 +870,9 @@ export class NoteFlightGame {
             }
         });
 
+        // Vordergrund-Detail (z. B. vorgestreckter Superman-Arm auf Stufe 4)
+        drawThemeHeroSpeedVisual(ctx, this.theme, this.speedTier, now, 'front');
+
         ctx.restore();
     }
 
@@ -1188,6 +892,7 @@ export class NoteFlightGame {
     }
 
     drawParticles(ctx) {
+        const sym = this.theme?.particles?.symbol || '♪';
         for (const p of this.particles) {
             const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife || 1)));
             ctx.save();
@@ -1195,7 +900,7 @@ export class NoteFlightGame {
             ctx.fillStyle = p.color;
             if (p.kind === 'note') {
                 ctx.font = 'bold 18px sans-serif';
-                ctx.fillText('♪', p.x, p.y);
+                ctx.fillText(sym, p.x, p.y);
             } else {
                 ctx.beginPath();
                 ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -1218,17 +923,6 @@ export class NoteFlightGame {
         }
     }
 
-    drawParchmentFrame(ctx, W, H) {
-        ctx.save();
-        ctx.strokeStyle = '#e8dcc0';
-        ctx.lineWidth = 10;
-        ctx.strokeRect(5, 5, W - 10, H - 10);
-        ctx.strokeStyle = '#2d2418';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(10, 10, W - 20, H - 20);
-        ctx.restore();
-    }
-
     drawTopHud(ctx, W, now) {
         const nextGate = this.gates.find(g => g.state === 'listening') || this.gates[0];
         const targetLabel = nextGate ? nextGate.label : '–';
@@ -1237,7 +931,8 @@ export class NoteFlightGame {
             : '–';
         const heartsLeft = Math.max(0, 4 - this.damageLevel);
         const statusIcon = this.damageLevel === 0 ? '💚 Fit' : (this.damageLevel === 1 ? '🩹 1. Pflaster' : (this.damageLevel === 2 ? '🩹 2. Pflaster' : (this.damageLevel === 3 ? '🤕 Verband!' : '💥 Absturz')));
-        const hudText = `Noten-Flug · Lauf ${this.runNumber} · ±${this.toleranceCents}c · Ziel: ${targetLabel} (${centStr}) · ${statusIcon} (${heartsLeft}/4) · Score: ${this.score}`;
+        const tierIcon = ['👟', '⚡', '🏎️', '🦸'][Math.max(0, Math.min(3, this.speedTier - 1))] || '⚡';
+        const hudText = `${this.theme.emoji} Noten-Flug · Lauf ${this.runNumber} · ±${this.toleranceCents}c · ${tierIcon} St.${this.speedTier}/4 · Ziel: ${targetLabel} (${centStr}) · ${statusIcon} (${heartsLeft}/4) · Score: ${this.score}`;
 
         ctx.save();
         ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -1246,14 +941,15 @@ export class NoteFlightGame {
         const pillX = (W - pillW) / 2;
         const pillY = 18;
 
-        ctx.fillStyle = 'rgba(13, 18, 28, 0.84)';
-        ctx.strokeStyle = 'rgba(218, 178, 92, 0.55)';
+        const hudCol = this.theme?.hud || { bg: 'rgba(13, 18, 28, 0.84)', border: 'rgba(218, 178, 92, 0.55)', text: '#f0f2f5' };
+        ctx.fillStyle = hudCol.bg;
+        ctx.strokeStyle = hudCol.border;
         ctx.lineWidth = 1.8;
         roundRectPath(ctx, pillX, pillY, pillW, 40, 20);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#f0f2f5';
+        ctx.fillStyle = hudCol.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(hudText, W / 2, pillY + 20);
@@ -1278,6 +974,78 @@ export class NoteFlightGame {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(this.bannerText, W / 2, by + 21);
+        ctx.restore();
+    }
+
+    /**
+     * Rendert eine kompakte Live-Vorschau des gewählten Genre-Grafik-Sets ins Start-Popup.
+     */
+    renderPreview(previewCanvas) {
+        if (!previewCanvas) return;
+        const ctx = previewCanvas.getContext('2d');
+        if (!ctx) return;
+        const W = previewCanvas.width || 540;
+        const H = previewCanvas.height || 148;
+        const now = performance.now();
+
+        ctx.save();
+        drawThemeBackdrop(ctx, this.theme, W, H, now);
+        drawThemeStaffLines(ctx, this.theme, W, H);
+
+        // Zwei Mini-Tore: links lauschend, rechts applaudierend
+        const drawMiniGate = (gx, poseKey, variant) => {
+            const gapTop = 44;
+            const gapBottom = 94;
+            const sprite = this.sprites[poseKey][variant % 3];
+            const specW = 66;
+            const specH = 44;
+            drawThemeBottomObstacle(ctx, this.theme, gx, gapBottom + specH - 5, H, now);
+            ctx.drawImage(sprite, gx - specW / 2, gapBottom - (poseKey === 'applause' ? 4 : 0), specW, specH);
+            drawThemeTopObstacle(ctx, this.theme, gx, gapTop - 4);
+            ctx.drawImage(sprite, gx - specW / 2, gapTop - 4 - specH + 4, specW, specH);
+
+            const pal = poseKey === 'applause' ? this.theme.badgePalette.passed : this.theme.badgePalette.idle;
+            ctx.beginPath();
+            ctx.arc(gx, (gapTop + gapBottom) / 2, 13, 0, Math.PI * 2);
+            ctx.fillStyle = pal[0];
+            ctx.strokeStyle = pal[2];
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = pal[3];
+            ctx.font = '800 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(poseKey === 'applause' ? 'D3 ✓' : 'E3', gx, (gapTop + gapBottom) / 2);
+        };
+
+        drawMiniGate(W * 0.45, 'applause', 0);
+        drawMiniGate(W * 0.78, 'listening', 1);
+
+        // Mini-Spielfigur links (nutzt drawNoteHero über leichte Skalierung)
+        const savedX = this.birdX;
+        const savedY = this.birdY;
+        const savedDmg = this.damageLevel;
+        const savedCrash = this.crashing;
+        const savedTier = this.speedTier;
+        this.birdX = W * 0.17;
+        this.birdY = H * 0.49;
+        this.damageLevel = 0;
+        this.crashing = false;
+        this.speedTier = 1;
+        ctx.save();
+        ctx.translate(this.birdX, this.birdY);
+        ctx.scale(0.85, 0.85);
+        ctx.translate(-this.birdX, -this.birdY);
+        this.drawNoteHero(ctx, now);
+        ctx.restore();
+        this.birdX = savedX;
+        this.birdY = savedY;
+        this.damageLevel = savedDmg;
+        this.crashing = savedCrash;
+        this.speedTier = savedTier;
+
+        drawThemeFrame(ctx, this.theme, W, H);
         ctx.restore();
     }
 }

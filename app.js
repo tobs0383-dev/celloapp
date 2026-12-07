@@ -277,6 +277,8 @@ class CelloApp {
             onClearFreeUploadAudio: () => this.clearFreeUploadAudio(),
             onSelectFreeUploadFile: (file) => this.handleFreeUploadFile(file),
             onSubmitFreeUpload: (data) => this.submitFreeUpload(data),
+            onOpenAboutModal: () => this.openAboutModal(),
+            onOpenLegalModal: () => this.openLegalModal(),
             onChangeRefFreq: (freq) => {
                 this.audioEngine.setReferenceFrequency(freq);
                 if (this.noteFlightAudio) this.noteFlightAudio.setReferenceFrequency(freq);
@@ -1480,6 +1482,18 @@ class CelloApp {
         this.syncAudioMidiStudioUI();
     }
 
+    openAboutModal() {
+        const scrollArea = document.querySelector('#aboutModal .legal-scroll');
+        if (scrollArea) scrollArea.scrollTop = 0;
+        this.ui.setModalOpen('aboutModal', true);
+    }
+
+    openLegalModal() {
+        const scrollArea = document.querySelector('#legalModal .legal-scroll');
+        if (scrollArea) scrollArea.scrollTop = 0;
+        this.ui.setModalOpen('legalModal', true);
+    }
+
     async openChangelogModal() {
         this.ui.setModalOpen('changelogModal', true);
         try {
@@ -1494,7 +1508,7 @@ class CelloApp {
     maybeShowWhatsNew() {
         if (!hasUnseenWhatsNew()) return;
         if (this.awaitingInitialDeviceChoice || !this.profileStore.hasActiveProfile()) return;
-        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'celloTuningTipsModal', 'calibrationSampleModal', 'freeUploadModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
+        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'celloTuningTipsModal', 'calibrationSampleModal', 'freeUploadModal', 'aboutModal', 'legalModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
         const hasBlockingModal = blockingIds.some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');

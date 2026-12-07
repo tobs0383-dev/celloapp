@@ -806,6 +806,42 @@ export class UIController {
             this.closeAllWinMenus();
             this.cb.onOpenFreeUploadModal?.();
         });
+        bindClick('btnMenuOpenAbout', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenAboutModal?.();
+        });
+        bindClick('btnMenuOpenLegal', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenLegalModal?.();
+        });
+
+        const aboutModal = document.getElementById('aboutModal');
+        const closeAbout = () => this.setModalOpen('aboutModal', false);
+        bindClick('btnCloseAbout', closeAbout);
+        bindClick('btnAboutClose', closeAbout);
+        bindClick('btnAboutOpenLegal', () => {
+            closeAbout();
+            this.cb.onOpenLegalModal?.();
+        });
+        if (aboutModal) {
+            aboutModal.addEventListener('click', (e) => {
+                if (e.target === aboutModal) closeAbout();
+            });
+        }
+
+        const legalModal = document.getElementById('legalModal');
+        const closeLegal = () => this.setModalOpen('legalModal', false);
+        bindClick('btnCloseLegal', closeLegal);
+        bindClick('btnLegalClose', closeLegal);
+        bindClick('btnLegalOpenChangelog', () => {
+            closeLegal();
+            this.cb.onOpenChangelog?.();
+        });
+        if (legalModal) {
+            legalModal.addEventListener('click', (e) => {
+                if (e.target === legalModal) closeLegal();
+            });
+        }
 
         const freeUploadModal = document.getElementById('freeUploadModal');
         const btnCloseFreeUpload = document.getElementById('btnCloseFreeUpload');

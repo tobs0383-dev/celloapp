@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.42.1] – 2026-12-07
+### Neu
+- **Menüpunkt „ℹ️ Über diese App…“ (`❓ Hilfe → ℹ️ Über diese App…` · `index.html`, `uicontroller.js`, `app.js`):**
+  - Entwurfstext zu Motivation, Zielgruppe/Einsatzzweck und Grenzen der App (mit deutlichem Eingangs-Hinweis, dass es sich um einen KI-generierten, noch ungeprüften Textentwurf handelt) sowie Direktlink zu **⚖️ Rechtliches & Lizenzen**.
+
+## [1.42.0] – 2026-12-07
+### Neu
+- **Rechtliches, Datenschutz & Lizenzen (`❓ Hilfe → ⚖️ Rechtliches, Datenschutz & Lizenzen…` · `index.html`, `style.css`, `uicontroller.js`, `app.js`):**
+  - Neuer Informationsbereich mit allen für einen App-Release relevanten Angaben: Anbieter-/Impressums-Platzhalter mit Release-Checkliste, lokaler Audio- & Speicher-Datenschutz, Übersicht genutzter Drittanbieter-Dienste & Plattform-APIs (GitHub Pages, Cloudflare Workers, Web Audio, Web MIDI, Wake Lock, Web Share) sowie vollständiger **MIT-Lizenztext** für Capacitor (`@capacitor/core`, `@capacitor/ios`, `@capacitor/cli`), YIN-Verfahrensnachweis und Haftungs-/Sicherheitshinweise.
+
 ## [1.41.0] – 2026-12-07
 ### Neu
 - **Freier Audio-Upload (`❓ Hilfe → 🎙 Freier Audio-Upload…` · `index.html`, `uicontroller.js`, `app.js`):**

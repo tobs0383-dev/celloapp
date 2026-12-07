@@ -150,6 +150,9 @@
                     <button type="button" class="win-menu-action" id="btnMenuOpenFeedback" role="menuitem">💬 Tester-Feedback…</button>
                     <button type="button" class="win-menu-action" id="btnMenuOpenCalibration" role="menuitem">🎻 Instrument-Referenz aufnehmen…</button>
                     <button type="button" class="win-menu-action" id="btnMenuOpenFreeUpload" role="menuitem">🎙 Freier Audio-Upload…</button>
+                    <div class="win-menu-sep"></div>
+                    <button type="button" class="win-menu-action" id="btnMenuOpenAbout" role="menuitem">ℹ️ Über diese App…</button>
+                    <button type="button" class="win-menu-action" id="btnMenuOpenLegal" role="menuitem">⚖️ Rechtliches, Datenschutz &amp; Lizenzen…</button>
                 </div>
             </div>
         </nav>
@@ -774,7 +777,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.41.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.42.1</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -953,6 +956,136 @@
                     <span id="freeUploadSubmitStatus" class="feedback-status"></span>
                     <button type="button" id="btnSubmitFreeUpload" class="btn-primary" disabled>📤 Freie Aufnahme senden</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+        <div class="modal-card modal-card-wide legal-modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="legalModalTitle">⚖️ Rechtliches, Datenschutz &amp; Lizenzen</h2>
+                    <p class="tutorial-subtitle">Hinweise für App-Release, Datenverarbeitung, genutzte APIs und Open-Source-Komponenten.</p>
+                </div>
+                <button type="button" id="btnCloseLegal" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div class="legal-scroll">
+                <section class="legal-section">
+                    <h3>1. Anbieter &amp; Kontakt (Impressum / Release-Hinweis)</h3>
+                    <p>
+                        <strong>Cello Intonation Coach (CelloCoach)</strong> – Web-App / PWA &amp; iOS-Wrapper (<code>de.cellocoach.app</code>), entwickelt über
+                        <code>github.com/tobs0383-dev/celloapp</code>.
+                    </p>
+                    <p class="legal-release-note">
+                        <strong>Release-Checkliste vor Store-/Öffentlichkeits-Start:</strong> Vor Veröffentlichung im Apple App Store / Google Play Store oder kommerzieller Nutzung bitte hier verbindliche Anbieter-Angaben (§ 5 DDG / Impressum: vollständiger Name, ladungsfähige Anschrift, E-Mail-Adresse) sowie die öffentliche Datenschutzerklärungs-URL hinterlegen.
+                    </p>
+                </section>
+
+                <section class="legal-section">
+                    <h3>2. Datenschutz &amp; lokale Datenverarbeitung</h3>
+                    <ul class="legal-list">
+                        <li><strong>Mikrofon &amp; Live-Tonerkennung:</strong> Der Audio-Eingang (<code>getUserMedia</code> / Web Audio API) wird ausschließlich <strong>lokal auf deinem Gerät</strong> in Echtzeit verarbeitet. Es findet keine dauerhafte Audio-Übertragung ins Internet statt.</li>
+                        <li><strong>Lokaler Gerätespeicher (<code>localStorage</code> / <code>sessionStorage</code> / Service Worker):</strong> Nutzerprofile, Fortschritte, Lehrpläne, eigene Aufzeichnungen, Instrument-Kalibrierungen und Offline-App-Dateien werden lokal im Browser/Gerät gespeichert und nicht ohne dein Zutun hochgeladen.</li>
+                        <li><strong>Schüler-Abgaben (<code>.zip</code>):</strong> Beim Export über <em>📤 An Lehrer senden</em> oder <em>💾 .mid/.png</em> entscheidest du aktiv, ob und an wen du die Datei teilst (lokaler Download oder System-Teilen-Menü).</li>
+                        <li><strong>Optionale Tester-Uploads (nur mit Passwort &amp; Einwilligung):</strong> Die geschützten Funktionen <em>💬 Tester-Feedback</em>, <em>🎻 Instrument-Referenz</em> und <em>🎙 Freier Audio-Upload</em> senden Text, Gerätedaten (<code>userAgent</code>, App-Version, Instrument) und optionale <code>.wav</code>-Aufnahmen erst nach deinem aktiven Klick auf <em>Senden</em> über einen Cloudflare Worker in das private Entwickler-Feedback-Repository zur Analyse (ggf. inkl. KI-gestützter Auswertung, worauf vor jedem Upload gesondert hingewiesen wird).</li>
+                    </ul>
+                </section>
+
+                <section class="legal-section">
+                    <h3>3. Dienste &amp; Schnittstellen von Drittanbietern</h3>
+                    <ul class="legal-list">
+                        <li><strong>GitHub Pages (GitHub, Inc. / Microsoft):</strong> Bereitstellung der statischen Web-App und der Update-Prüfung (<code>version.json</code>, <code>CHANGELOG.md</code>). Bei jedem Seitenaufruf verarbeitet GitHub technisch erforderliche Server-Logdaten (z. B. IP-Adresse).</li>
+                        <li><strong>Cloudflare Workers &amp; GitHub API (nur bei aktivem Feedback-/Referenz-/Audio-Upload):</strong> Übermittlung passwortgeschützter Einsendungen an <code>tobs0383-dev/celloapp-feedback</code>.</li>
+                        <li><strong>Genutzte Browser-/Plattform-APIs (ohne Tracking- oder Werbe-SDKs):</strong> Web Audio API, MediaDevices (Mikrofon), Web MIDI API (optional für externe MIDI-Geräte), Screen Wake Lock API (optionales Display-Wachhalten), Web Share API (optionales Teilen) und Cache/Service-Worker-API.</li>
+                        <li><strong>Keine externen CDNs / Schriften / Analytics:</strong> Die App lädt keine externen Schriftarten (z. B. Google Fonts), keine Tracking-Pixel und keine Drittanbieter-Werbe-SDKs.</li>
+                    </ul>
+                </section>
+
+                <section class="legal-section">
+                    <h3>4. Genutzte Open-Source-Lizenzen &amp; Verfahren</h3>
+                    <div class="legal-license-card">
+                        <div class="legal-license-head">
+                            <strong>@capacitor/core · @capacitor/ios · @capacitor/cli (^6.0.0)</strong>
+                            <span class="legal-badge">MIT License</span>
+                        </div>
+                        <p>
+                            Copyright (c) Ionic / Drifty Co. Wird optional für den nativen iOS-App-Container (<code>CelloCoach.ipa</code>) und Mikrofon-Berechtigungs-Packaging eingesetzt.
+                        </p>
+                        <pre class="legal-license-pre">Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the above copyright notice and this permission notice.</pre>
+                    </div>
+                    <ul class="legal-list" style="margin-top: 6px;">
+                        <li><strong>Wissenschaftliches Verfahren – YIN-Grundfrequenzschätzung:</strong> Eigenimplementierung in <code>audioEngine.js</code> auf Basis der Veröffentlichung <em>„YIN, a fundamental frequency estimator for speech and music“</em> (Alain de Cheveigné &amp; Hideki Kawahara, JASA 2002).</li>
+                        <li><strong>Eigenentwickelte Module (ohne externe Laufzeit-Pakete):</strong> Standard-MIDI-Parser/-Writer (<code>midihandler.js</code>), WAV-PCM-Encoder (<code>audioRecorder.js</code>), ZIP/CRC32-Archivierung (<code>submissionBundle.js</code>), Audio-Synth- &amp; Spiele-Engines.</li>
+                        <li><strong>Notenmaterial:</strong> Die mitgelieferten Tonleitern, Arpeggios und klassischen Melodien basieren auf gemeinfreiem Repertoire sowie eigenen Übungen.</li>
+                    </ul>
+                </section>
+
+                <section class="legal-section">
+                    <h3>5. Nutzungshinweis, Instrumentensicherheit &amp; Haftung</h3>
+                    <ul class="legal-list">
+                        <li><strong>Kein Ersatz für Unterricht / Geigenbau:</strong> Alle Intonations-, Spiel- und Stimmtipps dienen ausschließlich als pädagogische Übungshilfe. Für Schäden an Instrumenten oder Saiten (z. B. durch falsches Drehen an Holzwirbeln oder verrutschte Stege) wird keine Haftung übernommen. Bei Kindern und Einsteigern bitte Lehrer oder Geigenbauer hinzuziehen.</li>
+                        <li><strong>Jugend-/Schülerhinweis:</strong> Schülerprofile speichern alle Daten lokal ohne Online-Konto. Vor dem Teilen von Schüler-Abgaben (<code>.zip</code>) inkl. Audio-Aufnahmen sollte bei Minderjährigen die Einwilligung der Erziehungsberechtigten vorliegen.</li>
+                    </ul>
+                </section>
+            </div>
+
+            <div class="tutorial-footer">
+                <button type="button" id="btnLegalOpenChangelog" class="btn-secondary">📋 Changelog</button>
+                <button type="button" id="btnLegalClose" class="btn-primary">✅ Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+        <div class="modal-card modal-card-wide legal-modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="aboutModalTitle">ℹ️ Über Cello Intonation Coach</h2>
+                    <p class="tutorial-subtitle">Idee, Motivation und wofür diese App gedacht ist (und wofür nicht).</p>
+                </div>
+                <button type="button" id="btnCloseAbout" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div class="legal-scroll">
+                <div class="legal-release-note">
+                    <strong>🤖 Hinweis zum Text (Entwurf):</strong> Dieser Text wurde KI-generiert vorgeschrieben und ist vom Entwickler noch nicht abschließend inhaltlich geprüft oder freigegeben.
+                </div>
+
+                <section class="legal-section">
+                    <h3>💡 Warum diese App entstanden ist &amp; welcher Gedanke dahinter steckt</h3>
+                    <p>
+                        Gerade beim Üben zuhause auf Instrumenten ohne Bünde (wie dem Cello) fehlt oft eine ruhige, direkte Rückmeldung:
+                        <em>Bin ich gerade etwas zu hoch oder zu tief? Treffe ich die richtige Saite und Lage wirklich sauber?</em>
+                    </p>
+                    <p>
+                        Der <strong>Cello Intonation Coach</strong> entstand aus dem Wunsch, kein nüchternes Standard-Stimmgerät zu bauen, sondern einen vielseitigen, motivierenden Übungsbegleiter:
+                        Man soll Intonation unmittelbar <strong>sehen</strong> (Griffbrett, Zeitlinie, Notenblatt), <strong>hören</strong> (Referenztöne &amp; Melodie-Vorschau) und durch kurze Spiele (<em>Noten-Flug, Akkord-Ninja, Frosch-Leiter</em>) spielerisch festigen – ohne Konto-Zwang, Werbung oder Abo.
+                    </p>
+                </section>
+
+                <section class="legal-section">
+                    <h3>🎯 Wofür und für wen die App gedacht ist</h3>
+                    <ul class="legal-list">
+                        <li><strong>Für Einsteiger &amp; Lernende (Cello, Gitarre, Klavier):</strong> Zum sicheren Stimmen vor dem Üben, zum Einprägen sauberer Fingerabstände und Lagen sowie zum Nachspielen leichter Tonleitern und Melodien zwischen den Unterrichtsstunden.</li>
+                        <li><strong>Für Lehrkräfte &amp; Unterricht:</strong> Um eigene Übungen einzuspielen oder zu schreiben, im lokalen Schüler-Lehrplan Aufgaben festzuhalten und Schüler-Aufnahmen unkompliziert per <code>.zip</code>-Datei anzuhören.</li>
+                        <li><strong>Für Hobbymusiker &amp; Experimentierfreudige:</strong> Für schnelle Live-Aufnahmen, den Mehrspur-Noteneditor, Drum-Grooves zum Mitspielen sowie Audio → MIDI zur Weiterverarbeitung am Rechner.</li>
+                    </ul>
+                </section>
+
+                <section class="legal-section">
+                    <h3>🚧 Wofür diese App ausdrücklich nicht gedacht ist</h3>
+                    <ul class="legal-list">
+                        <li><strong>Kein Ersatz für Unterricht oder Geigenbau:</strong> Eine Software misst Frequenzen, sieht aber keine Bogenhaltung, Körperspannung, Klangfarbe und keine Schäden am Instrument (z. B. gekippter Steg, klemmende Wirbel). Gerade am Anfang ersetzen App-Tipps keinen Lehrer oder Geigenbauer.</li>
+                        <li><strong>Kein professionelles Notensatz- oder Studio-Tool:</strong> Aufnahme, Editor und Synth sind bewusst kompakt fürs tägliche Üben gehalten und ersetzen keine vollwertige DAW oder professionelle Notationssoftware.</li>
+                        <li><strong>Keine unfehlbare Instanz bei starkem Hall oder Nebengeräuschen:</strong> Mikrofonabstand, Raumakustik und Obertöne können jede Messung beeinflussen – entscheidend bleibt am Ende immer das geschulte eigene Gehör.</li>
+                    </ul>
+                </section>
+            </div>
+
+            <div class="tutorial-footer">
+                <button type="button" id="btnAboutOpenLegal" class="btn-secondary">⚖️ Rechtliches &amp; Lizenzen</button>
+                <button type="button" id="btnAboutClose" class="btn-primary">✅ Schließen</button>
             </div>
         </div>
     </div>

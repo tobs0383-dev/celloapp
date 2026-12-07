@@ -433,6 +433,21 @@ export class NoteFlightGame {
         this.hasLivePitch = true;
     }
 
+    onPreSteerHint(hint) {
+        const now = performance.now();
+        if (!this.running || this.paused || this.crashing) return;
+        if (this.pointerDown || now < this.pointerControlUntilMs) return;
+        if (!hint || !Number.isFinite(hint.rawFloatMidi)) return;
+        const base = Number.isFinite(hint.prevFloatMidi) ? hint.prevFloatMidi : this.birdMidi;
+        const diff = hint.rawFloatMidi - base;
+        if (Math.abs(diff) < 0.75) return;
+        // Sofort-Impuls in erkannte Richtung (~55 % des Sprungs, max ±3,5 Halbtöne), bis geglätteter Wert einrastet
+        const step = Math.max(-3.5, Math.min(3.5, diff * 0.55));
+        this.targetBirdMidi = base + step;
+        this.lastPitchMs = now;
+        this.hasLivePitch = true;
+    }
+
     midiToY(midi) {
         return (this.height * 0.52) - ((midi - this.cameraMidi) * this.pxPerSemitone);
     }
@@ -475,9 +490,9 @@ export class NoteFlightGame {
         }
         const silentMs = now - this.lastPitchMs;
         if (nowPointerActive) {
-            this.birdMidi += (this.targetBirdMidi - this.birdMidi) * Math.min(1, dt * 18);
+            this.birdMidi += (this.targetBirdMidi - this.birdMidi) * Math.min(1, dt * 22);
         } else if (this.hasLivePitch && silentMs < 340) {
-            this.birdMidi += (this.targetBirdMidi - this.birdMidi) * Math.min(1, dt * 11.5);
+            this.birdMidi += (this.targetBirdMidi - this.birdMidi) * Math.min(1, dt * 20);
         } else if (silentMs >= 340) {
             // Bei Stille sinkt die geflügelte Note kontrolliert nach unten ab
             this.hasLivePitch = false;

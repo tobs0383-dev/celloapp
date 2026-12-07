@@ -524,6 +524,19 @@ export class FrogLadderGame {
         this.lastPitchMs = now;
     }
 
+    onPreSteerHint(hint) {
+        const now = performance.now();
+        if (!this.running || this.paused || !this.activeFly) return;
+        if (this.pointerDown || now < this.pointerControlUntilMs) return;
+        if (!hint || !Number.isFinite(hint.rawFloatMidi)) return;
+        const base = Number.isFinite(hint.prevFloatMidi) ? hint.prevFloatMidi : (this.liveFloatMidi ?? this.activeFly.midi);
+        const diff = hint.rawFloatMidi - base;
+        if (Math.abs(diff) < 0.75) return;
+        const step = Math.max(-2.8, Math.min(2.8, diff * 0.5));
+        this.liveFloatMidi = base + step;
+        this.lastPitchMs = now;
+    }
+
     spawnNextFly(now = performance.now()) {
         const pool = this.activeScale?.notes || CELLO_SCALE_CATALOG[0].notes;
         let pick = null;
@@ -692,8 +705,8 @@ export class FrogLadderGame {
             }
         }
 
-        // Weiche Zungen-Animation
-        const tongueLerp = isLive ? Math.min(1, dt * 20) : Math.min(1, dt * 15);
+        // Weiche, aber direkte Zungen-Animation
+        const tongueLerp = isLive ? Math.min(1, dt * 28) : Math.min(1, dt * 18);
         this.tongueTipX += (this.tongueTargetX - this.tongueTipX) * tongueLerp;
 
         // Entkommene Fliegen mit Sprechblase

@@ -501,6 +501,17 @@ export class ChordNinjaGame {
         }
     }
 
+    onPreSteerHint(hint) {
+        const now = performance.now();
+        if (!this.running || this.paused || !hint || !Number.isFinite(hint.rawMidi)) return;
+        this.livePitch = {
+            midi: hint.rawMidi,
+            floatMidi: hint.rawFloatMidi,
+            cents: Math.round(hint.rawCents || 0),
+            updatedAt: now
+        };
+    }
+
     sliceNote(note, angle = -0.55, now = performance.now()) {
         if (!note || (note.phase !== 'toss' && note.phase !== 'hover')) return;
         note.phase = 'sliced';

@@ -4746,6 +4746,10 @@ class CelloApp {
     }
 
     updateEngineContext() {
+        const isGameMode = this.mode === 'notenflug' || this.mode === 'akkordninja' || this.mode === 'froschleiter';
+        this.audioEngine.setGameLatencyMode?.(isGameMode);
+        this.audioEngine.onPreSteer = isGameMode ? ((hint) => this.handlePreSteerHint(hint)) : null;
+
         if (this.mode === 'notenflug') {
             const midis = (this.currentNotes && this.currentNotes.length > 0)
                 ? this.currentNotes
@@ -4992,6 +4996,17 @@ class CelloApp {
         if (!this.audioEngine) return;
         const shouldPause = (mode === 'progress' || mode === 'teacher');
         this.audioEngine.setProcessingPaused(shouldPause);
+    }
+
+    handlePreSteerHint(hint) {
+        if (!hint) return;
+        if (this.mode === 'notenflug' && this.noteFlightGame?.running) {
+            this.noteFlightGame.onPreSteerHint?.(hint);
+        } else if (this.mode === 'akkordninja' && this.chordNinjaGame?.running) {
+            this.chordNinjaGame.onPreSteerHint?.(hint);
+        } else if (this.mode === 'froschleiter' && this.frogLadderGame?.running) {
+            this.frogLadderGame.onPreSteerHint?.(hint);
+        }
     }
 
     handlePitchResult(result) {

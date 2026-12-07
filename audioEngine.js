@@ -57,6 +57,20 @@ export class CelloAudioEngine {
         this.isProcessingPaused = false;
         this.detectRafId = null;
         this.pitchSuppressUntilMs = 0;
+        this.gameLatencyMode = false;
+        this.onPreSteer = null;
+    }
+
+    setGameLatencyMode(enabled = false) {
+        const next = Boolean(enabled);
+        if (next === this.gameLatencyMode) return;
+        this.gameLatencyMode = next;
+        if (next) {
+            this.detectIntervalMs = 18; // ~55 Hz schnelle Spiel-Reaktion auch für Cello
+            this.historySize = 2;
+        } else {
+            this.setInstrumentType(this.instrumentType);
+        }
     }
 
     suppressPitchForMs(ms = 380) {
@@ -420,9 +434,9 @@ export class CelloAudioEngine {
             this.historySize = 2;
             this.subharmonicTolerance = 2.0;
         } else {
-            this.detectIntervalMs = 32; // ~31 Hz für ruhige Intonations-Analyse
+            this.detectIntervalMs = this.gameLatencyMode ? 18 : 32; // ~55 Hz im Spielmodus, ~31 Hz für ruhige Intonations-Analyse
             this.yinThreshold = this.inputProfile === 'ecello' ? 0.22 : 0.28;
-            this.historySize = 4;
+            this.historySize = this.gameLatencyMode ? 2 : 4;
             this.subharmonicTolerance = 2.5;
         }
         this.syncPreFilterChain();
@@ -857,6 +871,26 @@ export class CelloAudioEngine {
             }
 
             if (freq > 0) {
+                // Pre-Steer für Spiele: Grober Sofort-Vergleich zum vorherigen Ton noch vor der Median-Glättung
+                if (typeof this.onPreSteer === 'function' && this.lastYinVal <= 0.28) {
+                    const rawEval = this.evaluateIntonation(freq);
+                    if (rawEval && Number.isFinite(rawEval.midi)) {
+                        const rawFloatMidi = rawEval.midi + (Number(rawEval.cents) || 0) / 100;
+                        const prevFloatMidi = this.lastDetectedFreq > 0
+                            ? (69 + 12 * Math.log2(this.lastDetectedFreq / (this.referenceA4 || 442)))
+                            : null;
+                        const delta = prevFloatMidi !== null ? (rawFloatMidi - prevFloatMidi) : 0;
+                        this.onPreSteer({
+                            rawMidi: rawEval.midi,
+                            rawFloatMidi,
+                            rawCents: rawEval.cents,
+                            prevFloatMidi,
+                            delta,
+                            direction: delta > 0.75 ? 1 : (delta < -0.75 ? -1 : 0)
+                        });
+                    }
+                }
+
                 // Bei sauberem Tonwechsel (> 70 Cent) Puffer direkt leeren, damit Läufe nicht verschmieren
                 if (this.pitchHistory.length > 0 && this.lastYinVal <= 0.18) {
                     const prevMed = this.getMedian(this.pitchHistory);

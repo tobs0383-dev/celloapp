@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cello-coach-v99';
+const CACHE_NAME = 'cello-coach-v100';
 
 const CORE_ASSETS = Array.of(
     './index.html',
@@ -21,6 +21,14 @@ const CORE_ASSETS = Array.of(
     './chordNinjaGame.js',
     './frogLadderGame.js',
     './frogLadderAudio.js',
+    './museumAudio.js',
+    './museumGame.js',
+    './bogentaucherAudio.js',
+    './bogentaucherGame.js',
+    './katzenparadeAudio.js',
+    './katzenparadeGame.js',
+    './assets/katzen_hof_bg.jpg',
+    './assets/katzen_sprites.jpg',
     './midiOut.js',
     './submissionBundle.js',
     './versionChecker.js',

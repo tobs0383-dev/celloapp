@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.43.0';
+export const APP_VERSION = '1.44.0';
 export const VERSION_CHECK_INTERVAL_MS = 10 * 60 * 1000; // Alle 10 Minuten
 
 /**
@@ -106,20 +106,46 @@ export class VersionChecker {
     }
 
     async applyUpdate() {
+        this.notifyStatus('Lade Update …', 'checking');
+        try {
+            if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+        } catch (err) {
+            console.warn('Cache-Bereinigung vor Update übersprungen:', err);
+        }
+
         if ('serviceWorker' in navigator) {
             try {
                 const reg = await navigator.serviceWorker.getRegistration();
                 if (reg) {
-                    await reg.update();
-                    if (reg.waiting) {
-                        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    const waitController = new Promise((resolve) => {
+                        let done = false;
+                        const finish = () => {
+                            if (done) return;
+                            done = true;
+                            resolve();
+                        };
+                        navigator.serviceWorker.addEventListener('controllerchange', finish, { once: true });
+                        window.setTimeout(finish, 1400);
+                    });
+
+                    await reg.update().catch(() => {});
+                    const targetWorker = reg.waiting || reg.installing;
+                    if (targetWorker) {
+                        targetWorker.postMessage({ type: 'SKIP_WAITING' });
+                        await waitController;
                     }
                 }
             } catch (err) {
                 console.warn('SW Update vor Reload übersprungen:', err);
             }
         }
-        window.location.reload();
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('updated', String(Date.now()));
+        window.location.replace(url.toString());
     }
 
     async fetchChangelogText() {

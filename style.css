@@ -4062,3 +4062,80 @@ body.mode-froschleiter-active #appContainer {
 
 
 
+
+/* === Spiele-Auswahlmenü (🎮 Spiele) === */
+.games-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+    .games-hub-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.game-hub-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 14px 12px;
+    border-radius: 12px;
+    border: 2px solid #334155;
+    background: #1e293b;
+    color: #f8fafc;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.game-hub-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.hub-bogentaucher { border-color: #0284c7; background: linear-gradient(135deg, #0c4a6e, #1e293b); }
+.hub-katzenparade { border-color: #f97316; background: linear-gradient(135deg, #431407, #1e293b); }
+.hub-froschleiter { border-color: #22c55e; background: linear-gradient(135deg, #052e16, #1e293b); }
+.hub-notenflug { border-color: #6366f1; background: linear-gradient(135deg, #1e1b4b, #1e293b); }
+.hub-akkordninja { border-color: #f43f5e; background: linear-gradient(135deg, #4c0519, #1e293b); }
+.hub-museumswaechter { border-color: #f59e0b; background: linear-gradient(135deg, #451a03, #1e293b); }
+
+.hub-badge {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hub-icon-wrap {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hub-text {
+    min-width: 0;
+    padding-top: 8px;
+}
+
+.hub-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.hub-goal {
+    margin-top: 4px;
+    font-size: 0.84rem;
+    color: #cbd5e1;
+}

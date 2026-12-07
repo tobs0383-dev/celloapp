@@ -524,6 +524,51 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
 }
 
 export const GAME_EVENT_TIPS = {
+    katzen_pickup: {
+        icon: '🐱',
+        title: 'Kätzchen aufheben & Finger liegen lassen!',
+        body: 'Triff den maunzenden Ton sauber! Jedes aufgehobene Kätzchen bleibt im Maul der Katzenmama – lass deine Greiffinger dabei ruhig auf dem Griffbrett liegen.'
+    },
+    katzen_dropoff: {
+        icon: '🏡',
+        title: 'Sicher absetzen (rückwärts)!',
+        body: 'Alle Kätzchen sind über den Hof gehüpft! Jetzt setzt du sie rückwärts (z. B. 4 → 3 → 1) wieder ab.'
+    },
+    katzen_opinion: {
+        icon: '❓',
+        title: 'Meinungswechsel!',
+        body: 'Überraschung: Die Katzen-Familie hat es sich anders überlegt und marschiert sofort auf derselben Saite wieder zurück!'
+    },
+    bogentaucher_dive: {
+        icon: '🏊‍♂️',
+        title: 'Abgetaucht! Bogen ruhig halten',
+        body: 'Solange dein Ton sauber und stabil klingt, schwebt der Schwimmer unter Wasser und die Stoppuhr läuft. Sinkt der Pegel, läuft er rot an!'
+    },
+    bogentaucher_gluck: {
+        icon: '💧',
+        title: 'Gluck! Bogen-Wackler erkannt',
+        body: 'Bei Kratzen oder kurzem Aussetzer schluckt die Figur Wasser. Nach 3-mal Wasserschlucken taucht sie vorzeitig auf!'
+    },
+    bogentaucher_podium: {
+        icon: '📸',
+        title: 'Siegerehrung & Erinnerungsfoto!',
+        body: 'Alle 4 Saiten geschafft! Die Top 3 stehen auf dem Treppchen, während Platz 4 am Holz-Fotoapparat das Erinnerungsfoto schießt.'
+    },
+    museum_spotlight: {
+        icon: '🔦',
+        title: 'Decken-Spot aktiviert!',
+        body: 'Du hast den Ton sauber gehalten (±12 Cent)! Der Decken-Spot leuchtet 1,5 Sekunden lang das Exponat aus. Steht der Dieb dort, wird er sofort geschnappt!'
+    },
+    museum_shortcircuit: {
+        icon: '⚡',
+        title: 'Anti-Slide-Kurzschluss!',
+        body: 'Du bist zu schnell über 3 benachbarte Tasten geglitten! Das Pult hat einen Kurzschluss ausgelöst – der Dieb erschrickt und flieht an ein neues Exponat.'
+    },
+    museum_arrest: {
+        icon: '🚓',
+        title: 'Dieb geschnappt!',
+        body: 'Volltreffer! Der Comic-Polizist flitzt durch den Gang und nimmt den Dieb fest (+1 Punkt). Gleich ertönt der nächste Alarm-Ton!'
+    },
     nf_first_gate: {
         icon: '🎯',
         title: 'Erste Tor-Lücke · Flughöhe steuern',

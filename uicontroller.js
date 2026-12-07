@@ -1957,7 +1957,7 @@ export class UIController {
         document.body.classList.toggle('mode-editor-active', mode === 'editor');
         document.body.classList.toggle('mode-notenflug-active', mode === 'notenflug');
         document.body.classList.toggle('mode-akkordninja-active', mode === 'akkordninja');
-        document.body.classList.toggle('mode-froschleiter-active', mode === 'froschleiter');
+        document.body.classList.toggle('mode-froschleiter-active', mode === 'froschleiter' || mode === 'museumswaechter' || mode === 'bogentaucher' || mode === 'katzenparade');
         this.syncActiveModeMenuUI(mode);
         if (appContainer) {
             appContainer.classList.toggle('mode-position', mode === 'position');
@@ -1970,7 +1970,7 @@ export class UIController {
             appContainer.classList.toggle('mode-teacher', mode === 'teacher');
             appContainer.classList.toggle('mode-notenflug', mode === 'notenflug');
             appContainer.classList.toggle('mode-akkordninja', mode === 'akkordninja');
-            appContainer.classList.toggle('mode-froschleiter', mode === 'froschleiter');
+            appContainer.classList.toggle('mode-froschleiter', mode === 'froschleiter' || mode === 'museumswaechter' || mode === 'bogentaucher' || mode === 'katzenparade');
         }
 
         if (tunerStringsPanel) tunerStringsPanel.classList.toggle('hidden', mode !== 'tuner');
@@ -1985,6 +1985,12 @@ export class UIController {
         if (noteFlightStage) noteFlightStage.classList.toggle('hidden', mode !== 'notenflug');
         if (chordNinjaStage) chordNinjaStage.classList.toggle('hidden', mode !== 'akkordninja');
         if (frogLadderStage) frogLadderStage.classList.toggle('hidden', mode !== 'froschleiter');
+        const museumStage = document.getElementById('museumStage');
+        if (museumStage) museumStage.classList.toggle('hidden', mode !== 'museumswaechter');
+        const bogenTaucherStage = document.getElementById('bogenTaucherStage');
+        if (bogenTaucherStage) bogenTaucherStage.classList.toggle('hidden', mode !== 'bogentaucher');
+        const katzenParadeStage = document.getElementById('katzenParadeStage');
+        if (katzenParadeStage) katzenParadeStage.classList.toggle('hidden', mode !== 'katzenparade');
         if (mode !== 'notenflug') {
             this.setModalOpen('noteFlightStartModal', false);
             this.setModalOpen('noteFlightGameOverModal', false);
@@ -2585,6 +2591,10 @@ export class UIController {
             notenflug: '🎮 Noten-Flug',
             akkordninja: '⚔️ Akkord-Ninja',
             froschleiter: '🐸 Frosch-Leiter',
+            museumswaechter: '🚨 Museums-Wächter',
+            bogentaucher: '🏊‍♂️ Bogen-Taucher',
+            katzenparade: '🐱 Katzen-Parade',
+            spiele: '🎮 Spiele',
             progress: '📊 Fortschrittsübersicht',
             teacher: '👩‍🏫 Lehrer-Bereich'
         };

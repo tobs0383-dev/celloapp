@@ -1204,7 +1204,7 @@ class CelloApp {
             this.openTutorialForMode('tuning_intro');
             return;
         }
-        if (mode === 'notenflug' || mode === 'akkordninja' || mode === 'froschleiter') return;
+        if (mode === 'notenflug' || mode === 'akkordninja' || mode === 'froschleiter' || mode === 'museumswaechter' || mode === 'bogentaucher' || mode === 'katzenparade' || mode === 'spiele') return;
         if (!this.profileStore.isTutorialSeen(mode, this.deviceMode)) {
             this.openTutorialForMode(mode);
         }
@@ -3295,7 +3295,7 @@ class CelloApp {
         if (leavingMode === 'position' && newMode !== 'tuner' && newMode !== 'position') {
             this.evaluateOpenStringTuningPrompt({ showBanner: true, resetAfter: true });
         }
-        if ((newMode === 'notenflug' || newMode === 'akkordninja' || newMode === 'froschleiter') && this.mode !== 'notenflug' && this.mode !== 'akkordninja' && this.mode !== 'froschleiter') {
+        if ((newMode === 'notenflug' || newMode === 'akkordninja' || newMode === 'froschleiter' || newMode === 'museumswaechter' || newMode === 'bogentaucher' || newMode === 'katzenparade') && this.mode !== 'notenflug' && this.mode !== 'akkordninja' && this.mode !== 'froschleiter' && this.mode !== 'museumswaechter' && this.mode !== 'bogentaucher' && this.mode !== 'katzenparade') {
             this.previousModeBeforeGame = this.mode || 'position';
         }
         if (newMode !== 'notenflug' && this.noteFlightGame) {
@@ -3319,6 +3319,15 @@ class CelloApp {
             }
             this.frogLadderGame.stopLoop();
             this.frogLadderGame.soundFx?.release?.();
+        }
+        if (newMode !== 'museumswaechter' && this.museumGame) {
+            this.museumGame.stop();
+        }
+        if (newMode !== 'bogentaucher' && this.bogenTaucherGame) {
+            this.bogenTaucherGame.stop();
+        }
+        if (newMode !== 'katzenparade' && this.katzenParadeGame) {
+            this.katzenParadeGame.stop();
         }
         if (newMode !== 'record' && (this.isCountingIn || this.countInDelayTimer)) {
             this.cancelCountIn();
@@ -3384,6 +3393,14 @@ class CelloApp {
             this.openChordNinjaStartPopup();
         } else if (newMode === 'froschleiter') {
             this.openFrogLadderStartPopup();
+        } else if (newMode === 'museumswaechter') {
+            this.openMuseumStartPopup();
+        } else if (newMode === 'bogentaucher') {
+            this.openBogenTaucherStartPopup();
+        } else if (newMode === 'katzenparade') {
+            this.openKatzenParadeStartPopup();
+        } else if (newMode === 'spiele') {
+            this.openGamesHubModal();
         }
         this.maybeShowTutorialForMode(newMode);
     }
@@ -3432,6 +3449,15 @@ class CelloApp {
         } else if (this.mode === 'froschleiter' && this.frogLadderGame?.running) {
             this.activePausedTipGame = 'froschleiter';
             this.frogLadderGame.setPaused(true);
+        } else if (this.mode === 'museumswaechter' && this.museumGame?.running) {
+            this.activePausedTipGame = 'museumswaechter';
+            this.museumGame.setPaused(true);
+        } else if (this.mode === 'bogentaucher' && this.bogenTaucherGame?.running) {
+            this.activePausedTipGame = 'bogentaucher';
+            this.bogenTaucherGame.setPaused(true);
+        } else if (this.mode === 'katzenparade' && this.katzenParadeGame?.running) {
+            this.activePausedTipGame = 'katzenparade';
+            this.katzenParadeGame.setPaused(true);
         } else {
             return;
         }
@@ -3449,6 +3475,12 @@ class CelloApp {
             this.chordNinjaGame.setPaused(false);
         } else if (which === 'froschleiter' && this.frogLadderGame) {
             this.frogLadderGame.setPaused(false);
+        } else if (which === 'museumswaechter' && this.museumGame) {
+            this.museumGame.setPaused(false);
+        } else if (which === 'bogentaucher' && this.bogenTaucherGame) {
+            this.bogenTaucherGame.setPaused(false);
+        } else if (which === 'katzenparade' && this.katzenParadeGame) {
+            this.katzenParadeGame.setPaused(false);
         }
     }
 
@@ -4746,7 +4778,7 @@ class CelloApp {
     }
 
     updateEngineContext() {
-        const isGameMode = this.mode === 'notenflug' || this.mode === 'akkordninja' || this.mode === 'froschleiter';
+        const isGameMode = this.mode === 'notenflug' || this.mode === 'akkordninja' || this.mode === 'froschleiter' || this.mode === 'museumswaechter' || this.mode === 'bogentaucher' || this.mode === 'katzenparade';
         this.audioEngine.setGameLatencyMode?.(isGameMode);
         this.audioEngine.onPreSteer = isGameMode ? ((hint) => this.handlePreSteerHint(hint)) : null;
 
@@ -4765,6 +4797,12 @@ class CelloApp {
             const chromePool = new Array();
             for (let m = 34; m <= 64; m++) chromePool.push(m);
             this.audioEngine.setFilterContext('notenflug', chromePool, null);
+            return;
+        }
+        if (this.mode === 'museumswaechter' || this.mode === 'bogentaucher' || this.mode === 'katzenparade') {
+            const chromePool = new Array();
+            for (let m = 34; m <= 64; m++) chromePool.push(m);
+            this.audioEngine.setFilterContext(this.mode, chromePool, null);
             return;
         }
         if (this.mode === 'froschleiter') {
@@ -5006,6 +5044,8 @@ class CelloApp {
             this.chordNinjaGame.onPreSteerHint?.(hint);
         } else if (this.mode === 'froschleiter' && this.frogLadderGame?.running) {
             this.frogLadderGame.onPreSteerHint?.(hint);
+        } else if (this.mode === 'museumswaechter' && this.museumGame?.running) {
+            this.museumGame.onPreSteerHint?.(hint);
         }
     }
 
@@ -5025,8 +5065,23 @@ class CelloApp {
             if (this.chordNinjaGame && this.chordNinjaGame.running) this.chordNinjaGame.onPitchSample(result);
             return;
         }
+        if (this.mode === 'museumswaechter' || this.mode === 'bogentaucher' || this.mode === 'katzenparade') {
+            const chromePool = new Array();
+            for (let m = 34; m <= 64; m++) chromePool.push(m);
+            this.audioEngine.setFilterContext(this.mode, chromePool, null);
+            return;
+        }
         if (this.mode === 'froschleiter') {
             if (this.frogLadderGame && this.frogLadderGame.running) this.frogLadderGame.onPitchSample(result);
+            if (this.museumGame && this.museumGame.running) {
+                this.museumGame.onPitchSample(result?.freq, result?.midi, result?.cents, result?.clarity);
+            }
+            if (this.bogenTaucherGame && this.bogenTaucherGame.running) {
+                this.bogenTaucherGame.onPitchSample(result);
+            }
+            if (this.katzenParadeGame && this.katzenParadeGame.running) {
+                this.katzenParadeGame.onPitchSample(result);
+            }
             return;
         }
         if (!result) {
@@ -5463,6 +5518,380 @@ class CelloApp {
                 }
             }
         }
+    }
+
+    _ensureMuseumBindings() {
+        if (this._museumBound) return;
+        this._museumBound = true;
+        const themeSel = document.getElementById('selectMuseumTheme');
+        const previewCanvas = document.getElementById('museumPreviewCanvas');
+        themeSel?.addEventListener('change', () => {
+            if (window.MuseumGame && previewCanvas) {
+                window.MuseumGame.renderPreview(previewCanvas, themeSel.value);
+            }
+        });
+        document.getElementById('btnMuseumStart')?.addEventListener('click', () => this.startMuseumGame(false));
+        document.getElementById('btnMuseumTestTouch')?.addEventListener('click', () => this.startMuseumGame(true));
+        document.getElementById('btnMuseumBack')?.addEventListener('click', () => this.quitMuseumToMenu());
+        document.getElementById('btnMuseumBackTop')?.addEventListener('click', () => this.quitMuseumToMenu());
+        document.getElementById('btnMuseumQuit')?.addEventListener('click', () => this.quitMuseumToMenu());
+    }
+
+    openMuseumStartPopup() {
+        this._ensureMuseumBindings();
+        document.getElementById('museumStage')?.classList.add('hidden');
+        const modal = document.getElementById('museumStartModal');
+        modal?.classList.remove('hidden');
+        const themeSel = document.getElementById('selectMuseumTheme');
+        const previewCanvas = document.getElementById('museumPreviewCanvas');
+        if (window.MuseumGame && previewCanvas) {
+            window.MuseumGame.renderPreview(previewCanvas, themeSel?.value || 'egypt');
+        }
+    }
+
+    async startMuseumGame(touchControl = false) {
+        this._ensureMuseumBindings();
+        const modal = document.getElementById('museumStartModal');
+        const stage = document.getElementById('museumStage');
+        const canvas = document.getElementById('museumCanvas');
+        if (!canvas || !window.MuseumGame) return;
+
+        if (!touchControl && !this.audioEngine.isRunning) {
+            try {
+                await this.audioEngine.start();
+            } catch (err) {
+                const statusEl = document.getElementById('museumMicStatus');
+                if (statusEl) statusEl.textContent = '⚠️ Mikrofon nicht verfügbar – nutze „👆 Touch/Maus testen“.';
+                return;
+            }
+        }
+
+        if (!this.museumAudio && window.MuseumAudio) {
+            this.museumAudio = new window.MuseumAudio({
+                onLowSfx: (ms) => this.audioEngine?.suppressPitchForMs?.(ms)
+            });
+        }
+        if (!this.museumGame) {
+            this.museumGame = new window.MuseumGame(canvas, {
+                audio: this.museumAudio,
+                onEvent: (ev) => {
+                    if (ev === 'spotlight') this.triggerGameEventTip?.('museum_spotlight');
+                    else if (ev === 'shortcircuit') this.triggerGameEventTip?.('museum_shortcircuit');
+                    else if (ev === 'arrest') this.triggerGameEventTip?.('museum_arrest');
+                }
+            });
+        }
+
+        const compactMobile = window.innerWidth <= 900;
+        const isPortrait = window.innerHeight > window.innerWidth;
+        this.museumGame.setViewportLayout({ compactMobile, isPortrait });
+
+        const theme = document.getElementById('selectMuseumTheme')?.value || 'egypt';
+        const hintDifficulty = document.getElementById('selectMuseumHintDiff')?.value || 'easy';
+        const alarmPauseSec = Number(document.getElementById('selectMuseumAlarmPause')?.value || 4);
+
+        modal?.classList.add('hidden');
+        stage?.classList.remove('hidden');
+        this.museumGame.start({ theme, hintDifficulty, alarmPauseSec, touchControl });
+    }
+
+    quitMuseumToMenu() {
+        if (this.museumGame) this.museumGame.stop();
+        document.getElementById('museumStage')?.classList.add('hidden');
+        document.getElementById('museumStartModal')?.classList.add('hidden');
+        this.setMode('spiele');
+    }
+
+    _ensureGamesHubBindings() {
+        if (this._gamesHubBound) return;
+        this._gamesHubBound = true;
+        document.getElementById('btnGamesHubClose')?.addEventListener('click', () => {
+            document.getElementById('gamesHubModal')?.classList.add('hidden');
+            const back = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'spiele') ? this.previousModeBeforeGame : 'position';
+            this.setMode(back);
+        });
+        document.querySelectorAll('#gamesHubGrid [data-launch-game]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetGame = btn.getAttribute('data-launch-game');
+                document.getElementById('gamesHubModal')?.classList.add('hidden');
+                if (targetGame) this.setMode(targetGame);
+            });
+        });
+    }
+
+    openGamesHubModal() {
+        this._ensureGamesHubBindings();
+        document.getElementById('gamesHubModal')?.classList.remove('hidden');
+    }
+
+    _ensureKatzenParadeBindings() {
+        if (this._katzenParadeBound) return;
+        this._katzenParadeBound = true;
+        document.getElementById('btnKatzenParadeStart')?.addEventListener('click', () => this.startKatzenParadeGame(false));
+        document.getElementById('btnKatzenParadeTestTouch')?.addEventListener('click', () => this.startKatzenParadeGame(true));
+        document.getElementById('btnKatzenParadeBack')?.addEventListener('click', () => this.quitKatzenParadeToMenu());
+        document.getElementById('btnKatzenParadeBackTop')?.addEventListener('click', () => this.quitKatzenParadeToMenu());
+        document.getElementById('btnKatzenParadeQuit')?.addEventListener('click', () => this.quitKatzenParadeToMenu());
+    }
+
+    openKatzenParadeStartPopup() {
+        this._ensureKatzenParadeBindings();
+        document.getElementById('katzenParadeStage')?.classList.add('hidden');
+        document.getElementById('katzenParadeStartModal')?.classList.remove('hidden');
+        const previewCanvas = document.getElementById('katzenParadePreviewCanvas');
+        if (window.KatzenParadeGame && previewCanvas) {
+            window.KatzenParadeGame.renderPreview(previewCanvas);
+        }
+    }
+
+    async startKatzenParadeGame(touchControl = false) {
+        this._ensureKatzenParadeBindings();
+        const modal = document.getElementById('katzenParadeStartModal');
+        const stage = document.getElementById('katzenParadeStage');
+        const canvas = document.getElementById('katzenParadeCanvas');
+        if (!canvas || !window.KatzenParadeGame) return;
+
+        if (!touchControl && !this.audioEngine.isRunning) {
+            try {
+                await this.audioEngine.start();
+            } catch (err) {
+                const statusEl = document.getElementById('katzenParadeMicStatus');
+                if (statusEl) statusEl.textContent = '⚠️ Mikrofon nicht verfügbar – nutze „👆 Touch/Maus testen“.';
+                return;
+            }
+        }
+
+        if (!this.katzenParadeAudio && window.KatzenParadeAudio) {
+            this.katzenParadeAudio = new window.KatzenParadeAudio({
+                onLowSfx: (ms) => this.audioEngine?.suppressPitchForMs?.(ms)
+            });
+        }
+        if (!this.katzenParadeGame) {
+            this.katzenParadeGame = new window.KatzenParadeGame(canvas, {
+                audio: this.katzenParadeAudio,
+                onEvent: (ev) => {
+                    if (ev === 'pickup') this.triggerGameEventTip?.('katzen_pickup');
+                    else if (ev === 'dropoff') this.triggerGameEventTip?.('katzen_dropoff');
+                    else if (ev === 'opinion') this.triggerGameEventTip?.('katzen_opinion');
+                }
+            });
+        }
+
+        const difficulty = document.getElementById('selectKatzenParadeDiff')?.value || 'medium';
+        const startString = document.getElementById('selectKatzenParadeString')?.value || 'all';
+        modal?.classList.add('hidden');
+        stage?.classList.remove('hidden');
+        this.katzenParadeGame.start({ difficulty, startString, touchControl });
+    }
+
+    quitKatzenParadeToMenu() {
+        if (this.katzenParadeGame) this.katzenParadeGame.stop();
+        document.getElementById('katzenParadeStage')?.classList.add('hidden');
+        document.getElementById('katzenParadeStartModal')?.classList.add('hidden');
+        this.setMode('spiele');
+    }
+
+    _ensureGamesHubBindings() {
+        if (this._gamesHubBound) return;
+        this._gamesHubBound = true;
+        document.getElementById('btnGamesHubClose')?.addEventListener('click', () => {
+            document.getElementById('gamesHubModal')?.classList.add('hidden');
+            const back = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'spiele') ? this.previousModeBeforeGame : 'position';
+            this.setMode(back);
+        });
+        document.querySelectorAll('#gamesHubGrid [data-launch-game]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetGame = btn.getAttribute('data-launch-game');
+                document.getElementById('gamesHubModal')?.classList.add('hidden');
+                if (targetGame) this.setMode(targetGame);
+            });
+        });
+    }
+
+    openGamesHubModal() {
+        this._ensureGamesHubBindings();
+        document.getElementById('gamesHubModal')?.classList.remove('hidden');
+    }
+
+    _ensureBogenTaucherBindings() {
+        if (this._bogenTaucherBound) return;
+        this._bogenTaucherBound = true;
+        document.getElementById('btnBogenTaucherStart')?.addEventListener('click', () => this.startBogenTaucherGame(false));
+        document.getElementById('btnBogenTaucherTestTouch')?.addEventListener('click', () => this.startBogenTaucherGame(true));
+        document.getElementById('btnBogenTaucherBack')?.addEventListener('click', () => this.quitBogenTaucherToMenu());
+        document.getElementById('btnBogenTaucherBackTop')?.addEventListener('click', () => this.quitBogenTaucherToMenu());
+        document.getElementById('btnBogenTaucherQuit')?.addEventListener('click', () => this.quitBogenTaucherToMenu());
+    }
+
+    openBogenTaucherStartPopup() {
+        this._ensureBogenTaucherBindings();
+        document.getElementById('bogenTaucherStage')?.classList.add('hidden');
+        document.getElementById('bogenTaucherStartModal')?.classList.remove('hidden');
+        const previewCanvas = document.getElementById('bogenTaucherPreviewCanvas');
+        if (window.BogenTaucherGame && previewCanvas) {
+            window.BogenTaucherGame.renderPreview(previewCanvas);
+        }
+    }
+
+    async startBogenTaucherGame(touchControl = false) {
+        this._ensureBogenTaucherBindings();
+        const modal = document.getElementById('bogenTaucherStartModal');
+        const stage = document.getElementById('bogenTaucherStage');
+        const canvas = document.getElementById('bogenTaucherCanvas');
+        if (!canvas || !window.BogenTaucherGame) return;
+
+        if (!touchControl && !this.audioEngine.isRunning) {
+            try {
+                await this.audioEngine.start();
+            } catch (err) {
+                const statusEl = document.getElementById('bogenTaucherMicStatus');
+                if (statusEl) statusEl.textContent = '⚠️ Mikrofon nicht verfügbar – nutze „👆 Touch/Maus testen“.';
+                return;
+            }
+        }
+
+        if (!this.bogenTaucherAudio && window.BogenTaucherAudio) {
+            this.bogenTaucherAudio = new window.BogenTaucherAudio({
+                onLowSfx: (ms) => this.audioEngine?.suppressPitchForMs?.(ms)
+            });
+        }
+        if (!this.bogenTaucherGame) {
+            this.bogenTaucherGame = new window.BogenTaucherGame(canvas, {
+                audio: this.bogenTaucherAudio,
+                onEvent: (ev) => {
+                    if (ev === 'dive') this.triggerGameEventTip?.('bogentaucher_dive');
+                    else if (ev === 'gluck') this.triggerGameEventTip?.('bogentaucher_gluck');
+                    else if (ev === 'podium') this.triggerGameEventTip?.('bogentaucher_podium');
+                }
+            });
+        }
+
+        const compactMobile = window.innerWidth <= 900;
+        const isPortrait = window.innerHeight > window.innerWidth;
+        this.bogenTaucherGame.setViewportLayout({ compactMobile, isPortrait });
+
+        const difficulty = document.getElementById('selectBogenTaucherDiff')?.value || 'normal';
+        modal?.classList.add('hidden');
+        stage?.classList.remove('hidden');
+        this.bogenTaucherGame.start({ difficulty, touchControl });
+    }
+
+    quitBogenTaucherToMenu() {
+        if (this.bogenTaucherGame) this.bogenTaucherGame.stop();
+        document.getElementById('bogenTaucherStage')?.classList.add('hidden');
+        document.getElementById('bogenTaucherStartModal')?.classList.add('hidden');
+        this.setMode('spiele');
+    }
+
+    _ensureGamesHubBindings() {
+        if (this._gamesHubBound) return;
+        this._gamesHubBound = true;
+        document.getElementById('btnGamesHubClose')?.addEventListener('click', () => {
+            document.getElementById('gamesHubModal')?.classList.add('hidden');
+            const back = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'spiele') ? this.previousModeBeforeGame : 'position';
+            this.setMode(back);
+        });
+        document.querySelectorAll('#gamesHubGrid [data-launch-game]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetGame = btn.getAttribute('data-launch-game');
+                document.getElementById('gamesHubModal')?.classList.add('hidden');
+                if (targetGame) this.setMode(targetGame);
+            });
+        });
+    }
+
+    openGamesHubModal() {
+        this._ensureGamesHubBindings();
+        document.getElementById('gamesHubModal')?.classList.remove('hidden');
+    }
+
+    _ensureKatzenParadeBindings() {
+        if (this._katzenParadeBound) return;
+        this._katzenParadeBound = true;
+        document.getElementById('btnKatzenParadeStart')?.addEventListener('click', () => this.startKatzenParadeGame(false));
+        document.getElementById('btnKatzenParadeTestTouch')?.addEventListener('click', () => this.startKatzenParadeGame(true));
+        document.getElementById('btnKatzenParadeBack')?.addEventListener('click', () => this.quitKatzenParadeToMenu());
+        document.getElementById('btnKatzenParadeBackTop')?.addEventListener('click', () => this.quitKatzenParadeToMenu());
+        document.getElementById('btnKatzenParadeQuit')?.addEventListener('click', () => this.quitKatzenParadeToMenu());
+    }
+
+    openKatzenParadeStartPopup() {
+        this._ensureKatzenParadeBindings();
+        document.getElementById('katzenParadeStage')?.classList.add('hidden');
+        document.getElementById('katzenParadeStartModal')?.classList.remove('hidden');
+        const previewCanvas = document.getElementById('katzenParadePreviewCanvas');
+        if (window.KatzenParadeGame && previewCanvas) {
+            window.KatzenParadeGame.renderPreview(previewCanvas);
+        }
+    }
+
+    async startKatzenParadeGame(touchControl = false) {
+        this._ensureKatzenParadeBindings();
+        const modal = document.getElementById('katzenParadeStartModal');
+        const stage = document.getElementById('katzenParadeStage');
+        const canvas = document.getElementById('katzenParadeCanvas');
+        if (!canvas || !window.KatzenParadeGame) return;
+
+        if (!touchControl && !this.audioEngine.isRunning) {
+            try {
+                await this.audioEngine.start();
+            } catch (err) {
+                const statusEl = document.getElementById('katzenParadeMicStatus');
+                if (statusEl) statusEl.textContent = '⚠️ Mikrofon nicht verfügbar – nutze „👆 Touch/Maus testen“.';
+                return;
+            }
+        }
+
+        if (!this.katzenParadeAudio && window.KatzenParadeAudio) {
+            this.katzenParadeAudio = new window.KatzenParadeAudio({
+                onLowSfx: (ms) => this.audioEngine?.suppressPitchForMs?.(ms)
+            });
+        }
+        if (!this.katzenParadeGame) {
+            this.katzenParadeGame = new window.KatzenParadeGame(canvas, {
+                audio: this.katzenParadeAudio,
+                onEvent: (ev) => {
+                    if (ev === 'pickup') this.triggerGameEventTip?.('katzen_pickup');
+                    else if (ev === 'dropoff') this.triggerGameEventTip?.('katzen_dropoff');
+                    else if (ev === 'opinion') this.triggerGameEventTip?.('katzen_opinion');
+                }
+            });
+        }
+
+        const difficulty = document.getElementById('selectKatzenParadeDiff')?.value || 'medium';
+        const startString = document.getElementById('selectKatzenParadeString')?.value || 'all';
+        modal?.classList.add('hidden');
+        stage?.classList.remove('hidden');
+        this.katzenParadeGame.start({ difficulty, startString, touchControl });
+    }
+
+    quitKatzenParadeToMenu() {
+        if (this.katzenParadeGame) this.katzenParadeGame.stop();
+        document.getElementById('katzenParadeStage')?.classList.add('hidden');
+        document.getElementById('katzenParadeStartModal')?.classList.add('hidden');
+        this.setMode('spiele');
+    }
+
+    _ensureGamesHubBindings() {
+        if (this._gamesHubBound) return;
+        this._gamesHubBound = true;
+        document.getElementById('btnGamesHubClose')?.addEventListener('click', () => {
+            document.getElementById('gamesHubModal')?.classList.add('hidden');
+            const back = (this.previousModeBeforeGame && this.previousModeBeforeGame !== 'spiele') ? this.previousModeBeforeGame : 'position';
+            this.setMode(back);
+        });
+        document.querySelectorAll('#gamesHubGrid [data-launch-game]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetGame = btn.getAttribute('data-launch-game');
+                document.getElementById('gamesHubModal')?.classList.add('hidden');
+                if (targetGame) this.setMode(targetGame);
+            });
+        });
+    }
+
+    openGamesHubModal() {
+        this._ensureGamesHubBindings();
+        document.getElementById('gamesHubModal')?.classList.remove('hidden');
     }
 }
 

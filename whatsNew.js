@@ -4,12 +4,52 @@
  * 1. `WHATS_NEW_RELEASE_ID` auf eine neue eindeutige Kennung hochzählen (z. B. "2026-12-10-v1.34.0").
  * 2. Einträge in `WHATS_NEW_HIGHLIGHTS` aktualisieren (max. 3–4 prägnante Karten).
  */
-export const WHATS_NEW_RELEASE_ID = '2026-12-07-v1.43.0';
+export const WHATS_NEW_RELEASE_ID = '2026-12-07-v1.44.0';
 export const WHATS_NEW_STORAGE_KEY = 'celloCoachSeenWhatsNewId';
 
-export const WHATS_NEW_INTRO = 'Großes Spiele-, Handy- & Audio-Update (v1.43.0) auf einen Blick:';
+export const WHATS_NEW_INTRO = 'Großes Spiele-Update (v1.44.0): Drei neue Spiele & zentrales Spiele-Menü!';
 
 export const WHATS_NEW_HIGHLIGHTS = [
+    {
+        id: 'games-hub',
+        badge: 'NEUES MENÜ',
+        icon: '🎮',
+        title: 'Zentrales Spiele-Auswahlmenü',
+        description: 'Alle 6 Spiele übersichtlich nach Niveau sortiert – von 🟢 Einsteiger bis 🔴 Fortgeschritten – unter „🎮 Spiele“ im Modus-Menü.',
+        actionType: 'mode',
+        actionTarget: 'spiele',
+        actionLabel: '🎮 Spiele öffnen'
+    },
+    {
+        id: 'bogentaucher',
+        badge: 'NEUES SPIEL',
+        icon: '🏊‍♂️',
+        title: 'Bogen-Taucher (12 Retro-Schwimmer)',
+        description: 'Trainiere lange, ruhige Bogenstriche auf den 4 Leersaiten – mit Unterwasser-Feedback, Stoppuhr und 3er-Treppchen samt Fotoapparat-Gag.',
+        actionType: 'mode',
+        actionTarget: 'bogentaucher',
+        actionLabel: '🏊‍♂️ Abtauchen'
+    },
+    {
+        id: 'katzenparade',
+        badge: 'NEUES SPIEL',
+        icon: '🐱',
+        title: 'Katzen-Parade (Finger-Liegenlassen)',
+        description: 'Hebe die maunzenden Kätzchen nacheinander auf und setze sie rückwärts wieder ab – optimiert für iPad & PC im Querformat.',
+        actionType: 'mode',
+        actionTarget: 'katzenparade',
+        actionLabel: '🐱 Parade starten'
+    },
+    {
+        id: 'museumswaechter',
+        badge: 'NEUES SPIEL',
+        icon: '🚨',
+        title: 'Museums-Wächter (3 Themen-Museen)',
+        description: 'Finde den Dieb nach Gehör über das Comic-Alarmpult (Ägypten, Musik, Sci-Fi) – mit automatischem Alarm-Rhythmus und Decken-Spot.',
+        actionType: 'mode',
+        actionTarget: 'museumswaechter',
+        actionLabel: '🚨 Wache antreten'
+    },
     {
         id: 'mobile-games',
         badge: 'HANDY-OPTIMIERT',

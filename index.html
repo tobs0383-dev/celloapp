@@ -38,9 +38,7 @@
                     <button type="button" class="win-menu-action" data-mode-item="record" role="menuitemradio" aria-checked="false">⏺ Aufnahme</button>
                     <button type="button" class="win-menu-action" data-mode-item="editor" role="menuitemradio" aria-checked="false">✏️ Editor</button>
                     <button type="button" class="win-menu-action" data-mode-item="audiomidi" role="menuitemradio" aria-checked="false">🎛 Audio → MIDI</button>
-                    <button type="button" class="win-menu-action" data-mode-item="notenflug" role="menuitemradio" aria-checked="false">🎮 Noten-Flug</button>
-                    <button type="button" class="win-menu-action" data-mode-item="akkordninja" role="menuitemradio" aria-checked="false">⚔️ Akkord-Ninja</button>
-                    <button type="button" class="win-menu-action" data-mode-item="froschleiter" role="menuitemradio" aria-checked="false">🐸 Frosch-Leiter</button>
+                    <button type="button" class="win-menu-action" data-mode-item="spiele" role="menuitemradio" aria-checked="false">🎮 Spiele</button>
                 </div>
             </div>
 
@@ -782,11 +780,26 @@
             <canvas id="frogLadderCanvas" width="1280" height="720"></canvas>
             <button type="button" id="btnFrogLadderQuit" class="btn-noteflight-quit" title="Zurück zum Startmenü">⏹ Beenden</button>
         </section>
+
+        <section class="frogladder-stage hidden" id="museumStage" aria-label="Spielmodus Museums-Wächter">
+            <canvas id="museumCanvas" width="1280" height="720"></canvas>
+            <button type="button" id="btnMuseumQuit" class="btn-noteflight-quit" title="Zurück zum Startmenü">⏹ Beenden</button>
+        </section>
+
+        <section class="frogladder-stage hidden" id="bogenTaucherStage" aria-label="Spielmodus Bogen-Taucher">
+            <canvas id="bogenTaucherCanvas" width="1280" height="720"></canvas>
+            <button type="button" id="btnBogenTaucherQuit" class="btn-noteflight-quit" title="Zurück zum Startmenü">⏹ Beenden</button>
+        </section>
+
+        <section class="frogladder-stage hidden" id="katzenParadeStage" aria-label="Spielmodus Katzen-Parade">
+            <canvas id="katzenParadeCanvas" width="1280" height="720"></canvas>
+            <button type="button" id="btnKatzenParadeQuit" class="btn-noteflight-quit" title="Zurück zum Startmenü">⏹ Beenden</button>
+        </section>
     </main>
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.43.0</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.44.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -2073,6 +2086,193 @@
             });
         }
     </script>
+    <div class="modal-overlay hidden" id="museumStartModal" role="dialog" aria-modal="true" aria-labelledby="museumStartTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="museumStartTitle">🚨 Museums-Wächter · Gehör &amp; Intonation</h2>
+                <button type="button" id="btnMuseumBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
+            </div>
+            <div style="text-align:center; margin-bottom: 10px;">
+                <canvas id="museumPreviewCanvas" width="540" height="140" aria-label="Vorschau Museums-Wächter" style="max-width:100%; border-radius:10px; border:2px solid #334155;"></canvas>
+            </div>
+            <div class="noteflight-setup-grid">
+                <div class="noteflight-setup-row">
+                    <label for="selectMuseumTheme">🏛️ Museums-Thema</label>
+                    <select id="selectMuseumTheme">
+                        <option value="egypt">🏺 Ägyptisches Museum</option>
+                        <option value="music">🎻 Musik-Museum</option>
+                        <option value="scifi">🚀 Sci-Fi-Museum</option>
+                    </select>
+                </div>
+                <div class="noteflight-setup-row">
+                    <label for="selectMuseumHintDiff">💬 Hinweise (Comic-Blasen)</label>
+                    <select id="selectMuseumHintDiff">
+                        <option value="easy">🟢 Leicht (Blase nah am Dieb)</option>
+                        <option value="medium">🟡 Mittel (grobe Umgebung)</option>
+                        <option value="pro">🔴 Profi (keine Blasen)</option>
+                    </select>
+                </div>
+                <div class="noteflight-setup-row">
+                    <label for="selectMuseumAlarmPause">🚨 Alarm-Pause (1s Ton)</label>
+                    <select id="selectMuseumAlarmPause">
+                        <option value="2">2 Sekunden Pause (Einsteiger)</option>
+                        <option value="4" selected>4 Sekunden Pause (Standard)</option>
+                        <option value="8">8 Sekunden Pause (Profi)</option>
+                    </select>
+                </div>
+            </div>
+            <p class="profile-intro-text" id="museumMicStatus">🎤 Spiele den gehörten Alarm-Ton sauber (±12 Cent), um den Decken-Spot zu aktivieren!</p>
+            <div class="feedback-footer">
+                <button type="button" id="btnMuseumBack" class="btn-secondary">← Zurück</button>
+                <button type="button" id="btnMuseumTestTouch" class="btn-secondary" title="Ohne Mikrofon starten und per Touch/Maus testen">👆 Touch/Maus testen</button>
+                <button type="button" id="btnMuseumStart" class="btn-primary">🎤 Mikrofon starten &amp; Wache antreten!</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="bogenTaucherStartModal" role="dialog" aria-modal="true" aria-labelledby="bogenTaucherStartTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="bogenTaucherStartTitle">🏊‍♂️ Bogen-Taucher · Bogen-Ausdauer</h2>
+                <button type="button" id="btnBogenTaucherBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
+            </div>
+            <div style="text-align:center; margin-bottom: 10px;">
+                <canvas id="bogenTaucherPreviewCanvas" width="540" height="140" aria-label="Vorschau Bogen-Taucher" style="max-width:100%; border-radius:10px; border:2px solid #334155;"></canvas>
+            </div>
+            <div class="noteflight-setup-grid">
+                <div class="noteflight-setup-row">
+                    <label for="selectBogenTaucherDiff">🎻 Empfindlichkeit (Bogen-Qualität)</label>
+                    <select id="selectBogenTaucherDiff">
+                        <option value="beginner">🟢 Anfänger (großzügig bei Bogenwechseln)</option>
+                        <option value="normal" selected>🟡 Normal</option>
+                        <option value="concertmaster">🔴 Konzertmeister (sehr empfindlich)</option>
+                    </select>
+                </div>
+            </div>
+            <p class="profile-intro-text" id="bogenTaucherMicStatus">🎤 Spiele die angezeigte Leersaite (A, D, G, C) sauber und halte den Bogen ruhig unter Wasser!</p>
+            <div class="feedback-footer">
+                <button type="button" id="btnBogenTaucherBack" class="btn-secondary">← Zurück</button>
+                <button type="button" id="btnBogenTaucherTestTouch" class="btn-secondary" title="Ohne Mikrofon starten und per Touch/Maus testen">👆 Touch/Maus testen</button>
+                <button type="button" id="btnBogenTaucherStart" class="btn-primary">🎤 Mikrofon starten &amp; Abtauchen!</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="museumAudio.js"></script>
+    <script src="museumGame.js"></script>
+    <div class="modal-overlay hidden" id="gamesHubModal" role="dialog" aria-modal="true" aria-labelledby="gamesHubTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="gamesHubTitle">🎮 Spiele · Vom Einsteiger bis zum Profi</h2>
+                <button type="button" id="btnGamesHubClose" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+            <div class="games-hub-grid" id="gamesHubGrid">
+                <button type="button" class="game-hub-card hub-bogentaucher" data-launch-game="bogentaucher">
+                    <span class="hub-badge hub-badge-easy">🟢 Einsteiger</span>
+                    <div class="hub-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" width="52" height="52"><rect width="64" height="64" rx="12" fill="#0284c7"/><rect y="0" width="64" height="24" fill="#fef3c7"/><circle cx="32" cy="30" r="13" fill="#f5cfa0" stroke="#0f172a" stroke-width="2.5"/><circle cx="42" cy="31" r="4.5" fill="#f5cfa0" stroke="#0f172a" stroke-width="2"/><path d="M19 25 a13 13 0 0 1 26 0 z" fill="#be185d" stroke="#0f172a" stroke-width="2"/></svg>
+                    </div>
+                    <div class="hub-text">
+                        <div class="hub-title">🏊‍♂️ Bogen-Taucher</div>
+                        <div class="hub-goal">Langer, sauberer Bogenstrich</div>
+                    </div>
+                </button>
+                <button type="button" class="game-hub-card hub-katzenparade" data-launch-game="katzenparade">
+                    <span class="hub-badge hub-badge-easy">🟢 Einsteiger</span>
+                    <div class="hub-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" width="52" height="52"><rect width="64" height="64" rx="12" fill="#bae6fd"/><ellipse cx="28" cy="40" rx="14" ry="10" fill="#f97316" stroke="#0f172a" stroke-width="2.5"/><circle cx="38" cy="28" r="9" fill="#f97316" stroke="#0f172a" stroke-width="2.5"/><circle cx="48" cy="31" r="5" fill="#fef08a" stroke="#0f172a" stroke-width="2"/></svg>
+                    </div>
+                    <div class="hub-text">
+                        <div class="hub-title">🐱 Katzen-Parade</div>
+                        <div class="hub-goal">Fingerhaltung &amp; Liegenlassen</div>
+                    </div>
+                </button>
+                <button type="button" class="game-hub-card hub-froschleiter" data-launch-game="froschleiter">
+                    <span class="hub-badge hub-badge-mid">🟡 Mittel</span>
+                    <div class="hub-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" width="52" height="52"><rect width="64" height="64" rx="12" fill="#064e3b"/><ellipse cx="32" cy="38" rx="18" ry="14" fill="#22c55e" stroke="#052e16" stroke-width="2.5"/><circle cx="24" cy="24" r="6" fill="#fef08a" stroke="#052e16" stroke-width="2"/><circle cx="40" cy="24" r="6" fill="#fef08a" stroke="#052e16" stroke-width="2"/><circle cx="24" cy="24" r="2.5" fill="#052e16"/><circle cx="40" cy="24" r="2.5" fill="#052e16"/></svg>
+                    </div>
+                    <div class="hub-text">
+                        <div class="hub-title">🐸 Frosch-Leiter</div>
+                        <div class="hub-goal">Saiten- &amp; Lagen-Orientierung</div>
+                    </div>
+                </button>
+                <button type="button" class="game-hub-card hub-notenflug" data-launch-game="notenflug">
+                    <span class="hub-badge hub-badge-mid">🟡 Mittel</span>
+                    <div class="hub-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" width="52" height="52"><rect width="64" height="64" rx="12" fill="#1e1b4b"/><path d="M14 28 Q26 16 32 30" fill="#fde047" stroke="#0f172a" stroke-width="2"/><ellipse cx="34" cy="40" rx="10" ry="7" fill="#38bdf8" stroke="#0f172a" stroke-width="2.5"/><line x1="42" y1="40" x2="42" y2="16" stroke="#f8fafc" stroke-width="3.5"/></svg>
+                    </div>
+                    <div class="hub-text">
+                        <div class="hub-title">🎮 Noten-Flug</div>
+                        <div class="hub-goal">Tonhöhe &amp; Bogenstabilität</div>
+                    </div>
+                </button>
+                <button type="button" class="game-hub-card hub-akkordninja" data-launch-game="akkordninja">
+                    <span class="hub-badge hub-badge-pro">🔴 Fortgeschritten</span>
+                    <div class="hub-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" width="52" height="52"><rect width="64" height="64" rx="12" fill="#2e1065"/><line x1="14" y1="50" x2="50" y2="14" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/><line x1="14" y1="14" x2="50" y2="50" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="34" r="9" fill="#f43f5e" stroke="#0f172a" stroke-width="2.5"/></svg>
+                    </div>
+                    <div class="hub-text">
+                        <div class="hub-title">⚔️ Akkord-Ninja</div>
+                        <div class="hub-goal">Notenlesen &amp; Griff-Tempo</div>
+                    </div>
+                </button>
+                <button type="button" class="game-hub-card hub-museumswaechter" data-launch-game="museumswaechter">
+                    <span class="hub-badge hub-badge-pro">🔴 Fortgeschritten</span>
+                    <div class="hub-icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" width="52" height="52"><rect width="64" height="64" rx="12" fill="#23180f"/><polygon points="32,8 56,56 8,56" fill="rgba(254,240,138,0.45)"/><circle cx="32" cy="30" r="9" fill="#111827" stroke="#000" stroke-width="2"/><rect x="26" y="27" width="12" height="4" fill="#f8fafc"/><rect x="24" y="40" width="16" height="14" fill="#1f2937" stroke="#000" stroke-width="2"/></svg>
+                    </div>
+                    <div class="hub-text">
+                        <div class="hub-title">🚨 Museums-Wächter</div>
+                        <div class="hub-goal">Gehörbildung &amp; Ton-Findung</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="katzenParadeStartModal" role="dialog" aria-modal="true" aria-labelledby="katzenParadeStartTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <h2 id="katzenParadeStartTitle">🐱 Katzen-Parade · Finger-Liegenlassen</h2>
+                <button type="button" id="btnKatzenParadeBackTop" class="btn-secondary btn-icon" title="Zurück zum vorherigen Modus">✕</button>
+            </div>
+            <div style="text-align:center; margin-bottom: 10px;">
+                <canvas id="katzenParadePreviewCanvas" width="540" height="140" aria-label="Vorschau Katzen-Parade" style="max-width:100%; border-radius:10px; border:2px solid #334155;"></canvas>
+            </div>
+            <div class="noteflight-setup-grid">
+                <div class="noteflight-setup-row">
+                    <label for="selectKatzenParadeDiff">🐱 Schwierigkeit (Katzenmütter)</label>
+                    <select id="selectKatzenParadeDiff">
+                        <option value="easy">🟢 Leicht (2 Katzen · Finger 1 ↔ 3)</option>
+                        <option value="medium" selected>🟡 Mittel (3 Katzen · Finger 1 ↔ 3 ↔ 4)</option>
+                        <option value="pro">🔴 Profi (4 Katzen · Finger 1 ↔ 2 ↔ 3 ↔ 4)</option>
+                    </select>
+                </div>
+                <div class="noteflight-setup-row">
+                    <label for="selectKatzenParadeString">🎻 Start-Saite</label>
+                    <select id="selectKatzenParadeString">
+                        <option value="all" selected>Alle Saiten gemischt</option>
+                        <option value="A">A-Saite (Dach &amp; Baumkrone)</option>
+                        <option value="D">D-Saite (Balkon-Ebene)</option>
+                        <option value="G">G-Saite (Schuppen-Ebene)</option>
+                        <option value="C">C-Saite (Hofboden)</option>
+                    </select>
+                </div>
+            </div>
+            <p class="profile-intro-text" id="katzenParadeMicStatus">🎤 Spiele die maunzenden Töne (ohne Leersaite) und lass die Finger liegen, bis alle Kätzchen drüben sind!</p>
+            <div class="feedback-footer">
+                <button type="button" id="btnKatzenParadeBack" class="btn-secondary">← Zurück</button>
+                <button type="button" id="btnKatzenParadeTestTouch" class="btn-secondary" title="Ohne Mikrofon starten und per Touch/Maus testen">👆 Touch/Maus testen</button>
+                <button type="button" id="btnKatzenParadeStart" class="btn-primary">🎤 Mikrofon starten &amp; Parade starten!</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="bogentaucherAudio.js"></script>
+    <script src="bogentaucherGame.js"></script>
+    <script src="katzenparadeAudio.js"></script>
+    <script src="katzenparadeGame.js"></script>
     <script type="module" src="app.js"></script>
 </body>
 </html>

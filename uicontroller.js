@@ -1033,6 +1033,7 @@ export class UIController {
         bindClick('btnRetuneBannerDismiss', () => this.setRetuneReminderBanner(false));
         bindClick('btnNoteFlightRetune', () => this.cb.onGoToTunerFromRetune?.());
         bindClick('btnChordNinjaRetune', () => this.cb.onGoToTunerFromRetune?.());
+        bindClick('btnGameEventTipContinue', () => this.cb.onDismissGameEventTip?.());
         bindClick('btnFrogLadderRetune', () => this.cb.onGoToTunerFromRetune?.());
 
         const selectFlInst = document.getElementById('selectFrogLadderInstrument');
@@ -1896,7 +1897,7 @@ export class UIController {
             if (diff === 3) return '🔴 ';
             return '';
         };
-        const fillSelect = (select, includePlaceholder) => {
+        const fillSelect = (select, includePlaceholder, prioritizeNoteFlight = false) => {
             if (!select) return;
             select.innerHTML = '';
             if (includePlaceholder) {
@@ -1905,8 +1906,17 @@ export class UIController {
                 placeholder.textContent = '📂 Song / Aufnahme laden…';
                 select.appendChild(placeholder);
             }
+            const indexed = manifest.map((item, idx) => ({ item, idx }));
+            if (prioritizeNoteFlight) {
+                const rank = (cat) => {
+                    if (cat === '🚀 Noten-Flug (Mit Thema-Musik)') return 0;
+                    if (cat === 'Tonleitern') return 1;
+                    return 2;
+                };
+                indexed.sort((a, b) => rank(a.item.category) - rank(b.item.category) || a.idx - b.idx);
+            }
             const groups = {};
-            manifest.forEach((item, idx) => {
+            indexed.forEach(({ item, idx }) => {
                 if (!groups[item.category]) {
                     const optgroup = document.createElement('optgroup');
                     optgroup.label = item.category;
@@ -1921,9 +1931,9 @@ export class UIController {
             });
         };
 
-        fillSelect(document.getElementById('selectExercise'), false);
-        fillSelect(document.getElementById('selectEditorLoad'), true);
-        fillSelect(document.getElementById('selectNoteFlightExercise'), false);
+        fillSelect(document.getElementById('selectExercise'), false, false);
+        fillSelect(document.getElementById('selectEditorLoad'), true, false);
+        fillSelect(document.getElementById('selectNoteFlightExercise'), false, true);
     }
 
     updateModeLayout(mode) {
@@ -2736,6 +2746,18 @@ export class UIController {
     setFrogLadderRunningUI(isPlaying) {
         const quitBtn = document.getElementById('btnFrogLadderQuit');
         if (quitBtn) quitBtn.classList.toggle('hidden', !isPlaying);
+    }
+
+    openGameEventTip({ icon = '⏸', title = 'Hinweis', body = '' } = {}) {
+        const titleEl = document.getElementById('gameEventTipTitle');
+        const bodyEl = document.getElementById('gameEventTipBody');
+        if (titleEl) titleEl.textContent = `⏸ ${icon} ${title}`;
+        if (bodyEl) bodyEl.textContent = body;
+        this.setModalOpen('gameEventTipModal', true);
+    }
+
+    closeGameEventTip() {
+        this.setModalOpen('gameEventTipModal', false);
     }
 
     populateFrogLadderScales(catalog = [], selectedMode = 'random') {

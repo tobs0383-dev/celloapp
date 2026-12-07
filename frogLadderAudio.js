@@ -8,9 +8,16 @@
  * - Rundenende hungrig (Cartoon-Fehlschlag-Melodie)
  */
 export class FrogSoundEngine {
-    constructor() {
+    constructor({ onLowSfx = null } = {}) {
         this.audioCtx = null;
         this.lastVariant = {};
+        this.onLowSfx = onLowSfx;
+    }
+
+    notifyLowSfx(durationMs) {
+        if (typeof this.onLowSfx === 'function') {
+            this.onLowSfx(durationMs);
+        }
     }
 
     ensureResumed() {
@@ -74,42 +81,42 @@ export class FrogSoundEngine {
             master.connect(ctx.destination);
 
             if (v === 0) {
-                osc.frequency.setValueAtTime(205, now);
-                osc.frequency.linearRampToValueAtTime(255, now + 0.11);
-                osc.frequency.linearRampToValueAtTime(190, now + 0.26);
+                osc.frequency.setValueAtTime(1450, now);
+                osc.frequency.linearRampToValueAtTime(1750, now + 0.11);
+                osc.frequency.linearRampToValueAtTime(1380, now + 0.26);
                 lfo.frequency.value = 46;
-                lfoGain.gain.value = 26;
-                bp.frequency.value = 1150;
+                lfoGain.gain.value = 85;
+                bp.frequency.value = 2250;
                 master.gain.setValueAtTime(0.0001, now);
-                master.gain.linearRampToValueAtTime(0.085, now + 0.04);
-                master.gain.setValueAtTime(0.075, now + 0.18);
+                master.gain.linearRampToValueAtTime(0.055, now + 0.04);
+                master.gain.setValueAtTime(0.048, now + 0.18);
                 master.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
                 osc.start(now); lfo.start(now);
                 osc.stop(now + 0.30); lfo.stop(now + 0.30);
             } else if (v === 1) {
-                // Doppeltes Brummen "bz-bzzz"
-                osc.frequency.setValueAtTime(225, now);
-                osc.frequency.setValueAtTime(248, now + 0.14);
+                // Doppeltes Brummen "bz-bzzz" (oberhalb der Instrument-Erkennung)
+                osc.frequency.setValueAtTime(1550, now);
+                osc.frequency.setValueAtTime(1680, now + 0.14);
                 lfo.frequency.value = 54;
-                lfoGain.gain.value = 22;
-                bp.frequency.value = 1280;
+                lfoGain.gain.value = 75;
+                bp.frequency.value = 2400;
                 master.gain.setValueAtTime(0.0001, now);
-                master.gain.linearRampToValueAtTime(0.08, now + 0.025);
+                master.gain.linearRampToValueAtTime(0.052, now + 0.025);
                 master.gain.exponentialRampToValueAtTime(0.004, now + 0.11);
-                master.gain.linearRampToValueAtTime(0.09, now + 0.145);
+                master.gain.linearRampToValueAtTime(0.058, now + 0.145);
                 master.gain.exponentialRampToValueAtTime(0.0001, now + 0.31);
                 osc.start(now); lfo.start(now);
                 osc.stop(now + 0.33); lfo.stop(now + 0.33);
             } else {
-                // Flinkes Surren nach oben
-                osc.frequency.setValueAtTime(275, now);
-                osc.frequency.exponentialRampToValueAtTime(175, now + 0.13);
-                osc.frequency.exponentialRampToValueAtTime(235, now + 0.25);
+                // Flinkes Surren nach oben (oberhalb der Instrument-Erkennung)
+                osc.frequency.setValueAtTime(1820, now);
+                osc.frequency.exponentialRampToValueAtTime(1350, now + 0.13);
+                osc.frequency.exponentialRampToValueAtTime(1620, now + 0.25);
                 lfo.frequency.value = 50;
-                lfoGain.gain.value = 30;
-                bp.frequency.value = 1020;
+                lfoGain.gain.value = 90;
+                bp.frequency.value = 2150;
                 master.gain.setValueAtTime(0.0001, now);
-                master.gain.linearRampToValueAtTime(0.085, now + 0.035);
+                master.gain.linearRampToValueAtTime(0.055, now + 0.035);
                 master.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
                 osc.start(now); lfo.start(now);
                 osc.stop(now + 0.29); lfo.stop(now + 0.29);
@@ -140,19 +147,19 @@ export class FrogSoundEngine {
             };
 
             if (v === 0) {
-                // Schnapp + "Mhm-Yum!"
-                playPopNote(210, 520, now, 0.10, 0.13, 'sine');
-                playPopNote(523, 659, now + 0.09, 0.14, 0.14, 'triangle');
-                playPopNote(659, 784, now + 0.19, 0.17, 0.12, 'sine');
+                // Schnapp + hohes "Mhm-Yum!" (>= 1975 Hz, stört keine Saiten-Erkennung)
+                playPopNote(1760, 2093, now, 0.08, 0.075, 'sine');
+                playPopNote(2093, 2637, now + 0.07, 0.11, 0.08, 'sine');
+                playPopNote(2637, 3136, now + 0.15, 0.14, 0.07, 'sine');
             } else if (v === 1) {
-                // Verspieltes "Schmatz-Yum!"
-                playPopNote(280, 440, now, 0.09, 0.13, 'triangle');
-                playPopNote(440, 660, now + 0.08, 0.12, 0.14, 'triangle');
-                playPopNote(880, 988, now + 0.18, 0.16, 0.11, 'sine');
+                // Verspieltes hohes "Schmatz-Yum!"
+                playPopNote(1865, 2217, now, 0.075, 0.075, 'sine');
+                playPopNote(2217, 2637, now + 0.07, 0.10, 0.08, 'sine');
+                playPopNote(2637, 2960, now + 0.15, 0.14, 0.07, 'sine');
             } else {
-                // Blubberndes Schlucken "Gluck-Yum!"
-                playPopNote(190, 640, now, 0.11, 0.14, 'sine');
-                playPopNote(587, 880, now + 0.11, 0.18, 0.13, 'triangle');
+                // Helles Gluck-Yum!
+                playPopNote(1661, 2349, now, 0.09, 0.08, 'sine');
+                playPopNote(2349, 2793, now + 0.09, 0.15, 0.075, 'sine');
             }
         } catch (_) {}
     }
@@ -160,6 +167,7 @@ export class FrogSoundEngine {
     playCheekyLaugh() {
         const ctx = this.ensureResumed();
         if (!ctx) return;
+        this.notifyLowSfx(430);
         const v = this.pickVariation('laugh', 3);
         const now = ctx.currentTime + 0.01;
 
@@ -210,6 +218,7 @@ export class FrogSoundEngine {
     playBelch() {
         const ctx = this.ensureResumed();
         if (!ctx) return;
+        this.notifyLowSfx(750);
         const v = this.pickVariation('belch', 3);
         const now = ctx.currentTime + 0.02;
 
@@ -269,6 +278,7 @@ export class FrogSoundEngine {
     playFailCartoon() {
         const ctx = this.ensureResumed();
         if (!ctx) return;
+        this.notifyLowSfx(1350);
         const v = this.pickVariation('fail', 3);
         const now = ctx.currentTime + 0.02;
 

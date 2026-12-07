@@ -26,7 +26,7 @@ import {
 const TOLERANCE_STEPS = Array.of(40, 32, 25, 18, 12);
 
 export class NoteFlightGame {
-    constructor(canvas, { midiToNoteName = null, onGatePass = null, onHit = null, onGameOver = null, onRunComplete = null, onRenderFretHelp = null, themeId = 'random' } = {}) {
+    constructor(canvas, { midiToNoteName = null, onGatePass = null, onHit = null, onGameOver = null, onRunComplete = null, onRenderFretHelp = null, onTargetMidiChange = null, onEventTip = null, themeId = 'random' } = {}) {
         this.canvas = canvas;
         this.ctx = canvas ? canvas.getContext('2d') : null;
         this.midiToNoteName = midiToNoteName || ((m) => `M${m}`);
@@ -35,13 +35,21 @@ export class NoteFlightGame {
         this.onGameOver = onGameOver;
         this.onRunComplete = onRunComplete;
         this.onRenderFretHelp = onRenderFretHelp;
+        this.onTargetMidiChange = onTargetMidiChange;
+        this.onEventTip = onEventTip;
 
+        this.compactMobile = false;
+        this.isPortrait = false;
         this.width = 1280;
         this.height = 720;
 
         this.running = false;
+        this.paused = false;
+        this.pausedAtMs = 0;
         this.rafId = null;
         this.lastFrameMs = 0;
+        this.lastNotifiedTargetMidi = null;
+        this.firstGateTipDone = false;
 
         // Song- & Tor-Zustand
         this.songTitle = 'C-Dur (2 Oktaven, 1. Lage)';
@@ -105,6 +113,53 @@ export class NoteFlightGame {
         this.theme = getNoteFlightTheme(this.themeId);
         this.sprites = this.buildAudienceSprites();
         this.bindPointerControls();
+    }
+
+    setViewportLayout({ compactMobile = false, isPortrait = false } = {}) {
+        this.compactMobile = Boolean(compactMobile);
+        this.isPortrait = Boolean(isPortrait);
+        const targetW = this.compactMobile ? (this.isPortrait ? 720 : 960) : 1280;
+        const targetH = this.compactMobile ? (this.isPortrait ? 920 : 540) : 720;
+        if (this.width !== targetW || this.height !== targetH) {
+            this.width = targetW;
+            this.height = targetH;
+            if (this.canvas) {
+                this.canvas.width = targetW;
+                this.canvas.height = targetH;
+            }
+        }
+        this.birdX = this.compactMobile ? (this.isPortrait ? 156 : 196) : 250;
+        this.gateSpacingPx = this.compactMobile ? (this.isPortrait ? 290 : 320) : 390;
+        this.pxPerSemitone = this.compactMobile ? (this.isPortrait ? 72 : 54) : 70;
+        this.birdRadius = this.compactMobile ? (this.isPortrait ? 21 : 18) : 16;
+        if (!this.running && this.ctx) {
+            this.render(performance.now());
+        }
+    }
+
+    setPaused(paused) {
+        const next = Boolean(paused);
+        if (next === this.paused) return;
+        const now = performance.now();
+        this.paused = next;
+        if (next) {
+            this.pausedAtMs = now;
+        } else if (this.pausedAtMs > 0) {
+            const delta = Math.max(0, now - this.pausedAtMs);
+            this.pausedAtMs = 0;
+            this.lastFrameMs = now;
+            if (this.lastPitchMs > 0) this.lastPitchMs += delta;
+            if (this.invulnUntilMs > 0) this.invulnUntilMs += delta;
+            if (this.hitFlashUntilMs > 0) this.hitFlashUntilMs += delta;
+            if (this.healFlashUntilMs > 0) this.healFlashUntilMs += delta;
+            if (this.speedBoostFlashUntilMs > 0) this.speedBoostFlashUntilMs += delta;
+            if (this.bannerUntilMs > 0) this.bannerUntilMs += delta;
+            if (this.pointerControlUntilMs > 0) this.pointerControlUntilMs += delta;
+            for (const g of this.gates) {
+                if (g.stateUntilMs > 0) g.stateUntilMs += delta;
+                if (g.lastHitAtMs > 0) g.lastHitAtMs += delta;
+            }
+        }
     }
 
     setTheme(themeOrMode = 'random', { avoidCurrent = true, excludeIds = null } = {}) {
@@ -286,17 +341,27 @@ export class NoteFlightGame {
         this.lastPitchMs = 0;
         this.lastDetectedMidi = null;
         this.lastDetectedCents = 0;
+        this.paused = false;
+        this.pausedAtMs = 0;
+        this.firstGateTipDone = false;
+        this.lastNotifiedTargetMidi = null;
 
         this.spawnRunGates(1);
         this.bannerText = `Lauf 1 · ${this.theme.emoji} ${this.theme.name} · ±${this.toleranceCents} Cent`;
         this.bannerUntilMs = performance.now() + 2600;
+
+        const firstGate = this.getActiveListeningGate();
+        if (firstGate && this.onTargetMidiChange) {
+            this.lastNotifiedTargetMidi = firstGate.midi;
+            this.onTargetMidiChange(firstGate.midi);
+        }
 
         this.startLoop();
     }
 
     spawnRunGates(run = 1) {
         this.toleranceCents = this.getToleranceForRun(run);
-        const startX = this.birdX + 470;
+        const startX = this.birdX + (this.compactMobile ? 320 : 470);
         const quips = (this.theme && this.theme.quips) || ['Autsch!'];
         this.gates = this.songMidis.map((midi, idx) => ({
             id: `${run}_${idx}`,
@@ -329,7 +394,9 @@ export class NoteFlightGame {
             if (!this.running) return;
             const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameMs) / 1000));
             this.lastFrameMs = now;
-            this.update(dt, now);
+            if (!this.paused) {
+                this.update(dt, now);
+            }
             this.render(now);
             if (this.running) {
                 this.rafId = requestAnimationFrame(tick);
@@ -340,6 +407,11 @@ export class NoteFlightGame {
 
     stopLoop() {
         this.running = false;
+        this.paused = false;
+        if (this.onTargetMidiChange && this.lastNotifiedTargetMidi !== null) {
+            this.lastNotifiedTargetMidi = null;
+            this.onTargetMidiChange(null);
+        }
         if (this.rafId) {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
@@ -404,14 +476,15 @@ export class NoteFlightGame {
         const silentMs = now - this.lastPitchMs;
         if (nowPointerActive) {
             this.birdMidi += (this.targetBirdMidi - this.birdMidi) * Math.min(1, dt * 18);
-        } else if (this.hasLivePitch && silentMs < 420) {
+        } else if (this.hasLivePitch && silentMs < 340) {
             this.birdMidi += (this.targetBirdMidi - this.birdMidi) * Math.min(1, dt * 11.5);
-        } else if (silentMs >= 420) {
-            // Ganz sanftes Ausgleiten erst nach spürbarer Pause, damit Bogenwechsel fair bleiben
+        } else if (silentMs >= 340) {
+            // Bei Stille sinkt die geflügelte Note kontrolliert nach unten ab
             this.hasLivePitch = false;
-            this.birdMidi -= 0.18 * dt;
+            const floorMidi = (this.cameraMidi || 48) - 4.2;
+            this.birdMidi = Math.max(floorMidi, this.birdMidi - 2.35 * dt);
         }
-        this.birdY = Math.max(58, Math.min(this.height - 48, this.midiToY(this.birdMidi)));
+        this.birdY = Math.max(58, Math.min(this.height - 76, this.midiToY(this.birdMidi)));
 
         // Bei Kollisions-Abprall zurückfedern, sonst normal weiter nach links scrollen
         const tierBoostPx = [0, 34, 72, 114][Math.max(0, Math.min(3, this.speedTier - 1))] || 0;
@@ -458,6 +531,18 @@ export class NoteFlightGame {
 
         this.updateParticles(dt);
 
+        // Ziel-Tonfrequenz an Audio-Notch-Filter & einmalige Mechanik-Tipps weitergeben
+        const liveGate = this.getActiveListeningGate();
+        const nextTargetMidi = liveGate ? liveGate.midi : null;
+        if (nextTargetMidi !== this.lastNotifiedTargetMidi) {
+            this.lastNotifiedTargetMidi = nextTargetMidi;
+            if (this.onTargetMidiChange) this.onTargetMidiChange(nextTargetMidi);
+        }
+        if (!this.firstGateTipDone && liveGate && liveGate.x <= this.width - 40) {
+            this.firstGateTipDone = true;
+            if (this.onEventTip) this.onEventTip('nf_first_gate', { gate: liveGate });
+        }
+
         // Durchlauf komplett? Nächsten Durchlauf mit engerer Toleranz starten!
         const lastGate = this.gates[this.gates.length - 1];
         if (lastGate && lastGate.x < -120 && !this.crashing) {
@@ -503,6 +588,9 @@ export class NoteFlightGame {
                 const tierLabels = { 2: '⚡ Rollschuhe!', 3: '🏎️ Fahrzeug-Boost!', 4: '🦸 Rakete + Cape!' };
                 this.bannerText = `⚡ Tempo-Stufe ${this.speedTier}/4 · ${tierLabels[this.speedTier] || 'Turbo!'}`;
                 this.bannerUntilMs = now + 2200;
+                if (prevTier === 1 && this.onEventTip) {
+                    this.onEventTip('nf_speed_up');
+                }
             }
         }
 
@@ -596,6 +684,9 @@ export class NoteFlightGame {
                 this.crashVy = -190;
                 return;
             }
+            if (this.onEventTip) {
+                this.onEventTip('nf_first_bounce');
+            }
         } else {
             // Unverwundbar für alle weiteren Fehlversuche an DIESEM Tor
             this.hitFlashUntilMs = now + 260;
@@ -608,6 +699,9 @@ export class NoteFlightGame {
                 color: '#93c5fd',
                 life: 1.35
             });
+            if (gate.failAttempts === 3 && this.onEventTip) {
+                this.onEventTip('nf_first_fret_help', { gate });
+            }
         }
 
         // Sanfter Rückprall, um dasselbe Tor erneut anzufliegen
@@ -672,6 +766,11 @@ export class NoteFlightGame {
             this.drawMelodyFretboardOverlay(ctx, activeGate, W, H);
         }
 
+        // Gut sichtbare integrierte Live-Feedback-Leiste unten (Tonhöhe vs. Ziel + Richtung)
+        if (!this.crashing) {
+            this.drawIntegratedFeedbackBar(ctx, W, H, activeGate, now);
+        }
+
         // Papier-Cutout- / Genre-Collage-Rahmen
         drawThemeFrame(ctx, this.theme, W, H);
 
@@ -721,8 +820,8 @@ export class NoteFlightGame {
         const shakeX = (isHit && now < gate.stateUntilMs) ? Math.sin(now * 0.05) * 4 : 0;
 
         // --- UNTEN: Genre-Podest + Publikum ---
-        const specW = 108;
-        const specH = 72;
+        const specW = this.compactMobile ? 96 : 108;
+        const specH = this.compactMobile ? 64 : 72;
         const pillarTopY = gapBottom + specH - 8;
         drawThemeBottomObstacle(ctx, this.theme, gx + shakeX, pillarTopY, this.height, now);
         ctx.drawImage(sprite, gx - specW / 2 + shakeX, gapBottom - cheerBounce, specW, specH);
@@ -732,32 +831,60 @@ export class NoteFlightGame {
         drawThemeTopObstacle(ctx, this.theme, gx + shakeX, swingPlankY);
         ctx.drawImage(sprite, gx - specW / 2 + shakeX, swingPlankY - specH + 5 - cheerBounce * 0.5, specW, specH);
 
-        // Beleidigte oder begeisterte Genre-Comic-Sprechblase
+        // Auf großen Bildschirmen Comic-Sprechblase, auf Handy klarer Icon-Effekt ohne winzige Schrift
         if (isHit) {
-            this.drawComicSpeechBubble(ctx, gx + 48, gapBottom + 18, gate.quip || 'Autsch!', 'hurt');
+            if (this.compactMobile) {
+                this.drawComicReactionBadge(ctx, gx + 42, gapBottom + 14, 'hurt', now);
+            } else {
+                this.drawComicSpeechBubble(ctx, gx + 48, gapBottom + 18, gate.quip || 'Autsch!', 'hurt');
+            }
         } else if (isPassed && gate.praiseQuip) {
-            this.drawComicSpeechBubble(ctx, gx + 48, gapBottom - 10, gate.praiseQuip, 'praise');
+            if (this.compactMobile) {
+                this.drawComicReactionBadge(ctx, gx + 42, gapBottom - 10, 'praise', now);
+            } else {
+                this.drawComicSpeechBubble(ctx, gx + 48, gapBottom - 10, gate.praiseQuip, 'praise');
+            }
         }
 
-        // Zielton-Medaillon in der Lücke
+        // Zielton-Medaillon in der Lücke (auf Handy vergrößert)
+        const badgeR = this.compactMobile ? 27 : 23;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(gx, effectiveCenterY, 23, 0, Math.PI * 2);
-        const badgeGrad = ctx.createRadialGradient(gx - 6, effectiveCenterY - 6, 3, gx, effectiveCenterY, 24);
+        ctx.arc(gx, effectiveCenterY, badgeR, 0, Math.PI * 2);
+        const badgeGrad = ctx.createRadialGradient(gx - 6, effectiveCenterY - 6, 3, gx, effectiveCenterY, badgeR + 1);
         const pal = isPassed ? bp.passed : (isHit ? bp.hit : bp.idle);
         badgeGrad.addColorStop(0, pal[0]);
         badgeGrad.addColorStop(1, pal[1]);
         ctx.strokeStyle = pal[2];
         ctx.fillStyle = badgeGrad;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.8;
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = pal[3];
-        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.font = this.compactMobile ? '900 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' : '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(isPassed ? `${gate.label} ✓` : gate.label, gx, effectiveCenterY);
+        ctx.restore();
+    }
+
+    drawComicReactionBadge(ctx, x, y, variant = 'hurt', now = 0) {
+        const isPraise = variant === 'praise';
+        const bob = Math.sin(now * 0.015) * 4;
+        ctx.save();
+        ctx.translate(x, y + bob);
+        ctx.beginPath();
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
+        ctx.fillStyle = isPraise ? 'rgba(6, 78, 59, 0.94)' : 'rgba(127, 29, 29, 0.94)';
+        ctx.strokeStyle = isPraise ? '#34d399' : '#fca5a5';
+        ctx.lineWidth = 2.6;
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isPraise ? '👏' : '💢', 0, 1);
         ctx.restore();
     }
 
@@ -1057,10 +1184,12 @@ export class NoteFlightGame {
         const fretCanvas = this.onRenderFretHelp(gate.midi, detectedMidi, this.lastDetectedCents);
         if (!fretCanvas) return;
 
-        const cardW = 600;
-        const cardH = 248;
-        const cardX = Math.max(360, Math.round((W - cardW) / 2 + 75));
-        const cardY = H - cardH - 18;
+        const cardW = this.compactMobile ? Math.min(600, W - 28) : 600;
+        const cardH = this.compactMobile ? (this.isPortrait ? 210 : 185) : 248;
+        const cardX = this.compactMobile
+            ? Math.round((W - cardW) / 2)
+            : Math.max(360, Math.round((W - cardW) / 2 + 75));
+        const cardY = H - cardH - (this.compactMobile ? 64 : 18);
 
         ctx.save();
         // Paper-Cutout-Karte unten (lässt Spielfigur links und Tor-Mitte frei)
@@ -1132,6 +1261,61 @@ export class NoteFlightGame {
         }
     }
 
+    drawIntegratedFeedbackBar(ctx, W, H, activeGate, now) {
+        if (!activeGate) return;
+        const liveValid = (this.hasLivePitch && now - this.lastPitchMs < 520 && this.lastDetectedMidi !== null)
+            || this.pointerDown
+            || now < this.pointerControlUntilMs;
+        const playedMidiFloat = liveValid
+            ? (this.pointerDown || now < this.pointerControlUntilMs ? this.targetBirdMidi : (this.lastDetectedMidi + (this.lastDetectedCents || 0) / 100))
+            : null;
+        const playedName = playedMidiFloat !== null ? this.midiToNoteName(Math.round(playedMidiFloat)) : '–';
+        const diffCents = playedMidiFloat !== null ? Math.round((playedMidiFloat - activeGate.midi) * 100) : null;
+        const inTol = diffCents !== null && Math.abs(diffCents) <= this.toleranceCents;
+
+        let dirText = '🎤 Spiele Zielton';
+        let accent = '#93c5fd';
+        let bg = 'rgba(15, 23, 42, 0.90)';
+        if (diffCents !== null) {
+            if (inTol) {
+                dirText = '✓ TREFFER! Halten';
+                accent = '#34d399';
+                bg = 'rgba(6, 78, 59, 0.92)';
+            } else if (diffCents < 0) {
+                dirText = `▲ HÖHER (${diffCents}c)`;
+                accent = '#fbbf24';
+                bg = 'rgba(69, 26, 3, 0.90)';
+            } else {
+                dirText = `▼ TIEFER (+${diffCents}c)`;
+                accent = '#f97316';
+                bg = 'rgba(67, 20, 7, 0.90)';
+            }
+        }
+
+        const pillH = this.compactMobile ? 44 : 36;
+        const pillW = this.compactMobile ? Math.min(W - 180, 480) : Math.min(W - 260, 560);
+        const pillX = this.compactMobile ? W - pillW - 14 : (W - pillW) / 2;
+        const pillY = H - pillH - 12;
+
+        ctx.save();
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.2;
+        roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = this.compactMobile
+            ? '800 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+            : '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const summary = `🎯 ${activeGate.label} · 🎤 ${playedName} · ${dirText}`;
+        ctx.fillText(summary, pillX + pillW / 2, pillY + pillH / 2);
+        ctx.restore();
+    }
+
     drawTopHud(ctx, W, now) {
         const nextGate = this.gates.find(g => g.state === 'listening') || this.gates[0];
         const targetLabel = nextGate ? nextGate.label : '–';
@@ -1139,19 +1323,40 @@ export class NoteFlightGame {
             ? `${this.lastDetectedCents >= 0 ? '+' : ''}${this.lastDetectedCents}c`
             : '–';
         const heartsLeft = Math.max(0, 4 - this.damageLevel);
-        const statusIcon = this.damageLevel === 0 ? '💚 Fit' : (this.damageLevel === 1 ? '🩹 1. Pflaster' : (this.damageLevel === 2 ? '🩹 2. Pflaster' : (this.damageLevel === 3 ? '🤕 Verband!' : '💥 Absturz')));
+        const statusIcon = this.damageLevel === 0 ? '💚' : (this.damageLevel === 1 ? '🩹' : (this.damageLevel === 2 ? '🩹🩹' : (this.damageLevel === 3 ? '🤕' : '💥')));
+        const statusWord = this.damageLevel === 0 ? '💚 Fit' : (this.damageLevel === 1 ? '🩹 1. Pflaster' : (this.damageLevel === 2 ? '🩹 2. Pflaster' : (this.damageLevel === 3 ? '🤕 Verband!' : '💥 Absturz')));
         const tierIcon = ['👟', '⚡', '🏎️', '🦸'][Math.max(0, Math.min(3, this.speedTier - 1))] || '⚡';
         const shieldTag = nextGate?.collidedOnce ? ` · 🛡️ V.${nextGate.failAttempts + 1}` : '';
-        const hudText = `${this.theme.emoji} Noten-Flug · Lauf ${this.runNumber} · ±${this.toleranceCents}c · ${tierIcon} St.${this.speedTier}/4 · Ziel: ${targetLabel} (${centStr})${shieldTag} · ${statusIcon} (${heartsLeft}/4) · Score: ${this.score}`;
 
         ctx.save();
+        const hudCol = this.theme?.hud || { bg: 'rgba(13, 18, 28, 0.84)', border: 'rgba(218, 178, 92, 0.55)', text: '#f0f2f5' };
+        if (this.compactMobile) {
+            const line1 = `${this.theme.emoji} Ziel: ${targetLabel} (${centStr}) · ±${this.toleranceCents}c · ${tierIcon} ${statusIcon} ${heartsLeft}/4 · ★ ${this.score}`;
+            ctx.font = '800 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const pillW = Math.min(W - 24, ctx.measureText(line1).width + 36);
+            const pillX = (W - pillW) / 2;
+            const pillY = 14;
+            ctx.fillStyle = hudCol.bg;
+            ctx.strokeStyle = hudCol.border;
+            ctx.lineWidth = 2;
+            roundRectPath(ctx, pillX, pillY, pillW, 44, 22);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = hudCol.text;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(line1, W / 2, pillY + 22);
+            ctx.restore();
+            return;
+        }
+
+        const hudText = `${this.theme.emoji} Noten-Flug · Lauf ${this.runNumber} · ±${this.toleranceCents}c · ${tierIcon} St.${this.speedTier}/4 · Ziel: ${targetLabel} (${centStr})${shieldTag} · ${statusWord} (${heartsLeft}/4) · Score: ${this.score}`;
         ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const textW = ctx.measureText(hudText).width;
         const pillW = Math.min(W - 48, textW + 42);
         const pillX = (W - pillW) / 2;
         const pillY = 18;
 
-        const hudCol = this.theme?.hud || { bg: 'rgba(13, 18, 28, 0.84)', border: 'rgba(218, 178, 92, 0.55)', text: '#f0f2f5' };
         ctx.fillStyle = hudCol.bg;
         ctx.strokeStyle = hudCol.border;
         ctx.lineWidth = 1.8;

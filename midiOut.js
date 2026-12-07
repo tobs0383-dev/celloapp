@@ -346,6 +346,45 @@ export class MidiOutputEngine {
                 o.connect(filter);
                 oscs.push(o);
             }
+        } else if (inst === 'harpsichord') {
+            filter.frequency.setValueAtTime(Math.min(6200, freq * 6.5), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 2.1), now + 0.24);
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            o1.type = 'sawtooth';
+            o2.type = 'square';
+            const g2 = ctx.createGain();
+            g2.gain.setValueAtTime(0.32, now);
+            o1.frequency.setValueAtTime(freq, now);
+            o2.frequency.setValueAtTime(freq * 2, now);
+            o1.connect(filter);
+            o2.connect(g2);
+            g2.connect(filter);
+            oscs.push(o1, o2);
+        } else if (inst === 'rock_bass') {
+            filter.frequency.setValueAtTime(Math.min(1800, freq * 3.8), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(160, freq * 1.4), now + 0.18);
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            o1.type = 'sawtooth';
+            o2.type = 'triangle';
+            o1.frequency.setValueAtTime(freq, now);
+            o2.frequency.setValueAtTime(freq * 0.5, now);
+            o1.connect(filter);
+            o2.connect(filter);
+            oscs.push(o1, o2);
+        } else if (inst === 'synth_lead') {
+            filter.frequency.setValueAtTime(Math.min(4800, freq * 5.2), now);
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            o1.type = 'sawtooth';
+            o2.type = 'square';
+            o1.frequency.setValueAtTime(freq, now);
+            o2.frequency.setValueAtTime(freq, now);
+            o2.detune.setValueAtTime(9, now);
+            o1.connect(filter);
+            o2.connect(filter);
+            oscs.push(o1, o2);
         } else {
             const o1 = ctx.createOscillator();
             const o2 = ctx.createOscillator();

@@ -403,32 +403,29 @@ function resolveTutorial(mode, role = 'student', deviceMode = 'desktop', playedI
         },
         notenflug: {
             title: '🎮 Noten-Flug – Tonhöhen-Spiel',
-            subtitle: 'Fliege mit deiner Note per Tonhöhe durch die Tor-Lücken des begeisterten Publikums!',
+            subtitle: 'Steuere deine Note per Tonhöhe (oder Touch) durch die Lücken!',
             svg: SVG_BY_MODE.notenflug,
             steps: [
-                'Wähle im Start-Popup deinen Song und ein Grafik-Set, starte das <strong>🎤 Mikrofon</strong> (oder <strong>👆 Touch/Maus testen</strong>) und steuere die Flughöhe über deine Tonhöhe.',
-                '3 Tore in Folge ohne Fehler begeistern das Publikum, lassen es <strong>tanzen</strong> und schalten 4 Tempo-Stufen hoch; jedes saubere Tor heilt zudem einen vorherigen Treffer.',
-                'Bei Kollision prallt die Note mit Korrektur-Pfeilen (<strong>▲ Höher / ▼ Tiefer</strong>) zurück und bleibt für weitere Versuche an demselben Tor <strong>unverwundbar</strong>; beim 3. Fehlversuch erscheint unten zur Hilfe das Griffbrett. Nach 4 unterschiedlichen Tor-Treffern folgt der <strong>💥 Absturz</strong>; jedes direkt geschaffte Tor heilt 1 Treffer. Unten links kehrst du mit <strong>⏹ Beenden</strong> zur Auswahl zurück.'
+                'Wähle Song &amp; Bühne und starte das <strong>🎤 Mikrofon</strong> (oder <strong>👆 Touch/Maus</strong>) – deine Tonhöhe hebt die Note, bei Stille sinkt sie langsam ab.',
+                'Details wie Abprall-Schutz, Griffbrett-Hilfe und Tempo-Stufen erklären wir automatisch per kurzer Pause, sobald sie im Spiel zum ersten Mal passieren.'
             ]
         },
         akkordninja: {
             title: '⚔️ Akkord-Ninja – Akkorde treffen',
-            subtitle: 'Die 3 Akkordnoten fliegen ins Notenblatt – triff sie rechtzeitig, bevor sie fallen!',
+            subtitle: 'Triff die 3 schwebenden Akkordnoten rechtzeitig auf dem Griffbrett!',
             svg: SVG_BY_MODE.notenflug,
             steps: [
-                'Die 3 Töne jedes Akkords fliegen ins Notenblatt und schweben dort kurz.',
-                'Triffst du eine Note rechtzeitig auf deinem Instrument (oder per <strong>👆 Touch/Maus</strong>), zerplatzt sie und schenkt den anderen Noten des Akkords <strong>⏱ Bonus-Zeit</strong> – schaffst du alle 3, heilt 1 verlorenes Herz!',
-                'Das Griffbrett darunter zeigt dir live die passenden Griffe (<strong>C–G–D–A</strong>) inklusive Intonations-Hilfe.'
+                'Spiele die angezeigten Töne auf deinem Instrument (oder tippe/wische zum Testen per <strong>👆 Touch/Maus</strong>), bevor sie herabfallen.',
+                'Bonus-Zeit, Kombo &amp; Herz-Heilung erklären wir dir beim ersten Vorkommen kurz direkt im Spiel.'
             ]
         },
         froschleiter: {
             title: '🐸 Frosch-Leiter – Fingerbrett-Übung',
-            subtitle: 'Füttere den Frosch auf seiner Saiten-Leiter 2 Minuten lang mit Fliegen!',
+            subtitle: 'Füttere den Frosch 2 Minuten lang per Zunge mit Fliegen!',
             svg: SVG_BY_MODE.notenflug,
             steps: [
-                'Die Leiter-Sprossen stehen für die 4 Cello-Saiten (1. Lage) bzw. 6 Gitarren-Saiten (Start im 5. Bund auf A).',
-                'Spiele den schwebenden Zielton und halte ihn kurz: Zu hoher Ton = Zunge zu lang, zu tiefer Ton = zu kurz, bei Stille fährt sie wieder ein.',
-                'Nach 2 Minuten zeigt sich dein Frosch je nach Punktzahl verhungernd, hungrig, satt oder glücklich &amp; fett!'
+                'Die Sprossen zeigen deine Saiten – spiele den Ton der Fliege und halte ihn kurz, bis die Zunge zuschnappt.',
+                'Wie Zungenlänge und Frosch-Anzeige reagieren, wird dir beim ersten Ereignis direkt im Spiel erklärt.'
             ]
         }
     };
@@ -525,6 +522,49 @@ export function getBeginnerGuideText(mode, { isMicRunning = false, isRecording =
     }
     return '';
 }
+
+export const GAME_EVENT_TIPS = {
+    nf_first_gate: {
+        icon: '🎯',
+        title: 'Erste Tor-Lücke · Flughöhe steuern',
+        body: 'Spiele den angezeigten Zielton (alternativ per Touch/Maus steuern). Deine Note fliegt direkt auf diese Höhe – bei Stille sinkt sie langsam ab. Die Pfeile ▲ / ▼ und die Leiste unten zeigen dir jederzeit, in welche Richtung es geht!'
+    },
+    nf_first_bounce: {
+        icon: '🛡️',
+        title: 'Abprall & Unverwundbarkeit',
+        body: 'Keine Panik beim Zusammenstoß! Du prallst leicht zurück (1 Pflaster) und bist ab jetzt für alle weiteren Versuche an DIESEM Tor unverwundbar. Erst der 4. Treffer an verschiedenen Toren führt zum Absturz – jedes geschaffte Tor heilt 1 Stufe!'
+    },
+    nf_first_fret_help: {
+        icon: '🎻',
+        title: 'Automatische Griffbrett-Hilfe',
+        body: 'Ab dem 3. Fehlversuch an einem Tor erscheint unten automatisch dein Griffbrett und markiert den genauen Griff. Schau kurz hin und triff die Saite sauber!'
+    },
+    nf_speed_up: {
+        icon: '⚡',
+        title: '3er-Serie & Tempo-Stufe!',
+        body: '3 Tore in Folge ohne Fehler! Dein Publikum tanzt und du schaltest schnelleres Flugtempo frei (👟 → ⚡ → 🏎️ → 🦸).'
+    },
+    cn_first_chord: {
+        icon: '⚔️',
+        title: 'Schwebende Akkord-Noten',
+        body: 'Triff die 3 angezeigten Töne des Akkords, bevor ihr Timer-Ring abläuft. Unten auf dem Griffbrett leuchten live alle passenden Positionen!'
+    },
+    cn_chord_cleared: {
+        icon: '⏱️',
+        title: 'Akkord komplett · Bonus-Zeit & Heilung',
+        body: 'Klasse! Jeder Treffer schenkt den übrigen Tönen desselben Akkords Extra-Zeit – schaffst du alle 3 Noten, heilt das sogar 1 verlorenes Herz!'
+    },
+    fl_first_fly: {
+        icon: '🐸',
+        title: 'Zungen-Steuerung per Tonhöhe',
+        body: 'Spiele den Ton der Fliege auf der markierten Saite und halte ihn kurz! Zu hoher Ton = Zunge schießt zu weit hinaus, zu tiefer Ton = Zunge bleibt zu kurz. Bei Stille fährt sie ein.'
+    },
+    fl_first_escape: {
+        icon: '📉',
+        title: 'Fliege entwischt · Bauch-Anzeige',
+        body: 'Hoppla – entwischt eine Fliege, wird dein Frosch wieder etwas dünner. Jeder sichere Fang füttert ihn weiter nach oben!'
+    }
+};
 
 export function pickTutorialExamples(mode, manifest = new Array()) {
     if (mode === 'tuning_intro') {

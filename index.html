@@ -340,6 +340,9 @@
                         <option value="violin">🎻 Violine</option>
                         <option value="organ">⛪ Orgel</option>
                         <option value="marimba">🪘 Marimba</option>
+                        <option value="harpsichord">🏛️ Cembalo</option>
+                        <option value="rock_bass">🎸 Rock-Bass</option>
+                        <option value="synth_lead">🌆 Synth-Lead</option>
                     </select>
                     <button id="btnRecSaveLibrary" class="btn-primary btn-compact">💾 Speichern</button>
                     <select id="selectRecordAction" class="btn-secondary btn-compact" title="Weitere Aktionen für die Aufnahme">
@@ -409,6 +412,9 @@
                         <option value="violin">🎻 Violine</option>
                         <option value="organ">⛪ Orgel</option>
                         <option value="marimba">🪘 Marimba</option>
+                        <option value="harpsichord">🏛️ Cembalo</option>
+                        <option value="rock_bass">🎸 Rock-Bass</option>
+                        <option value="synth_lead">🌆 Synth-Lead</option>
                     </select>
                     <select id="selectEditorLoad" title="Bestehenden Song oder Aufnahme in den Editor laden">
                         <option value="">📂 Laden…</option>
@@ -571,6 +577,9 @@
                         <option value="choir">🎶 Chor</option>
                         <option value="violin">🎻 Violine</option>
                         <option value="marimba">🪘 Marimba</option>
+                        <option value="harpsichord">🏛️ Cembalo</option>
+                        <option value="rock_bass">🎸 Rock-Bass</option>
+                        <option value="synth_lead">🌆 Synth-Lead</option>
                     </select>
                 </div>
                 <div class="setting-item">
@@ -777,7 +786,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.42.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.43.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -1714,9 +1723,8 @@
             </div>
 
             <ol class="tutorial-steps-list">
-                <li><strong>Tonhöhe steuert Höhe:</strong> Spiele den gesuchten Ton sauber, um durch die Lücke zwischen dem Publikum zu fliegen (alternativ per <strong>👆 Touch/Maus</strong> steuerbar).</li>
-                <li><strong>3er-Serie, Tempo &amp; Tanz:</strong> Je <strong>3 Tore in Folge</strong> ohne Fehler begeistern das Publikum, lassen es <strong>tanzen</strong> und erhöhen dein Flugtempo bis Stufe 4 (<strong>👟 → ⚡ → 🏎️ → 🦸</strong>) – ein Treffer setzt das Tempo wieder auf Stufe 1.</li>
-                <li><strong>4 Treffer-System &amp; Korrektur-Hilfe:</strong> Bei Kollision prallt die Note leicht zurück – <strong>Richtungspfeile</strong> (▲ Höher / ▼ Tiefer) helfen beim Korrigieren. Jeder weitere Versuch an <em>demselben</em> Tor ist <strong>unverwundbar</strong> (zählt als 1 Kollision); ab dem <strong>3. Fehlversuch</strong> erscheint unten automatisch das Griffbrett mit dem gesuchten Ton! Erst beim 4. unterschiedlichen Tor-Treffer folgt der <strong>💥 Absturz</strong>; jedes direkt geschaffte Tor heilt eine Stufe.</li>
+                <li><strong>Tonhöhe steuert Höhe:</strong> Spiele den Zielton (oder tippe/ziehe per <strong>👆 Touch/Maus</strong>), um durch die Lücken zu fliegen – bei Stille sinkt deine Note langsam ab.</li>
+                <li><strong>Kurze Live-Erklärungen:</strong> Abprall-Schutz, Griffbrett-Hilfe und Tempo-Boost werden einmalig direkt beim ersten Auftreten kurz erklärt.</li>
             </ol>
 
             <div class="noteflight-select-grid">
@@ -1776,9 +1784,8 @@
             </div>
 
             <ol class="tutorial-steps-list">
-                <li><strong>Fliegende Akkorde:</strong> Alle <strong>3 Töne des Akkords</strong> werden ins Notenblatt geworfen, schweben dort kurz und fallen wieder herab.</li>
-                <li><strong>Treffen, Bonus-Zeit &amp; Zerplatzen:</strong> Spiele die Noten rechtzeitig auf deinem Instrument (oder wische/tippe zum Testen per <strong>👆 Touch/Maus</strong>) – jede getroffene Note schenkt den übrigen Tönen des Akkords <strong>⏱ Bonus-Zeit</strong>; ein vollständiger Akkord gibt Extra-Punkte und heilt 1 verlorenes Herz!</li>
-                <li><strong>Griffbrett unten:</strong> Zeigt dir live die passenden Griffe auf den <strong>C–G–D–A</strong>-Saiten inklusive Intonations-Hilfe.</li>
+                <li><strong>Fliegende Akkorde:</strong> Spiele die 3 angezeigten Töne auf deinem Instrument (oder tippe sie per <strong>👆 Touch/Maus</strong> an), bevor sie herunterfallen.</li>
+                <li><strong>Live-Griffbrett &amp; Tipps:</strong> Unten leuchten die passenden Griffe – Bonus-Zeit und Heilung erklären wir kurz beim ersten Ereignis direkt im Spiel.</li>
             </ol>
 
             <div class="noteflight-select-grid">
@@ -1845,9 +1852,8 @@
             </div>
 
             <ol class="tutorial-steps-list">
-                <li><strong>Leiter = Saiten:</strong> Die Sprossen entsprechen deinen <strong>4 Cello-</strong> (A–D–G–C) oder <strong>6 Gitarren-Saiten</strong> (e–B–G–D–A–E). Rechts schweben Fliegen an den Positionen einer gewählten Tonleiter (Cello: 1. Lage · Gitarre: ab 5. Bund auf A).</li>
-                <li><strong>Zunge per Tonhöhe:</strong> Spiele den Zielton und halte ihn kurz, um die Fliege zu schnappen! Ist dein Ton zu hoch, wird die Zunge zu lang – ist er zu tief, ist sie zu kurz. Bei Stille fährt sie wieder ein.</li>
-                <li><strong>2 Minuten Füttern:</strong> Schaffe jede Fliege rechtzeitig innerhalb des Countdowns – am Ende zeigt sich dein Frosch von <em>verhungernd</em> bis <em>glücklich &amp; fett</em>!</li>
+                <li><strong>Leiter &amp; Fliegen:</strong> Die Sprossen sind deine Saiten – spiele den Zielton der Fliege und halte ihn kurz, bis die Zunge zuschnappt!</li>
+                <li><strong>Kurze Live-Erklärungen:</strong> Zungenlänge (zu hoch/zu tief) und Bauch-Anzeige werden direkt beim ersten Auftreten kurz erklärt.</li>
             </ol>
 
             <div class="noteflight-select-grid">
@@ -1909,6 +1915,19 @@
                 <button type="button" id="btnFrogLadderLeave" class="btn-secondary">← Modus verlassen</button>
                 <button type="button" id="btnFrogLadderChooseScale" class="btn-secondary">⚙️ Einstellungen</button>
                 <button type="button" id="btnFrogLadderRetry" class="btn-primary">🔄 Nochmal füttern</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden game-event-tip-overlay" id="gameEventTipModal" role="dialog" aria-modal="true" aria-labelledby="gameEventTipTitle">
+        <div class="modal-card game-event-tip-card">
+            <div class="modal-header">
+                <h2 id="gameEventTipTitle">⏸ Spiel pausiert · Hinweis</h2>
+            </div>
+            <p class="game-event-tip-body" id="gameEventTipBody"></p>
+            <p class="game-event-tip-foot">Wird einmalig beim ersten Vorkommen erklärt (über ❓ Hilfe → Tutorials zurücksetzen jederzeit wiederholbar).</p>
+            <div class="tutorial-footer">
+                <button type="button" id="btnGameEventTipContinue" class="btn-primary">▶ Verstanden &amp; Weiter</button>
             </div>
         </div>
     </div>

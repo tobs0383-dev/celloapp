@@ -198,14 +198,17 @@ export function getFrogOutcomeTier(fliesCaught = 0, fliesEscaped = 0) {
 }
 
 export class FrogLadderGame {
-    constructor(canvas, { midiToNoteName = null, onCatch = null, onEscape = null, onGameOver = null } = {}) {
+    constructor(canvas, { midiToNoteName = null, onCatch = null, onEscape = null, onGameOver = null, onLowSfx = null, onEventTip = null } = {}) {
         this.canvas = canvas;
         this.ctx = canvas ? canvas.getContext('2d') : null;
         this.midiToNoteName = midiToNoteName || ((m) => `M${m}`);
         this.onCatch = onCatch;
         this.onEscape = onEscape;
         this.onGameOver = onGameOver;
+        this.onEventTip = onEventTip;
 
+        this.compactMobile = false;
+        this.isPortrait = false;
         this.width = 1280;
         this.height = 720;
 
@@ -215,6 +218,10 @@ export class FrogLadderGame {
         this.activeScale = CELLO_SCALE_CATALOG[0];
 
         this.running = false;
+        this.paused = false;
+        this.pausedAtMs = 0;
+        this.firstFlyTipDone = false;
+        this.firstEscapeTipDone = false;
         this.rafId = null;
         this.lastFrameMs = 0;
 
@@ -264,9 +271,73 @@ export class FrogLadderGame {
         this.activePointerId = null;
         this.pointerControlUntilMs = 0;
 
-        this.soundFx = new FrogSoundEngine();
+        this.soundFx = new FrogSoundEngine({ onLowSfx });
 
         this.bindPointerControls();
+    }
+
+    setViewportLayout({ compactMobile = false, isPortrait = false } = {}) {
+        this.compactMobile = Boolean(compactMobile);
+        this.isPortrait = Boolean(isPortrait);
+        const targetW = this.compactMobile ? (this.isPortrait ? 720 : 960) : 1280;
+        const targetH = this.compactMobile ? (this.isPortrait ? 920 : 540) : 720;
+        if (this.width !== targetW || this.height !== targetH) {
+            this.width = targetW;
+            this.height = targetH;
+            if (this.canvas) {
+                this.canvas.width = targetW;
+                this.canvas.height = targetH;
+            }
+        }
+        if (this.compactMobile && this.isPortrait) {
+            this.ladderLeftX = 82;
+            this.ladderRightX = 166;
+            this.fretAreaStartX = 212;
+            this.fretAreaEndX = 668;
+        } else if (this.compactMobile) {
+            this.ladderLeftX = 96;
+            this.ladderRightX = 192;
+            this.fretAreaStartX = 248;
+            this.fretAreaEndX = 886;
+        } else {
+            this.ladderLeftX = 120;
+            this.ladderRightX = 248;
+            this.fretAreaStartX = 330;
+            this.fretAreaEndX = 1140;
+        }
+        this.frogY = this.getRungY(this.frogRung);
+        if (this.activeFly) {
+            this.activeFly.targetX = this.fretToX(this.activeFly.fret);
+            this.activeFly.targetY = this.getRungY(this.activeFly.stringIndex);
+        }
+        if (!this.running && this.ctx) {
+            this.render(performance.now());
+        }
+    }
+
+    setPaused(paused) {
+        const next = Boolean(paused);
+        if (next === this.paused) return;
+        const now = performance.now();
+        this.paused = next;
+        if (next) {
+            this.pausedAtMs = now;
+        } else if (this.pausedAtMs > 0) {
+            const delta = Math.max(0, now - this.pausedAtMs);
+            this.pausedAtMs = 0;
+            this.lastFrameMs = now;
+            if (this.roundStartedAtMs > 0) this.roundStartedAtMs += delta;
+            if (this.nextFlyAtMs > 0) this.nextFlyAtMs += delta;
+            if (this.chompUntilMs > 0) this.chompUntilMs += delta;
+            if (this.sadUntilMs > 0) this.sadUntilMs += delta;
+            if (this.bannerUntilMs > 0) this.bannerUntilMs += delta;
+            if (this.lastPitchMs > 0) this.lastPitchMs += delta;
+            if (this.pointerControlUntilMs > 0) this.pointerControlUntilMs += delta;
+            if (this.activeFly) {
+                this.activeFly.spawnedAtMs += delta;
+                this.activeFly.hoverStartedAtMs += delta;
+            }
+        }
     }
 
     getScaleCatalog(inst = this.instrument) {
@@ -312,8 +383,12 @@ export class FrogLadderGame {
 
     getRungY(stringIndex) {
         const count = this.getStrings().length;
-        const topY = count === 6 ? 132 : 158;
-        const bottomY = count === 6 ? 610 : 582;
+        const topY = this.compactMobile
+            ? (this.isPortrait ? (count === 6 ? 162 : 185) : (count === 6 ? 108 : 122))
+            : (count === 6 ? 132 : 158);
+        const bottomY = this.compactMobile
+            ? (this.isPortrait ? (count === 6 ? 760 : 730) : (count === 6 ? 430 : 412))
+            : (count === 6 ? 610 : 582);
         if (count <= 1) return (topY + bottomY) / 2;
         const step = (bottomY - topY) / (count - 1);
         return topY + stringIndex * step;
@@ -391,6 +466,10 @@ export class FrogLadderGame {
         this.liveMidi = null;
         this.liveCents = 0;
         this.lastPitchMs = 0;
+        this.paused = false;
+        this.pausedAtMs = 0;
+        this.firstFlyTipDone = false;
+        this.firstEscapeTipDone = false;
 
         this.frogRung = this.instrument === 'guitar' ? 5 : 1;
         this.targetFrogRung = this.frogRung;
@@ -414,7 +493,9 @@ export class FrogLadderGame {
             if (!this.running) return;
             const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameMs) / 1000));
             this.lastFrameMs = now;
-            this.update(dt, now);
+            if (!this.paused) {
+                this.update(dt, now);
+            }
             this.render(now);
             if (this.running) {
                 this.rafId = requestAnimationFrame(tick);
@@ -425,6 +506,7 @@ export class FrogLadderGame {
 
     stopLoop() {
         this.running = false;
+        this.paused = false;
         if (this.rafId) {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
@@ -487,6 +569,10 @@ export class FrogLadderGame {
             lastRel: 0
         };
         this.soundFx.playFlyBuzz();
+        if (!this.firstFlyTipDone) {
+            this.firstFlyTipDone = true;
+            if (this.onEventTip) this.onEventTip('fl_first_fly', { fly: this.activeFly });
+        }
     }
 
     finishRound() {
@@ -712,10 +798,16 @@ export class FrogLadderGame {
             vx: 190,
             vy: -130,
             quip,
+            tooLong: fly.tooLongFrames > fly.tooShortFrames || (fly.tooLongFrames === fly.tooShortFrames && fly.lastRel > 0),
+            silent: fly.tooLongFrames === 0 && fly.tooShortFrames === 0,
             life: 1.55,
             maxLife: 1.55
         });
 
+        if (!this.firstEscapeTipDone) {
+            this.firstEscapeTipDone = true;
+            if (this.onEventTip) this.onEventTip('fl_first_escape', { fly });
+        }
         if (this.onEscape) this.onEscape({ fly, quip });
     }
 
@@ -734,6 +826,7 @@ export class FrogLadderGame {
         this.drawActiveFly(ctx, now);
         this.drawEscapingFlies(ctx, now);
         this.drawEffects(ctx);
+        this.drawIntegratedFeedbackBar(ctx, W, H, now);
         this.drawComicFrame(ctx, W, H);
         this.drawTopHud(ctx, W, now);
 
@@ -788,6 +881,8 @@ export class FrogLadderGame {
         const { minFret, maxFret } = this.getFretBounds();
 
         // Vertikale Bund-Orientierungslinien im Teich
+        const laneTop = Math.max(76, this.getRungY(0) - 44);
+        const laneBot = Math.min(H - 76, this.getRungY(strings.length - 1) + 40);
         ctx.save();
         for (let f = minFret; f <= maxFret; f++) {
             const fx = this.fretToX(f);
@@ -796,16 +891,18 @@ export class FrogLadderGame {
             ctx.lineWidth = isAnchor ? 3 : 1.5;
             ctx.setLineDash(isAnchor ? [] : [5, 5]);
             ctx.beginPath();
-            ctx.moveTo(fx, 108);
-            ctx.lineTo(fx, H - 82);
+            ctx.moveTo(fx, laneTop);
+            ctx.lineTo(fx, laneBot);
             ctx.stroke();
 
             ctx.setLineDash([]);
-            ctx.fillStyle = isAnchor ? '#fde047' : 'rgba(203, 213, 225, 0.65)';
-            ctx.font = isAnchor ? '800 13px sans-serif' : '700 12px sans-serif';
+            ctx.fillStyle = isAnchor ? '#fde047' : 'rgba(203, 213, 225, 0.72)';
+            ctx.font = this.compactMobile
+                ? (isAnchor ? '800 16px sans-serif' : '700 14px sans-serif')
+                : (isAnchor ? '800 13px sans-serif' : '700 12px sans-serif');
             ctx.textAlign = 'center';
-            const label = f === 0 ? 'Leer (0)' : `Bund ${f}`;
-            ctx.fillText(label, fx, 94);
+            const label = f === 0 ? 'Leer' : (this.compactMobile ? `B${f}` : `Bund ${f}`);
+            ctx.fillText(label, fx, laneTop - 12);
         }
 
         // Saiten-Spuren von jeder Leiter-Sprosse nach rechts
@@ -1058,14 +1155,20 @@ export class FrogLadderGame {
             ctx.stroke();
         }
 
-        // Dezenter "*knurr*"-Hinweis bei 0 gefangenen Fliegen
+        // Dezenter Hunger-Hinweis bei 0 gefangenen Fliegen (auf Handy als Icon statt winziger Schrift)
         if (this.fliesCaught === 0 && !this.tongueVisible) {
-            ctx.font = '800 11px sans-serif';
-            ctx.fillStyle = '#fde68a';
-            ctx.strokeStyle = '#1b1713';
-            ctx.lineWidth = 3;
-            ctx.strokeText('*knurr…*', 2, -bodyRy - 12);
-            ctx.fillText('*knurr…*', 2, -bodyRy - 12);
+            if (this.compactMobile) {
+                ctx.font = '20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🍽️', 0, -bodyRy - 14);
+            } else {
+                ctx.font = '800 11px sans-serif';
+                ctx.fillStyle = '#fde68a';
+                ctx.strokeStyle = '#1b1713';
+                ctx.lineWidth = 3;
+                ctx.strokeText('*knurr…*', 2, -bodyRy - 12);
+                ctx.fillText('*knurr…*', 2, -bodyRy - 12);
+            }
         }
 
         ctx.restore();
@@ -1113,9 +1216,11 @@ export class FrogLadderGame {
             ctx.restore();
         });
 
-        // Fliegenkörper + Stickerrand
+        // Fliegenkörper + Stickerrand (auf Handy vergrößert)
+        const flyOuterR = this.compactMobile ? 23 : 17;
+        const flyInnerR = this.compactMobile ? 19 : 13.5;
         ctx.beginPath();
-        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.arc(0, 0, flyOuterR, 0, Math.PI * 2);
         ctx.fillStyle = '#f5eedc';
         ctx.strokeStyle = '#1b1713';
         ctx.lineWidth = 2.8;
@@ -1123,14 +1228,16 @@ export class FrogLadderGame {
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, flyInnerR, 0, Math.PI * 2);
         ctx.fillStyle = '#1e293b';
         ctx.fill();
 
         // Notenname (und optional Bund-Hilfe auf Gemütlich)
         const label = diffCfg.showFretHint ? `${fly.label}·B${fly.fret}` : fly.label;
         ctx.fillStyle = '#fde047';
-        ctx.font = diffCfg.showFretHint ? '800 10px sans-serif' : '900 12px sans-serif';
+        ctx.font = this.compactMobile
+            ? (diffCfg.showFretHint ? '800 13px sans-serif' : '900 16px sans-serif')
+            : (diffCfg.showFretHint ? '800 10px sans-serif' : '900 12px sans-serif');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, 0, 1);
@@ -1154,7 +1261,27 @@ export class FrogLadderGame {
             ctx.fill();
             ctx.stroke();
 
-            // Freche Sprechblase
+            if (this.compactMobile) {
+                // Auf Handy: großer Icon-/Kurz-Indikator statt kleiner Sprechblase
+                const iconTag = ef.silent ? '💨 WEG!' : (ef.tooLong ? '⚡ ZU HOCH!' : '🐢 ZU KURZ!');
+                ctx.font = '800 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+                const tw = ctx.measureText(iconTag).width;
+                const bw = Math.max(96, tw + 22);
+                ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 2.2;
+                roundRectPath(ctx, -bw / 2, -48, bw, 32, 14);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#fef2f2';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(iconTag, 0, -32);
+                ctx.restore();
+                continue;
+            }
+
+            // Freche Sprechblase (Desktop)
             ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
             const tw = ctx.measureText(ef.quip).width;
             const bw = Math.max(120, tw + 24);
@@ -1212,6 +1339,57 @@ export class FrogLadderGame {
         ctx.restore();
     }
 
+    drawIntegratedFeedbackBar(ctx, W, H, now) {
+        if (!this.running || !this.activeFly) return;
+        const fly = this.activeFly;
+        const isLive = ((now - this.lastPitchMs) < 260 && this.liveFloatMidi !== null) || this.pointerDown || now < this.pointerControlUntilMs;
+        const diffCfg = FROG_DIFFICULTIES[this.difficultyId] || FROG_DIFFICULTIES.normal;
+
+        let dirMsg = `🎤 ${fly.stringName}-Saite · ${fly.fret === 0 ? 'Leer' : 'Bund ' + fly.fret}`;
+        let accent = '#fde047';
+        let bg = 'rgba(12, 24, 22, 0.90)';
+        if (isLive) {
+            const diffSemis = this.liveFloatMidi - fly.midi;
+            const diffCents = Math.round(diffSemis * 100);
+            const playedName = this.midiToNoteName(Math.round(this.liveFloatMidi));
+            if (Math.abs(diffCents) <= diffCfg.toleranceCents) {
+                dirMsg = `✓ SCHNAPP! ${playedName} halten`;
+                accent = '#4ade80';
+                bg = 'rgba(6, 78, 59, 0.94)';
+            } else if (diffCents > 0) {
+                dirMsg = `📏 Zunge ZU LANG (+${diffCents}c) → ▼ TIEFER`;
+                accent = '#f97316';
+                bg = 'rgba(67, 20, 7, 0.92)';
+            } else {
+                dirMsg = `📏 Zunge ZU KURZ (${diffCents}c) → ▲ HÖHER`;
+                accent = '#fbbf24';
+                bg = 'rgba(69, 26, 3, 0.92)';
+            }
+        }
+
+        const pillH = this.compactMobile ? 44 : 36;
+        const pillW = this.compactMobile ? Math.min(W - 180, 490) : Math.min(W - 260, 580);
+        const pillX = this.compactMobile ? W - pillW - 14 : (W - pillW) / 2;
+        const pillY = H - pillH - 12;
+
+        ctx.save();
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.2;
+        roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = this.compactMobile
+            ? '800 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+            : '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🪰 ${fly.label} · ${dirMsg}`, pillX + pillW / 2, pillY + pillH / 2);
+        ctx.restore();
+    }
+
     drawTopHud(ctx, W, now) {
         const secTotal = Math.ceil(this.remainingMs / 1000);
         const mins = Math.floor(secTotal / 60);
@@ -1222,9 +1400,29 @@ export class FrogLadderGame {
             : '';
         const totalSeen = this.fliesCaught + this.fliesEscaped;
         const quoteStr = totalSeen > 0 ? ` (${Math.round((this.fliesCaught / totalSeen) * 100)}%)` : '';
-        const hudText = `🐸 Frosch-Leiter · ⏱ ${mins}:${secs} · ${instStr} · ${this.activeScale?.label || ''}${centStr} · Gefangen: ${this.fliesCaught}/${totalSeen}${quoteStr} · Score: ${this.score}`;
 
         ctx.save();
+        if (this.compactMobile) {
+            const hudText = `🐸 ${mins}:${secs} · Ziel: ${this.activeFly?.label || '–'}${centStr} · 🪰 ${this.fliesCaught}/${totalSeen} · ★ ${this.score}`;
+            ctx.font = '800 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const pw = Math.min(W - 24, ctx.measureText(hudText).width + 36);
+            const px = (W - pw) / 2;
+            const py = 14;
+            ctx.fillStyle = secTotal <= 10 ? 'rgba(127, 29, 29, 0.90)' : 'rgba(12, 24, 22, 0.88)';
+            ctx.strokeStyle = secTotal <= 10 ? '#fca5a5' : 'rgba(250, 204, 21, 0.65)';
+            ctx.lineWidth = 2;
+            roundRectPath(ctx, px, py, pw, 44, 22);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(hudText, W / 2, py + 22);
+            ctx.restore();
+            return;
+        }
+
+        const hudText = `🐸 Frosch-Leiter · ⏱ ${mins}:${secs} · ${instStr} · ${this.activeScale?.label || ''}${centStr} · Gefangen: ${this.fliesCaught}/${totalSeen}${quoteStr} · Score: ${this.score}`;
         ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const tw = ctx.measureText(hudText).width;
         const pw = Math.min(W - 44, tw + 40);

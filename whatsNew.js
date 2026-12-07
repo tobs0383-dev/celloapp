@@ -4,48 +4,48 @@
  * 1. `WHATS_NEW_RELEASE_ID` auf eine neue eindeutige Kennung hochzählen (z. B. "2026-12-10-v1.34.0").
  * 2. Einträge in `WHATS_NEW_HIGHLIGHTS` aktualisieren (max. 3–4 prägnante Karten).
  */
-export const WHATS_NEW_RELEASE_ID = '2026-12-06-v1.40.1';
+export const WHATS_NEW_RELEASE_ID = '2026-12-07-v1.43.0';
 export const WHATS_NEW_STORAGE_KEY = 'celloCoachSeenWhatsNewId';
 
-export const WHATS_NEW_INTRO = 'Die neuesten Highlights, Spiele, Stimm-Hilfen & wichtigen Bugfixes auf einen Blick:';
+export const WHATS_NEW_INTRO = 'Großes Spiele-, Handy- & Audio-Update (v1.43.0) auf einen Blick:';
 
 export const WHATS_NEW_HIGHLIGHTS = [
     {
-        id: 'froschleiter',
-        badge: 'NEUES SPIEL',
-        icon: '🐸',
-        title: 'Frosch-Leiter (Fingerbrett-Training)',
-        description: 'Füttere den Comic-Frosch auf 4 Cello- oder 6 Gitarren-Sprossen: Elastische Zunge je nach Tonhöhe, Zunehmen/Abnehmen pro Fliege, Cartoon-Sounds (bsss, yum, Lachen, Rülpser) & Auswertung nach Fang-Quote.',
+        id: 'mobile-games',
+        badge: 'HANDY-OPTIMIERT',
+        icon: '📱',
+        title: 'Alle 3 Spiele perfekt für kleine Bildschirme',
+        description: 'Hoch- & Querformat-Layouts, große Lesbarkeit, gut sichtbare Live-Feedback-Leiste unten (Zielton vs. Gespielt + Richtung) und klare Icon-Effekte statt kleiner Sprechblasen.',
         actionType: 'mode',
         actionTarget: 'froschleiter',
-        actionLabel: '▶ Frosch-Leiter spielen'
+        actionLabel: '🐸 Frosch-Leiter testen'
     },
     {
-        id: 'games-upgrade',
-        badge: 'SPIELE-UPGRADE',
+        id: 'notenflug-genre-music',
+        badge: 'NEUE MUSIK & KATEGORIE',
         icon: '🚀',
-        title: 'Noten-Flug & Akkord-Ninja verbessert',
-        description: 'Noten-Flug: Bei Kollision prallt die Note mit Korrektur-Pfeilen ab und bleibt am Tor unverwundbar (ab dem 3. Fehlversuch erscheint unten das Griffbrett). Akkord-Ninja: Getroffene Noten schenken Bonus-Zeit für den Akkord.',
+        title: 'Noten-Flug: Genre-Musik & eigene Top-Kategorie',
+        description: 'Jedes der 6 Grafik-Sets (Klassik, Rock, Punk, Synthwave, Rave, Goth) hat jetzt eigene Synthesizer & Rhythmen. Neue Top-Kategorie „🚀 Noten-Flug (Mit Thema-Musik)“ direkt am Anfang des Lademenüs – plus sanftes Absinken bei Stille!',
         actionType: 'mode',
         actionTarget: 'notenflug',
-        actionLabel: '▶ Noten-Flug öffnen'
+        actionLabel: '🚀 Noten-Flug öffnen'
     },
     {
-        id: 'tuning-ecosystem',
-        badge: 'STIMMEN & KALIBRIERUNG',
-        icon: '🎚',
-        title: 'Saiten-Kalibrierung, Cello-Tipps & Nachstimm-Hinweis',
-        description: 'Automatische Profil-Kalibrierung beim Stimmen der leeren Saiten, Erststart-Tutorial „Stimmen ist wichtig“, bebilderte „Tipps zum Cello stimmen“ (Feinstimmer, Wirbel, Steg) sowie Nachstimm-Hinweis bei verstimmten Leersaiten.',
-        actionType: 'celloTips',
-        actionTarget: null,
-        actionLabel: '📖 Tipps zum Cello stimmen'
+        id: 'audio-isolation',
+        badge: 'CLEVERE AUDIO-ISOLATION',
+        icon: '🎧',
+        title: 'Spiel-Musik & Sounds ohne Tonerkennungs-Störung',
+        description: 'Bestätigungstöne (≥ 2093 Hz) liegen über dem Saiten-Tiefpass, Cartoon-SFX pausieren kurz die Erkennung und Noten-Flug nutzt einen Live-Notch-Filter auf dem Zielton.',
+        actionType: 'mode',
+        actionTarget: 'akkordninja',
+        actionLabel: '⚔️ Akkord-Ninja spielen'
     },
     {
-        id: 'major-bugfixes',
-        badge: 'MAJOR BUGFIXES & SPEED',
-        icon: '⚡',
-        title: 'Tonerkennung, Auto-Gain & Performance repariert',
-        description: 'Halbton-Übergänge (E→F, H→C) ohne -70-Cent-Nachhallfehler · WAV-Ringpuffer für Referenz-Aufnahmen gefixt · Auto-Gain wartet auf echte Töne (Klatsch-Steuerung entfernt) · weniger CPU-Last beim Moduswechsel.',
+        id: 'pause-tutorials-and-help',
+        badge: 'SMARTE HILFE',
+        icon: '⏸️',
+        title: 'Kurze Tutorials + Pause-Erklärung im Spiel',
+        description: 'Start-Popups aufs Wesentliche gekürzt: Wichtige Mechaniken (Abprall, Griffbrett-Hilfe, Zunge, Bonus-Zeit) pausieren einmalig beim ersten Vorkommen kurz das Spiel.',
         actionType: 'changelog',
         actionTarget: null,
         actionLabel: '📋 Details im Changelog'

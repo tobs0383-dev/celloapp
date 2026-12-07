@@ -56,6 +56,17 @@ export class CelloAudioEngine {
         this.detectIntervalMs = 32; // ~30 Hz verhindert Hauptthread-Überlastung auf 60/120-Hz-Displays
         this.isProcessingPaused = false;
         this.detectRafId = null;
+        this.pitchSuppressUntilMs = 0;
+    }
+
+    suppressPitchForMs(ms = 380) {
+        const dur = Math.max(0, Number(ms) || 0);
+        if (!dur) return;
+        const targetUntil = performance.now() + dur;
+        if (targetUntil > this.pitchSuppressUntilMs) {
+            this.pitchSuppressUntilMs = targetUntil;
+        }
+        this.pitchHistory = new Array();
     }
 
     setReferenceFrequency(freq) {
@@ -790,18 +801,20 @@ export class CelloAudioEngine {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
 
+            // Hohe Kristall-Bestätigung (C7 -> E7, >= 2093 Hz), klar hörbar
+            // aber oberhalb des Instrumenten-Tiefpasses & YIN-Suchfensters
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(880, ctx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.06);
+            osc.frequency.setValueAtTime(2093.0, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(2637.0, ctx.currentTime + 0.055);
 
-            gain.gain.setValueAtTime(0.12, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+            gain.gain.setValueAtTime(0.075, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
 
             osc.connect(gain);
             gain.connect(ctx.destination);
 
             osc.start(ctx.currentTime);
-            osc.stop(ctx.currentTime + 0.17);
+            osc.stop(ctx.currentTime + 0.15);
         } catch (e) {
             console.warn('Audio-Feedback konnte nicht abgespielt werden:', e);
         }
@@ -815,6 +828,17 @@ export class CelloAudioEngine {
             return;
         }
         this.lastDetectRunMs = now;
+
+        if (now < this.pitchSuppressUntilMs) {
+            this.pitchHistory = new Array();
+            this.displayCentBuffer = new Array();
+            this.lastDetectedFreq = 0;
+            this.onPitchDetected(null);
+            if (this.isRunning && !this.isProcessingPaused) {
+                this.scheduleDetectLoop(false);
+            }
+            return;
+        }
 
         try {
             if (!this.analyser || !this.audioCtx) return;

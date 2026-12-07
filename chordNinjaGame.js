@@ -84,7 +84,7 @@ const SPEED_PRESETS = {
 };
 
 export class ChordNinjaGame {
-    constructor(canvas, { fretUI = null, midiHandler = null, onNoteSlice = null, onChordComplete = null, onMiss = null, onGameOver = null } = {}) {
+    constructor(canvas, { fretUI = null, midiHandler = null, onNoteSlice = null, onChordComplete = null, onMiss = null, onGameOver = null, onEventTip = null } = {}) {
         this.canvas = canvas;
         this.ctx = canvas ? canvas.getContext('2d') : null;
         this.fretUI = fretUI;
@@ -93,7 +93,10 @@ export class ChordNinjaGame {
         this.onChordComplete = onChordComplete;
         this.onMiss = onMiss;
         this.onGameOver = onGameOver;
+        this.onEventTip = onEventTip;
 
+        this.compactMobile = false;
+        this.isPortrait = false;
         this.width = 1280;
         this.height = 720;
         this.theme = getNoteFlightTheme('classic');
@@ -112,6 +115,9 @@ export class ChordNinjaGame {
         this.speedId = 'normal';
         this.orderMode = 'frei'; // 'frei' | 'aufsteigend'
         this.running = false;
+        this.paused = false;
+        this.pausedAtMs = 0;
+        this.firstChordTipDone = false;
         this.rafId = null;
         this.lastFrameMs = 0;
 
@@ -169,6 +175,66 @@ export class ChordNinjaGame {
         if (orderMode === 'frei' || orderMode === 'aufsteigend') this.orderMode = orderMode;
         if (!this.running) {
             this.render(performance.now());
+        }
+    }
+
+    setViewportLayout({ compactMobile = false, isPortrait = false } = {}) {
+        this.compactMobile = Boolean(compactMobile);
+        this.isPortrait = Boolean(isPortrait);
+        const targetW = this.compactMobile ? (this.isPortrait ? 720 : 960) : 1280;
+        const targetH = this.compactMobile ? (this.isPortrait ? 920 : 540) : 720;
+        if (this.width !== targetW || this.height !== targetH) {
+            this.width = targetW;
+            this.height = targetH;
+            if (this.canvas) {
+                this.canvas.width = targetW;
+                this.canvas.height = targetH;
+            }
+        }
+        if (this.compactMobile && this.isPortrait) {
+            this.staffTopY = 122;
+            this.staffLineGap = 31;
+            this.staffLeftX = 38;
+            this.staffRightX = 682;
+            this.boardBox = { x: 24, y: 468, w: 672, h: 374 };
+        } else if (this.compactMobile) {
+            this.staffTopY = 90;
+            this.staffLineGap = 21;
+            this.staffLeftX = 54;
+            this.staffRightX = 906;
+            this.boardBox = { x: 42, y: 316, w: 876, h: 174 };
+        } else {
+            this.staffTopY = 126;
+            this.staffLineGap = 28;
+            this.staffLeftX = 108;
+            this.staffRightX = 1172;
+            this.boardBox = { x: 88, y: 428, w: 1104, h: 254 };
+        }
+        if (!this.running && this.ctx) {
+            this.render(performance.now());
+        }
+    }
+
+    setPaused(paused) {
+        const next = Boolean(paused);
+        if (next === this.paused) return;
+        const now = performance.now();
+        this.paused = next;
+        if (next) {
+            this.pausedAtMs = now;
+        } else if (this.pausedAtMs > 0) {
+            const delta = Math.max(0, now - this.pausedAtMs);
+            this.pausedAtMs = 0;
+            this.lastFrameMs = now;
+            if (this.bannerUntilMs > 0) this.bannerUntilMs += delta;
+            if (this.missFlashUntilMs > 0) this.missFlashUntilMs += delta;
+            if (this.nextWaveAtMs > 0) this.nextWaveAtMs += delta;
+            if (this.livePitch?.updatedAt > 0) this.livePitch.updatedAt += delta;
+            for (const note of this.flyingNotes) {
+                if (note.tossedAtMs > 0) note.tossedAtMs += delta;
+                if (note.hoverStartMs > 0) note.hoverStartMs += delta;
+                if (note.bonusFlashUntilMs > 0) note.bonusFlashUntilMs += delta;
+            }
         }
     }
 
@@ -301,6 +367,9 @@ export class ChordNinjaGame {
         this.livePitch = { midi: null, floatMidi: null, cents: 0, updatedAt: 0 };
         this.pitchHoldTargetId = null;
         this.pitchHoldFrames = 0;
+        this.paused = false;
+        this.pausedAtMs = 0;
+        this.firstChordTipDone = false;
 
         this.spawnNextWave(performance.now());
         this.startLoop();
@@ -368,7 +437,9 @@ export class ChordNinjaGame {
             if (!this.running) return;
             const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameMs) / 1000));
             this.lastFrameMs = now;
-            this.update(dt, now);
+            if (!this.paused) {
+                this.update(dt, now);
+            }
             this.render(now);
             if (this.running) {
                 this.rafId = requestAnimationFrame(tick);
@@ -379,6 +450,7 @@ export class ChordNinjaGame {
 
     stopLoop() {
         this.running = false;
+        this.paused = false;
         if (this.rafId) {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
@@ -549,6 +621,9 @@ export class ChordNinjaGame {
             if (this.onChordComplete) {
                 this.onChordComplete({ chord: this.activeChord, score: this.score, combo: this.combo, healed });
             }
+            if (this.onEventTip) {
+                this.onEventTip('cn_chord_cleared', { chord: this.activeChord });
+            }
         }
     }
 
@@ -600,6 +675,12 @@ export class ChordNinjaGame {
                     note.hoverStartMs = now;
                     note.x = note.targetX;
                     note.y = note.targetY;
+                    if (!this.firstChordTipDone) {
+                        this.firstChordTipDone = true;
+                        if (this.onEventTip) {
+                            this.onEventTip('cn_first_chord', { chord: this.activeChord });
+                        }
+                    }
                 }
             } else if (note.phase === 'hover') {
                 const hoverElapsed = now - note.hoverStartMs;
@@ -723,6 +804,7 @@ export class ChordNinjaGame {
         // 4. Cutout-Pergamentrahmen, kompakte HUD-Pille & Wellen-Banner
         drawThemeFrame(ctx, this.theme, W, H);
         this.drawTopHud(ctx, W, now);
+        this.drawIntegratedFeedbackStrip(ctx, W, H, now);
         if (now < this.bannerUntilMs && this.bannerText) {
             this.drawBanner(ctx, W);
         }
@@ -780,7 +862,10 @@ export class ChordNinjaGame {
     drawCenterChordTitle(ctx, W, now) {
         if (!this.activeChord) return;
         const cx = W / 2;
-        const cy = 352;
+        const staffEnd = this.staffTopY + 4 * this.staffLineGap;
+        const cy = this.compactMobile
+            ? Math.round((staffEnd + this.boardBox.y) * 0.5)
+            : 352;
         const allSliced = this.flyingNotes.length > 0 && this.flyingNotes.every(n => n.phase === 'sliced');
         const pulseScale = allSliced ? 1 + Math.sin(now * 0.02) * 0.04 : 1;
 
@@ -788,7 +873,8 @@ export class ChordNinjaGame {
         ctx.translate(cx, cy);
         ctx.scale(pulseScale, pulseScale);
 
-        ctx.font = '900 54px Georgia, "Times New Roman", serif';
+        const titleSize = this.compactMobile ? (this.isPortrait ? 52 : 40) : 54;
+        ctx.font = `900 ${titleSize}px Georgia, "Times New Roman", serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
@@ -1272,6 +1358,56 @@ export class ChordNinjaGame {
         ctx.restore();
     }
 
+    drawIntegratedFeedbackStrip(ctx, W, H, now) {
+        if (!this.running) return;
+        const liveValid = this.livePitch.midi !== null && now - this.livePitch.updatedAt < 450;
+        const eligible = this.getEligibleNotes();
+        const remainingStr = eligible.length > 0
+            ? eligible.map(n => n.label).join(' · ')
+            : '✓ Alle getroffen!';
+        let micTxt = '🎤 Spiele einen offenen Akkordton';
+        let accent = '#fbbf24';
+        let bg = 'rgba(15, 23, 42, 0.90)';
+        if (liveValid) {
+            const matchNote = eligible.find(n => Math.abs((this.livePitch.floatMidi ?? this.livePitch.midi) - n.midi) * 100 <= 45);
+            const playedLabel = `${this.getMidiName(this.livePitch.midi)} (${this.livePitch.cents >= 0 ? '+' : ''}${this.livePitch.cents}c)`;
+            if (matchNote) {
+                micTxt = `🎤 ${playedLabel} · ✓ TREFFER ${matchNote.label}!`;
+                accent = '#34d399';
+                bg = 'rgba(6, 78, 59, 0.92)';
+            } else {
+                const nearest = eligible.reduce((best, n) => (!best || Math.abs(n.midi - this.livePitch.midi) < Math.abs(best.midi - this.livePitch.midi) ? n : best), null);
+                const dirHint = nearest
+                    ? (this.livePitch.floatMidi < nearest.midi ? `▲ höher zu ${nearest.label}` : `▼ tiefer zu ${nearest.label}`)
+                    : '';
+                micTxt = `🎤 ${playedLabel}${dirHint ? ' · ' + dirHint : ''}`;
+                accent = '#f59e0b';
+            }
+        }
+
+        const pillH = this.compactMobile ? 42 : 34;
+        const pillW = this.compactMobile ? Math.min(W - 180, 500) : Math.min(W - 280, 620);
+        const pillX = this.compactMobile ? W - pillW - 14 : (W - pillW) / 2;
+        const pillY = H - pillH - 10;
+
+        ctx.save();
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = this.compactMobile
+            ? '800 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+            : '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🎯 Offen: ${remainingStr}  |  ${micTxt}`, pillX + pillW / 2, pillY + pillH / 2);
+        ctx.restore();
+    }
+
     drawTopHud(ctx, W, now) {
         const chordLabel = this.activeChord
             ? `${this.activeChord.name} (${this.activeChord.midis.map(m => this.getMidiName(m)).join('–')})`
@@ -1281,9 +1417,29 @@ export class ChordNinjaGame {
         const centStr = (this.livePitch.midi !== null && now - this.livePitch.updatedAt < 450)
             ? ` · ${this.getMidiName(this.livePitch.midi)} (${this.livePitch.cents >= 0 ? '+' : ''}${this.livePitch.cents}c)`
             : '';
-        const hudText = `⚔️ Akkord-Ninja · Welle ${this.waveNumber} · ${chordLabel}${centStr} · Combo x${this.combo} · ${heartsStr} · Score: ${this.score}`;
 
         ctx.save();
+        if (this.compactMobile) {
+            const hudText = `⚔️ W.${this.waveNumber} · ${this.activeChord?.name || '–'} · x${this.combo} · ${heartsStr} · ★ ${this.score}`;
+            ctx.font = '800 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const pillW = Math.min(W - 24, ctx.measureText(hudText).width + 36);
+            const pillX = (W - pillW) / 2;
+            const pillY = 14;
+            ctx.fillStyle = 'rgba(13, 18, 28, 0.88)';
+            ctx.strokeStyle = 'rgba(218, 178, 92, 0.65)';
+            ctx.lineWidth = 2;
+            roundRectPath(ctx, pillX, pillY, pillW, 44, 22);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#f0f2f5';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(hudText, W / 2, pillY + 22);
+            ctx.restore();
+            return;
+        }
+
+        const hudText = `⚔️ Akkord-Ninja · Welle ${this.waveNumber} · ${chordLabel}${centStr} · Combo x${this.combo} · ${heartsStr} · Score: ${this.score}`;
         ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const textW = ctx.measureText(hudText).width;
         const pillW = Math.min(W - 48, textW + 42);

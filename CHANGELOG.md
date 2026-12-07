@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.43.0] – 2026-12-07
+### Neu & Verbessert
+- **Handy-optimierte Spiele (`noteFlightGame.js`, `chordNinjaGame.js`, `frogLadderGame.js`, `style.css`, `app.js`):**
+  - Eigene Hochformat- (`720×920`) und kompakte Querformat-Layouts (`960×540`) für kleine Bildschirme (`deviceMode === 'mobile'` oder `≤ 760 px`), größere Spielobjekte, vergrößerte HUD-Pille und durchgängig sichtbare Live-Feedback-Leiste unten (Zielton vs. gespielter Ton inkl. Richtungs-Hinweis).
+  - Kleine Text-Sprechblasen (Noten-Flug Publikum & Frosch-Leiter Fliegen/Hunger-Text) werden auf schmalen Bildschirmen durch klare Comic-Icon-Badges ersetzt.
+- **Noten-Flug Genre-Hintergrundmusik & neue Top-Kategorie (`noteFlightAudio.js`, `midiOut.js`, `midi/notenflug/*`, `midi/manifest.json`, `uicontroller.js`):**
+  - Jedes der 6 Grafik-Sets (`classic`, `rock`, `punk`, `synthwave`, `rave`, `goth`) erhält passende Instrumente & Rhythmus-Patterns (inkl. neuer MIDI-Synth-Stimmen wie `harpsichord`, `rock_bass` und `synth_lead`).
+  - Neue eigene Kategorie **`🚀 Noten-Flug (Mit Thema-Musik)`** ganz oben im Noten-Flug-Lademenü (`#selectNoteFlightExercise`).
+  - Bei Stille sinkt die geflügelte Note kontrolliert langsam ab (`-2,35` Halbtöne/s nach `340 ms`).
+- **Frequenz-sicheres Audio-Feedback (`audioEngine.js`, `frogLadderAudio.js`, `noteFlightAudio.js`):**
+  - Bestätigungs-Piep & Frosch-Fang-Sounds (`≥ 2093 Hz`) liegen oberhalb des Instrumenten-Tiefpasses (`1350 Hz` Cello / `2200 Hz` Gitarre), tiefe Cartoon-SFX blenden die Tonerkennung kurz aus (`suppressPitchForMs`) und die Noten-Flug-Begleitmusik nutzt einen dynamischen Dual-Notch-Filter auf der aktiven Zieltonhöhe (plus Kollisions-Vermeidung & Sub-55-Hz-Kick).
+- **Gekürzte Tutorials + Pause-Erklärung beim ersten Ereignis (`tutorials.js`, `index.html`, `uicontroller.js`, `app.js`):**
+  - Spiel-Startpopups und Hilfetexte auf das Wesentliche gekürzt; Mechanik-Details erscheinen einmalig beim ersten Auftreten direkt im Spiel als kurze Pause-Karte (`#gameEventTipModal`) und lassen sich über **Tutorials zurücksetzen** erneut aktivieren.
+
 ## [1.42.1] – 2026-12-07
 ### Neu
 - **Menüpunkt „ℹ️ Über diese App…“ (`❓ Hilfe → ℹ️ Über diese App…` · `index.html`, `uicontroller.js`, `app.js`):**

@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen am **Cello Intonation Coach** werden in dieser Datei dokumentiert.
 
+## [1.41.0] – 2026-12-07
+### Neu
+- **Freier Audio-Upload (`❓ Hilfe → 🎙 Freier Audio-Upload…` · `index.html`, `uicontroller.js`, `app.js`):**
+  - Passwortgeschützter Upload für beliebige freie Aufnahmen ohne Übungs- oder Tonleiter-Vorgabe (teilt sich das Freischalt-Passwort mit Tester-Feedback & Referenz-Aufnahme).
+  - Ermöglicht direktes freies Aufnehmen (bis `45 s`), Übernehmen des letzten `35 s`-Puffers oder Auswählen einer bestehenden `.wav`-Datei – inklusive optionaler Notiz und direkter Audio-Vorschau.
+
 ## [1.40.1] – 2026-12-06
 ### Aktualisiert
 - **„✨ Neu in der App“-Übersicht (`whatsNew.js`, `app.js`, `style.css`):** Highlights auf den aktuellen Stand gebracht – mit direktem Einstieg zu **🐸 Frosch-Leiter**, den Upgrades für **🚀 Noten-Flug & ⚔️ Akkord-Ninja**, **Saiten-Kalibrierung & Tipps zum Cello stimmen** sowie den wichtigsten **Bugfixes & Performance-Verbesserungen**.

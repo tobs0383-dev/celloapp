@@ -802,6 +802,43 @@ export class UIController {
             this.closeAllWinMenus();
             this.cb.onOpenCalibrationModal?.();
         });
+        bindClick('btnMenuOpenFreeUpload', () => {
+            this.closeAllWinMenus();
+            this.cb.onOpenFreeUploadModal?.();
+        });
+
+        const freeUploadModal = document.getElementById('freeUploadModal');
+        const btnCloseFreeUpload = document.getElementById('btnCloseFreeUpload');
+        if (btnCloseFreeUpload) btnCloseFreeUpload.addEventListener('click', () => this.cb.onCloseFreeUploadModal?.());
+        if (freeUploadModal) {
+            freeUploadModal.addEventListener('click', (e) => {
+                if (e.target === freeUploadModal) this.cb.onCloseFreeUploadModal?.();
+            });
+        }
+        const btnUnlockFreeUpload = document.getElementById('btnUnlockFreeUpload');
+        const inputFreeUploadPw = document.getElementById('inputFreeUploadPassword');
+        if (btnUnlockFreeUpload && inputFreeUploadPw) {
+            btnUnlockFreeUpload.addEventListener('click', () => this.cb.onUnlockFreeUpload?.(inputFreeUploadPw.value));
+            inputFreeUploadPw.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') this.cb.onUnlockFreeUpload?.(inputFreeUploadPw.value);
+            });
+        }
+        bindClick('btnFreeUploadRecord', () => this.cb.onToggleFreeUploadRecord?.());
+        bindClick('btnFreeUploadBuffer', () => this.cb.onUseBufferedAudioInFreeUpload?.());
+        bindClick('btnFreeUploadClear', () => this.cb.onClearFreeUploadAudio?.());
+        const inputFreeUploadFile = document.getElementById('inputFreeUploadFile');
+        if (inputFreeUploadFile) {
+            inputFreeUploadFile.addEventListener('change', (e) => {
+                const f = e.target.files && e.target.files[0];
+                if (f) this.cb.onSelectFreeUploadFile?.(f);
+                e.target.value = '';
+            });
+        }
+        bindClick('btnSubmitFreeUpload', () => {
+            const sender = document.getElementById('inputFreeUploadSender')?.value || '';
+            const note = document.getElementById('inputFreeUploadNote')?.value || '';
+            this.cb.onSubmitFreeUpload?.({ sender, note });
+        });
         bindClick('btnStartCalibRun', () => {
             const sel = document.getElementById('selectCalibInstrument');
             const instrumentId = sel?.value || 'cello_acoustic';
@@ -1445,6 +1482,69 @@ export class UIController {
     setFeedbackBufferAvailable(hasAudio) {
         const btn = document.getElementById('btnFeedbackUseBuffer');
         if (btn) btn.classList.toggle('hidden', !hasAudio);
+        const freeBtn = document.getElementById('btnFreeUploadBuffer');
+        if (freeBtn) freeBtn.classList.toggle('hidden', !hasAudio);
+    }
+
+    openFreeUploadModal({ unlocked = false, defaultSender = '' } = {}) {
+        const lockView = document.getElementById('freeUploadLockView');
+        const mainView = document.getElementById('freeUploadMainView');
+        if (lockView) lockView.classList.toggle('hidden', unlocked);
+        if (mainView) mainView.classList.toggle('hidden', !unlocked);
+        if (unlocked && defaultSender) {
+            const senderEl = document.getElementById('inputFreeUploadSender');
+            if (senderEl && !senderEl.value) senderEl.value = defaultSender;
+        }
+        this.setModalOpen('freeUploadModal', true);
+    }
+
+    setFreeUploadLockStatus(text = '', isBusy = false) {
+        const el = document.getElementById('freeUploadLockStatus');
+        const btn = document.getElementById('btnUnlockFreeUpload');
+        if (el) el.textContent = text;
+        if (btn) btn.disabled = isBusy;
+    }
+
+    setFreeUploadAudioState(isRecording, statusText = null, wavUrl = null) {
+        const btn = document.getElementById('btnFreeUploadRecord');
+        const statusEl = document.getElementById('freeUploadAudioStatus');
+        const player = document.getElementById('freeUploadAudioPlayer');
+        const btnClear = document.getElementById('btnFreeUploadClear');
+        const btnSubmit = document.getElementById('btnSubmitFreeUpload');
+
+        if (btn) {
+            btn.textContent = isRecording ? '⏹ Aufnahme stoppen' : '⏺ Frei aufnehmen (max. 45s)';
+            btn.classList.toggle('recording', isRecording);
+        }
+        if (statusEl && statusText !== null) statusEl.textContent = statusText;
+        if (player) {
+            if (wavUrl) {
+                player.src = wavUrl;
+                player.classList.remove('hidden');
+            } else {
+                player.pause();
+                player.removeAttribute('src');
+                player.load();
+                player.classList.add('hidden');
+            }
+        }
+        if (btnClear) btnClear.classList.toggle('hidden', !wavUrl);
+        if (btnSubmit) btnSubmit.disabled = !wavUrl || isRecording;
+    }
+
+    setFreeUploadAudioStatus(text) {
+        const el = document.getElementById('freeUploadAudioStatus');
+        if (el && text) el.textContent = text;
+    }
+
+    setFreeUploadSubmitBusy(isBusy, statusText = null, hasAudio = true) {
+        const btn = document.getElementById('btnSubmitFreeUpload');
+        const statusEl = document.getElementById('freeUploadSubmitStatus');
+        if (btn) {
+            btn.disabled = isBusy || !hasAudio;
+            btn.textContent = isBusy ? '⏳ Sende Aufnahme...' : '📤 Freie Aufnahme senden';
+        }
+        if (statusEl && statusText !== null) statusEl.textContent = statusText;
     }
 
     setAudioRecordState(isRecording, statusText = null, wavUrl = null) {

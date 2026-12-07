@@ -95,6 +95,7 @@ class CelloApp {
         this.countInDelayTimer = null;
         this.audioRecorder = new RawAudioRecorder((status) => this.ui.setAudioRecordStatus(status));
         this.feedbackRecorder = new RawAudioRecorder((status) => this.ui.setFeedbackAudioStatus(status));
+        this.freeUploadRecorder = new RawAudioRecorder((status) => this.ui.setFreeUploadAudioStatus(status));
         this.recordAudioRecorder = new RawAudioRecorder();
         this.rollingAudio = new RollingAudioBuffer(45, (hasAudio) => {
             this.ui.setBufferedAudioState(hasAudio, this.playbackMode === 'buffer');
@@ -108,6 +109,9 @@ class CelloApp {
         this.recordAudioBlob = null;
         this.feedbackAudioBlob = null;
         this.feedbackAudioUrl = null;
+        this.freeUploadBlob = null;
+        this.freeUploadUrl = null;
+        this.freeUploadMeta = null;
         this.feedbackService = new FeedbackService();
         this.versionChecker = new VersionChecker({
             currentVersion: APP_VERSION,
@@ -188,6 +192,7 @@ class CelloApp {
                 if (this.audioEngine.isRunning) {
                     if (this.audioRecorder.isRecording) this.stopAudioRecording();
                     if (this.feedbackRecorder.isRecording) this.stopFeedbackRecording();
+                    if (this.freeUploadRecorder.isRecording) this.stopFreeUploadRecording();
                     if (this.recordAudioRecorder.isRecording) this.stopSessionAudioRecording();
                     this.rollingAudio.detach();
                     await this.audioEngine.start(devId);
@@ -264,6 +269,14 @@ class CelloApp {
             onDiscardCalibrationSample: () => this.discardCalibrationSample(),
             onRetryCalibrationRun: () => this.retryCalibrationRun(),
             onSubmitCalibrationSample: () => this.submitCalibrationSample(),
+            onOpenFreeUploadModal: () => this.openFreeUploadModal(),
+            onCloseFreeUploadModal: () => this.closeFreeUploadModal(),
+            onUnlockFreeUpload: (pw) => this.unlockFreeUpload(pw),
+            onToggleFreeUploadRecord: () => this.toggleFreeUploadRecording(),
+            onUseBufferedAudioInFreeUpload: () => this.useBufferedAudioInFreeUpload(),
+            onClearFreeUploadAudio: () => this.clearFreeUploadAudio(),
+            onSelectFreeUploadFile: (file) => this.handleFreeUploadFile(file),
+            onSubmitFreeUpload: (data) => this.submitFreeUpload(data),
             onChangeRefFreq: (freq) => {
                 this.audioEngine.setReferenceFrequency(freq);
                 if (this.noteFlightAudio) this.noteFlightAudio.setReferenceFrequency(freq);
@@ -1481,7 +1494,7 @@ class CelloApp {
     maybeShowWhatsNew() {
         if (!hasUnseenWhatsNew()) return;
         if (this.awaitingInitialDeviceChoice || !this.profileStore.hasActiveProfile()) return;
-        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'celloTuningTipsModal', 'calibrationSampleModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
+        const blockingIds = ['deviceModal', 'profileModal', 'tutorialModal', 'celloTuningTipsModal', 'calibrationSampleModal', 'freeUploadModal', 'changelogModal', 'feedbackModal', 'settingsModal'];
         const hasBlockingModal = blockingIds.some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');
@@ -1803,6 +1816,9 @@ class CelloApp {
             }
             if (this.feedbackRecorder.isRecording) {
                 this.stopFeedbackRecording();
+            }
+            if (this.freeUploadRecorder.isRecording) {
+                this.stopFreeUploadRecording();
             }
             if (this.recordAudioRecorder.isRecording) {
                 this.stopSessionAudioRecording();
@@ -2191,6 +2207,177 @@ class CelloApp {
         const durSec = Math.min(30, this.rollingAudio.getDurationSec()).toFixed(1);
         const sizeKb = Math.round(blob.size / 1024);
         this.ui.setFeedbackAudioState(false, `✅ Gepuffertes Audio übernommen (${durSec}s · ${sizeKb} KB)`, this.feedbackAudioUrl);
+    }
+
+    openFreeUploadModal() {
+        const prof = this.profileStore.getActiveProfile();
+        this.ui.setFreeUploadLockStatus('', false);
+        this.ui.setFeedbackBufferAvailable(this.rollingAudio.hasAudio());
+        this.ui.setFreeUploadSubmitBusy(false, '', Boolean(this.freeUploadBlob));
+        this.ui.openFreeUploadModal({
+            unlocked: Boolean(this.feedbackPassword),
+            defaultSender: prof ? prof.name : ''
+        });
+    }
+
+    closeFreeUploadModal() {
+        if (this.freeUploadRecorder.isRecording) {
+            this.stopFreeUploadRecording();
+        }
+        this.ui.setModalOpen('freeUploadModal', false);
+    }
+
+    async unlockFreeUpload(password) {
+        this.ui.setFreeUploadLockStatus('⏳ Prüfe Passwort...', true);
+        try {
+            await this.verifyFeedbackPasswordShared(password);
+            this.ui.setFreeUploadLockStatus('', false);
+            this.openFreeUploadModal();
+        } catch (err) {
+            this.ui.setFreeUploadLockStatus(`❌ ${err.message}`, false);
+        }
+    }
+
+    async toggleFreeUploadRecording() {
+        if (!this.freeUploadRecorder.isRecording) {
+            if (this.audioRecorder.isRecording) this.stopAudioRecording();
+            if (this.feedbackRecorder.isRecording) this.stopFeedbackRecording();
+            this.clearFreeUploadAudio();
+            if (!this.audioEngine.isRunning) {
+                await this.toggleAudio('', { deferAutoGain: true });
+            }
+            if (!this.audioEngine.isRunning || !this.audioEngine.audioCtx || !this.audioEngine.inputMerger) {
+                return;
+            }
+            this.freeUploadRecorder.start(this.audioEngine.audioCtx, this.audioEngine.inputMerger, 45, (result) => {
+                if (result) {
+                    this.freeUploadBlob = result.blob;
+                    this.freeUploadUrl = result.url;
+                    this.freeUploadMeta = {
+                        source: 'live_recording',
+                        durationSec: result.durationSec,
+                        sampleRate: result.sampleRate,
+                        sizeKb: Math.round(result.blob.size / 1024)
+                    };
+                    this.ui.setFreeUploadAudioState(false, `✅ Aufnahme bereit (${result.durationSec.toFixed(1)}s · ${this.freeUploadMeta.sizeKb} KB)`, result.url);
+                }
+            });
+            this.ui.setFreeUploadAudioState(true, '🔴 Freie Aufnahme läuft (max. 45s)...', null);
+        } else {
+            this.stopFreeUploadRecording();
+        }
+    }
+
+    stopFreeUploadRecording() {
+        const result = this.freeUploadRecorder.stop();
+        if (result && result.blob) {
+            this.freeUploadBlob = result.blob;
+            this.freeUploadUrl = result.url;
+            this.freeUploadMeta = {
+                source: 'live_recording',
+                durationSec: result.durationSec,
+                sampleRate: result.sampleRate,
+                sizeKb: Math.round(result.blob.size / 1024)
+            };
+            this.ui.setFreeUploadAudioState(false, `✅ Aufnahme bereit (${result.durationSec.toFixed(1)}s · ${this.freeUploadMeta.sizeKb} KB)`, result.url);
+        } else {
+            this.ui.setFreeUploadAudioState(false, 'Keine Audiodaten aufgezeichnet', null);
+        }
+    }
+
+    useBufferedAudioInFreeUpload() {
+        if (this.freeUploadRecorder.isRecording) this.stopFreeUploadRecording();
+        const blob = this.rollingAudio.exportWavBlob(35);
+        if (!blob) return;
+
+        this.clearFreeUploadAudio();
+        this.freeUploadBlob = blob;
+        this.freeUploadUrl = URL.createObjectURL(blob);
+        const durSec = Number(Math.min(35, this.rollingAudio.getDurationSec()).toFixed(1));
+        const sizeKb = Math.round(blob.size / 1024);
+        this.freeUploadMeta = {
+            source: 'rolling_buffer',
+            durationSec: durSec,
+            sampleRate: this.rollingAudio.sampleRate || 48000,
+            sizeKb
+        };
+        this.ui.setFreeUploadAudioState(false, `✅ Puffer übernommen (${durSec}s · ${sizeKb} KB)`, this.freeUploadUrl);
+    }
+
+    handleFreeUploadFile(file) {
+        if (!file) return;
+        const maxRawBytes = 5_400_000; // ergibt ~7,2 MB Base64 (< 7,5 MB Worker-Limit)
+        if (file.size > maxRawBytes) {
+            this.ui.setFreeUploadAudioStatus(`❌ Datei zu groß (${(file.size / 1024 / 1024).toFixed(1)} MB · max. 5,2 MB WAV)`);
+            return;
+        }
+        this.clearFreeUploadAudio();
+        this.freeUploadBlob = file;
+        this.freeUploadUrl = URL.createObjectURL(file);
+        const sizeKb = Math.round(file.size / 1024);
+        this.freeUploadMeta = {
+            source: 'file_upload',
+            fileName: file.name,
+            sizeKb
+        };
+        this.ui.setFreeUploadAudioState(false, `✅ Datei geladen: ${file.name} (${sizeKb} KB)`, this.freeUploadUrl);
+    }
+
+    clearFreeUploadAudio() {
+        if (this.freeUploadRecorder.isRecording) {
+            this.freeUploadRecorder.stop();
+        }
+        if (this.freeUploadUrl) {
+            URL.revokeObjectURL(this.freeUploadUrl);
+            this.freeUploadUrl = null;
+        }
+        this.freeUploadRecorder.clear();
+        this.freeUploadBlob = null;
+        this.freeUploadMeta = null;
+        this.ui.setFreeUploadAudioState(false, 'Noch keine Aufnahme ausgewählt', null);
+    }
+
+    async submitFreeUpload({ sender = '', note = '' } = {}) {
+        if (this.freeUploadRecorder.isRecording) {
+            this.stopFreeUploadRecording();
+        }
+        if (!this.freeUploadBlob) {
+            this.ui.setFreeUploadSubmitBusy(false, 'Bitte zuerst eine Aufnahme starten, Puffer übernehmen oder .wav wählen.', false);
+            return;
+        }
+        const cleanNote = String(note || '').trim();
+        const message = cleanNote
+            ? `Freier Audio-Upload: ${cleanNote}`
+            : 'Freier Audio-Upload (freies Spiel · ohne Übungs-Vorgabe)';
+
+        this.ui.setFreeUploadSubmitBusy(true, '⏳ Sende freie Aufnahme...', true);
+        try {
+            await this.feedbackService.submitFeedback({
+                password: this.feedbackPassword,
+                sender: String(sender || '').trim() || 'Gast',
+                category: 'Freier-Upload',
+                message,
+                wavBlob: this.freeUploadBlob,
+                meta: {
+                    ...this.collectRecordingContextMeta(),
+                    appVersion: APP_VERSION,
+                    freeUpload: this.freeUploadMeta || { source: 'unknown' }
+                }
+            });
+            this.clearFreeUploadAudio();
+            const noteInput = document.getElementById('inputFreeUploadNote');
+            if (noteInput) noteInput.value = '';
+            this.ui.setFreeUploadSubmitBusy(false, '✅ Vielen Dank! Freie Aufnahme wurde übermittelt.', false);
+        } catch (err) {
+            if ((err.message || '').toLowerCase().includes('passwort')) {
+                this.feedbackPassword = '';
+                sessionStorage.removeItem('cello_feedback_pw');
+                this.openFreeUploadModal();
+                this.ui.setFreeUploadLockStatus(`❌ ${err.message}`, false);
+                return;
+            }
+            this.ui.setFreeUploadSubmitBusy(false, `❌ ${err.message}`, Boolean(this.freeUploadBlob));
+        }
     }
 
     clearFeedbackAudio() {

@@ -149,6 +149,7 @@
                     <div class="win-menu-sep"></div>
                     <button type="button" class="win-menu-action" id="btnMenuOpenFeedback" role="menuitem">💬 Tester-Feedback…</button>
                     <button type="button" class="win-menu-action" id="btnMenuOpenCalibration" role="menuitem">🎻 Instrument-Referenz aufnehmen…</button>
+                    <button type="button" class="win-menu-action" id="btnMenuOpenFreeUpload" role="menuitem">🎙 Freier Audio-Upload…</button>
                 </div>
             </div>
         </nav>
@@ -773,7 +774,7 @@
 
     <footer class="app-footer" id="appFooter">
         <div class="footer-left">
-            <span class="footer-version" id="appVersionBadge">Version 1.40.1</span>
+            <span class="footer-version" id="appVersionBadge">Version 1.41.0</span>
             <span class="footer-status" id="versionCheckStatus">Versionsprüfung aktiv (alle 10 Min.)</span>
         </div>
         <div class="footer-actions">
@@ -899,6 +900,58 @@
                 <div class="feedback-footer">
                     <span id="feedbackSubmitStatus" class="feedback-status"></span>
                     <button id="btnSubmitFeedback" class="btn-primary">📨 Feedback absenden</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="freeUploadModal" role="dialog" aria-modal="true" aria-labelledby="freeUploadModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="freeUploadModalTitle">🎙 Freier Audio-Upload</h2>
+                <button type="button" id="btnCloseFreeUpload" class="btn-secondary btn-icon" title="Schließen">✕</button>
+            </div>
+
+            <div id="freeUploadLockView" class="feedback-section">
+                <p class="feedback-hint">Geschützter Tester-Bereich zum Einsenden beliebiger freier Aufnahmen (ohne Übungsvorgabe). Bitte Passwort eingeben:</p>
+                <div class="feedback-lock-row">
+                    <input type="password" id="inputFreeUploadPassword" placeholder="Passwort" autocomplete="off">
+                    <button type="button" id="btnUnlockFreeUpload" class="btn-primary">🔓 Freischalten</button>
+                </div>
+                <div id="freeUploadLockStatus" class="feedback-status"></div>
+            </div>
+
+            <div id="freeUploadMainView" class="feedback-section hidden">
+                <p class="profile-intro-text">
+                    Nimm hier freies Spiel (bis 45 s) direkt per Mikrofon auf, übernimm deinen letzten Puffer oder lade eine bestehende <code>.wav</code>-Datei hoch – ganz ohne Tonleiter-Vorgabe.
+                </p>
+
+                <div class="feedback-audio-box">
+                    <div class="feedback-audio-controls">
+                        <button type="button" id="btnFreeUploadRecord" class="btn-record">⏺ Frei aufnehmen (max. 45s)</button>
+                        <button type="button" id="btnFreeUploadBuffer" type="button" class="btn-secondary hidden" title="Gepuffertes Mikrofon-Audio der letzten Sekunden übernehmen">📥 Letzte 35s übernehmen</button>
+                        <label class="btn-secondary btn-compact" style="cursor: pointer;">
+                            📁 .wav-Datei wählen
+                            <input type="file" id="inputFreeUploadFile" accept=".wav,audio/wav,audio/x-wav" class="hidden">
+                        </label>
+                    </div>
+                    <span id="freeUploadAudioStatus" class="feedback-audio-status">Noch keine Aufnahme ausgewählt</span>
+                    <div class="feedback-audio-preview">
+                        <audio id="freeUploadAudioPlayer" class="hidden" controls></audio>
+                        <button type="button" id="btnFreeUploadClear" class="btn-secondary hidden" title="Audio-Anhang entfernen">🗑 Entfernen</button>
+                    </div>
+                </div>
+
+                <div class="feedback-row">
+                    <input type="text" id="inputFreeUploadSender" placeholder="Name / Gerät (z. B. Tobias · iPad)" maxlength="60">
+                </div>
+                <textarea id="inputFreeUploadNote" rows="3" maxlength="2000" placeholder="Optionaler Hinweis (z. B. Cello A, 1 m Abstand, freies Spiel – kannst du auch einfach leer lassen und im Chat erklären)"></textarea>
+
+                <p class="privacy-notice-inline">⚠️ <strong>Datenschutz-Hinweis:</strong> Mit dem Absenden wird diese Audio-Aufnahme (<code>.wav</code>) inkl. App- &amp; Gerätedaten zur Akustik-/Tonerkennungs-Analyse gespeichert und ggf. durch KI-Werkzeuge ausgewertet.</p>
+
+                <div class="feedback-footer">
+                    <span id="freeUploadSubmitStatus" class="feedback-status"></span>
+                    <button type="button" id="btnSubmitFreeUpload" class="btn-primary" disabled>📤 Freie Aufnahme senden</button>
                 </div>
             </div>
         </div>

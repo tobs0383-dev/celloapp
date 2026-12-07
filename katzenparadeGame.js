@@ -23,10 +23,10 @@
                 { finger: 4, midi: 62, label: 'D4' }
             ],
             floorY: 198,
-            doorL: 185,
-            standL: 245,
-            doorR: 1085,
-            standR: 1035,
+            doorL: 175,
+            standL: 205,
+            doorR: 1105,
+            standR: 1075,
             ropePoints: [
                 { x: 292, y: 140 },
                 { x: 465, y: 162 },
@@ -46,10 +46,10 @@
                 { finger: 4, midi: 55, label: 'G3' }
             ],
             floorY: 365,
-            doorL: 185,
-            standL: 245,
-            doorR: 1085,
-            standR: 1035,
+            doorL: 175,
+            standL: 205,
+            doorR: 1105,
+            standR: 1075,
             ropePoints: [
                 { x: 292, y: 307 },
                 { x: 465, y: 329 },
@@ -69,10 +69,10 @@
                 { finger: 4, midi: 48, label: 'C3' }
             ],
             floorY: 528,
-            doorL: 185,
-            standL: 245,
-            doorR: 1085,
-            standR: 1035,
+            doorL: 175,
+            standL: 205,
+            doorR: 1105,
+            standR: 1075,
             ropePoints: [
                 { x: 292, y: 470 },
                 { x: 465, y: 492 },
@@ -142,13 +142,21 @@
         walkingMoms: [],  // 4: laufend mit Kätzchen im Maul
         jumpingMoms: [],  // 4: springend/balancierend mit Kätzchen im Maul
         bgImage: null,
+        railingOverlays: null, // [0..2] -> { left, right } für A, D, G
 
         ensureLoaded() {
             if (this.loaded || this.loading) return;
             this.loading = true;
 
             const bg = new Image();
-            bg.onload = () => { this.bgImage = bg; };
+            bg.onload = () => {
+                this.bgImage = bg;
+                try {
+                    this.railingOverlays = this._extractRailings(bg);
+                } catch (err) {
+                    console.warn('Geländer-Extraktion fehlgeschlagen:', err);
+                }
+            };
             bg.src = 'assets/katzen_hof_bg.jpg?v=2';
 
             const img = new Image();
@@ -304,6 +312,57 @@
             c.height = box.h;
             c.getContext('2d').drawImage(src, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
             return c;
+        },
+
+        /**
+         * Schneidet die schmiedeeisernen Balkongeländer für A, D, G als obere Ebene
+         * (Vordergrund-Overlay) aus katzen_hof_bg.jpg aus, sodass Katzen auf dem
+         * Balkon vor Wand/Tür, aber hinter dem Geländer stehen.
+         */
+        _extractRailings(bgImg) {
+            const bgW = 1280;
+            const bgH = 720;
+            const src = document.createElement('canvas');
+            src.width = bgW;
+            src.height = bgH;
+            const sctx = src.getContext('2d', { willReadFrequently: true });
+            sctx.drawImage(bgImg, 0, 0, bgW, bgH);
+
+            const bands = [
+                { y: 134, h: 66 }, // A-Saite Geländer
+                { y: 301, h: 66 }, // D-Saite Geländer
+                { y: 464, h: 66 }  // G-Saite Geländer
+            ];
+            const leftBox = { x: 74, w: 230 };
+            const rightBox = { x: 976, w: 230 };
+
+            const extractOne = (x, y, w, h) => {
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                const ctx = c.getContext('2d');
+                const imgData = sctx.getImageData(x, y, w, h);
+                const d = imgData.data;
+                for (let i = 0; i < d.length; i += 4) {
+                    const r = d[i], g = d[i + 1], b = d[i + 2];
+                    const luma = (r + g + b) / 3;
+                    // Nur dunkles Schmiedeeisen/Geländerstäbe behalten; Türholz/Wand transparent machen
+                    if (luma < 86) {
+                        d[i + 3] = 255;
+                    } else if (luma < 108) {
+                        d[i + 3] = Math.round(((108 - luma) / 22) * 180);
+                    } else {
+                        d[i + 3] = 0;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return { canvas: c, x, y, w, h };
+            };
+
+            return bands.map((b) => ({
+                left: extractOne(leftBox.x, b.y, leftBox.w, b.h),
+                right: extractOne(rightBox.x, b.y, rightBox.w, b.h)
+            }));
         }
     };
 
@@ -581,19 +640,23 @@
             }
 
             // Blickrichtung (Sprites schauen standardmäßig nach RECHTS -> faceLeft per ctx.scale(-1, 1))
+            // Keine Richtungsänderung beim Warten auf das Absetzen (dropoff)! Erst bei 'opinion' drehen sie um.
             let faceLeft = this.direction === -1;
-            if (this.phase === 'dropoff') {
-                // Am Ziel-Balkon zur Hofmitte / Familie blicken
-                faceLeft = this.direction === 1;
-            } else if (this.phase === 'exiting') {
-                // Hinein in die jeweilige Ziel-Tür blicken
+            if (this.phase === 'exiting') {
+                // Beim Hineingehen in die Ziel-Tür in Türrichtung blicken
                 faceLeft = endDoorX < endStandX;
             }
 
             if (alpha > 0.01) {
                 ctx.save();
                 ctx.globalAlpha = alpha;
-                const spacing = this.phase === 'crossing' ? 46 : 36;
+                // Tür-Clipping beim Betreten/Verlassen, damit Katzen sauber in der Türöffnung verschwinden
+                if (this.phase === 'entering' || this.phase === 'exiting') {
+                    ctx.beginPath();
+                    ctx.rect(145, 0, w - 290, h);
+                    ctx.clip();
+                }
+                const spacing = this.phase === 'crossing' ? 46 : 30;
 
                 indices.forEach((catTypeIdx, i) => {
                     const offset = (i - (indices.length - 1) / 2) * spacing;
@@ -619,6 +682,21 @@
                     });
                 });
                 ctx.restore();
+            }
+
+            // Obere Ebene: Balkongeländer über die auf dem Balkon stehenden Katzen legen (A, D, G)
+            if (SpriteSheetCache.railingOverlays && this.stringIdx < 3 && this.phase !== 'crossing') {
+                const railBand = SpriteSheetCache.railingOverlays[this.stringIdx];
+                if (railBand) {
+                    const onRightSide =
+                        (this.phase === 'pickup' || this.phase === 'entering' || this.phase === 'opinion')
+                            ? (this.direction === -1)
+                            : (this.direction === 1);
+                    const rail = onRightSide ? railBand.right : railBand.left;
+                    if (rail && rail.canvas) {
+                        ctx.drawImage(rail.canvas, rail.x, rail.y, rail.w, rail.h);
+                    }
+                }
             }
 
             // Comic-Sprechblase

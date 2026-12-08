@@ -4,10 +4,10 @@
  * 1. `WHATS_NEW_RELEASE_ID` auf eine neue eindeutige Kennung hochzählen (z. B. "2026-12-10-v1.34.0").
  * 2. Einträge in `WHATS_NEW_HIGHLIGHTS` aktualisieren (max. 3–4 prägnante Karten).
  */
-export const WHATS_NEW_RELEASE_ID = '2026-12-07-v1.44.0';
+export const WHATS_NEW_RELEASE_ID = '2026-12-08-v1.45.0';
 export const WHATS_NEW_STORAGE_KEY = 'celloCoachSeenWhatsNewId';
 
-export const WHATS_NEW_INTRO = 'Großes Spiele-Update (v1.44.0): Drei neue Spiele & zentrales Spiele-Menü!';
+export const WHATS_NEW_INTRO = 'Großes Grafik-Update (v1.45.0): Bogen-Taucher & Katzen-Parade im Retro-Cartoon-Look!';
 
 export const WHATS_NEW_HIGHLIGHTS = [
     {

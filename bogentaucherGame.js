@@ -1,39 +1,217 @@
 /**
  * bogentaucherGame.js – „🏊‍♂️ Bogen-Taucher“ (bogentaucher)
- * Trocken-humorvolles deutsches Retro-Cartoon-Spiel für lange, saubere Bogenstriche
- * auf den 4 leeren Cello-Saiten (A3, D3, G2, C2).
+ * 4-Bahnen-Hallenbad-Querschnitt im Retro-Cartoon-Stil (Ligne Claire + Aquarell)
+ * mit 12 freigestellten Schwimmern, 3-Ebenen-Wasser-Overlay, Mobile-Kamera-Schwenk
+ * und Siegerehrung inkl. Holz-Fotoapparat-Gag.
  */
 (function (global) {
     'use strict';
 
     const OPEN_STRINGS = [
-        { name: 'A-Saite (A3)', short: 'A3', midi: 57, color: '#f59e0b' },
-        { name: 'D-Saite (D3)', short: 'D3', midi: 50, color: '#3b82f6' },
-        { name: 'G-Saite (G2)', short: 'G2', midi: 43, color: '#10b981' },
-        { name: 'C-Saite (C2)', short: 'C2', midi: 36, color: '#ec4899' }
+        { name: 'A-Saite', short: 'A3', midi: 57, color: '#f59e0b' },
+        { name: 'D-Saite', short: 'D3', midi: 50, color: '#3b82f6' },
+        { name: 'G-Saite', short: 'G2', midi: 43, color: '#10b981' },
+        { name: 'C-Saite', short: 'C2', midi: 36, color: '#ec4899' }
     ];
 
     const DIFFICULTY_CFG = {
-        beginner: { label: '🟢 Anfänger', minClarity: 0.58, scratchDrop: 0.25, silenceSec: 0.55 },
-        normal: { label: '🟡 Normal', minClarity: 0.72, scratchDrop: 0.42, silenceSec: 0.40 },
-        concertmaster: { label: '🔴 Konzertmeister', minClarity: 0.82, scratchDrop: 0.58, silenceSec: 0.32 }
+        beginner: { label: '🟢 Anfänger', minClarity: 0.58, silenceSec: 0.55 },
+        normal: { label: '🟡 Normal', minClarity: 0.72, silenceSec: 0.40 },
+        concertmaster: { label: '🔴 Konzertmeister', minClarity: 0.82, silenceSec: 0.32 }
     };
 
-    // 12 vielfältige Retro-Cartoon-Schwimmer (1920er–1950er Badekleidung)
+    // 12 Charaktere verteilt über 3 Sprite-Sheets (je 4 Spalten × 3 Reihen)
     const SWIMMER_POOL = [
-        { id: 'lindemann', name: 'Herr Lindemann', skin: '#f5cfa0', hair: '#4b3621', suit: '#1d4ed8', stripe: '#f8fafc', w: 30, h: 66, hat: 'part', glasses: 'round', mustache: false },
-        { id: 'weber', name: 'Frau Dr. Weber', skin: '#f7d5b2', hair: '#9ca3af', suit: '#be185d', stripe: '#fbcfe8', w: 42, h: 58, hat: 'flower_cap', glasses: false, mustache: false },
-        { id: 'herbert', name: 'Onkel Herbert', skin: '#f3c69f', hair: '#e5e7eb', suit: '#dc2626', stripe: '#fef3c7', w: 40, h: 50, hat: 'bald_side', glasses: false, mustache: 'white' },
-        { id: 'amara', name: 'Fräulein Amara', skin: '#6b3e26', hair: '#111827', suit: '#065f46', stripe: '#a7f3d0', w: 28, h: 66, hat: 'bun', glasses: false, mustache: false },
-        { id: 'kofi', name: 'Herr Kofi', skin: '#5a321d', hair: '#111827', suit: '#eab308', stripe: '#111827', w: 40, h: 60, hat: 'short', glasses: false, mustache: 'dark' },
-        { id: 'gertrud', name: 'Oma Gertrud', skin: '#f6d6b8', hair: '#d1d5db', suit: '#1e3a8a', stripe: '#93c5fd', w: 28, h: 50, hat: 'goggles_forehead', glasses: false, mustache: false },
-        { id: 'tanaka', name: 'Herr Tanaka', skin: '#f2cba0', hair: '#111827', suit: '#7f1d1d', stripe: '#fecaca', w: 30, h: 58, hat: 'part', glasses: 'slim', mustache: false },
-        { id: 'mei', name: 'Frau Mei', skin: '#f4d0a8', hair: '#111827', suit: '#b91c1c', stripe: '#f8fafc', w: 26, h: 50, hat: 'bob_cap', glasses: false, mustache: false },
-        { id: 'schorsch', name: 'Bademeister Schorsch', skin: '#f1c29b', hair: '#b45309', suit: '#0369a1', stripe: '#f8fafc', w: 44, h: 70, hat: 'whistle', glasses: false, mustache: 'red_beard' },
-        { id: 'amina', name: 'Frau Amina', skin: '#8d5524', hair: '#1f2937', suit: '#0d9488', stripe: '#ccfbf1', w: 32, h: 58, hat: 'braid_cap', glasses: false, mustache: false },
-        { id: 'lukas', name: 'Jung-Schwimmer Lukas', skin: '#f6d2ad', hair: '#92400e', suit: '#2563eb', stripe: '#fde047', w: 24, h: 46, hat: 'messy', glasses: false, mustache: false },
-        { id: 'helga', name: 'Tante Helga', skin: '#f5cfa8', hair: '#6b7280', suit: '#6d28d9', stripe: '#ede9fe', w: 38, h: 64, hat: 'bun', glasses: 'pince', mustache: false }
+        { id: 'lindemann', name: 'Herr Lindemann', sheet: 0, col: 0, heightPx: 146 },
+        { id: 'weber', name: 'Frau Dr. Weber', sheet: 0, col: 1, heightPx: 136 },
+        { id: 'herbert', name: 'Onkel Herbert', sheet: 0, col: 2, heightPx: 124 },
+        { id: 'amara', name: 'Fräulein Amara', sheet: 0, col: 3, heightPx: 146 },
+        { id: 'kofi', name: 'Herr Kofi', sheet: 1, col: 0, heightPx: 138 },
+        { id: 'gertrud', name: 'Oma Gertrud', sheet: 1, col: 1, heightPx: 124 },
+        { id: 'tanaka', name: 'Herr Tanaka', sheet: 1, col: 2, heightPx: 136 },
+        { id: 'mei', name: 'Frau Mei', sheet: 1, col: 3, heightPx: 122 },
+        { id: 'schorsch', name: 'Bademeister Schorsch', sheet: 2, col: 0, heightPx: 154 },
+        { id: 'amina', name: 'Frau Amina', sheet: 2, col: 1, heightPx: 136 },
+        { id: 'lukas', name: 'Jung-Schwimmer Lukas', sheet: 2, col: 2, heightPx: 112 },
+        { id: 'helga', name: 'Tante Helga', sheet: 2, col: 3, heightPx: 144 }
     ];
+
+    const SCENE_W = 1280;
+    const SCENE_H = 720;
+    const DECK_Y = 324;
+    const WATER_Y = 398;
+    const DIVE_Y = 548;
+
+    /**
+     * Lädt assets/pool_bg.jpg sowie assets/pool_chars_1..3.jpg, stellt den weißen
+     * Hintergrund per Flood-Fill sauber frei (schützt weißes Fell/Badekappen/Augen)
+     * und cached für alle 12 Charaktere die 3 Posen: stand, underwater, react.
+     */
+    const PoolSpriteCache = {
+        bgImage: null,
+        spritesReady: [false, false, false],
+        charSprites: Array.from({ length: 12 }, () => ({ stand: null, underwater: null, react: null })),
+        loadingStarted: false,
+
+        ensureLoaded() {
+            if (this.loadingStarted) return;
+            this.loadingStarted = true;
+
+            const bg = new Image();
+            bg.onload = () => { this.bgImage = bg; };
+            bg.src = 'assets/pool_bg.jpg?v=1';
+
+            const sheetUrls = [
+                'assets/pool_chars_1.jpg?v=1',
+                'assets/pool_chars_2.jpg?v=1',
+                'assets/pool_chars_3.jpg?v=1'
+            ];
+            sheetUrls.forEach((url, sheetIdx) => {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        this._processSheet(img, sheetIdx);
+                        this.spritesReady[sheetIdx] = true;
+                    } catch (err) {
+                        console.warn('Pool-Spritesheet Fehler:', url, err);
+                    }
+                };
+                img.src = url;
+            });
+        },
+
+        _processSheet(img, sheetIdx) {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext('2d', { willReadFrequently: true });
+            octx.drawImage(img, 0, 0);
+
+            const imgData = octx.getImageData(0, 0, w, h);
+            const data = imgData.data;
+
+            // Flood-Fill vom Rand & den Zwischenräumen aus (schützt helle Badekappen, Streifen & Augen)
+            const visited = new Uint8Array(w * h);
+            const stack = [];
+            const isWhiteBg = (p) => {
+                const i = p * 4;
+                return data[i] > 226 && data[i + 1] > 226 && data[i + 2] > 226;
+            };
+            const pushSeed = (sx, sy) => {
+                const p = sy * w + sx;
+                if (!visited[p] && isWhiteBg(p)) {
+                    visited[p] = 1;
+                    stack.push(p);
+                }
+            };
+
+            for (let x = 0; x < w; x++) {
+                pushSeed(x, 0);
+                pushSeed(x, h - 1);
+            }
+            for (let y = 0; y < h; y++) {
+                pushSeed(0, y);
+                pushSeed(w - 1, y);
+            }
+
+            while (stack.length > 0) {
+                const p = stack.pop();
+                data[p * 4 + 3] = 0;
+                const x = p % w;
+                const y = (p - x) / w;
+                if (x > 0) pushSeed(x - 1, y);
+                if (x < w - 1) pushSeed(x + 1, y);
+                if (y > 0) pushSeed(x, y - 1);
+                if (y < h - 1) pushSeed(x, y + 1);
+            }
+
+            // Anti-Aliasing-Kantenglättung an den dunklen Outlines
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const p = y * w + x;
+                    const i = p * 4;
+                    if (data[i + 3] === 0) continue;
+                    const transparentAdj =
+                        data[(p - 1) * 4 + 3] === 0 ||
+                        data[(p + 1) * 4 + 3] === 0 ||
+                        data[(p - w) * 4 + 3] === 0 ||
+                        data[(p + w) * 4 + 3] === 0;
+                    if (transparentAdj && data[i] > 185 && data[i + 1] > 185 && data[i + 2] > 185) {
+                        data[i + 3] = Math.round(data[i + 3] * 0.32);
+                    }
+                }
+            }
+            octx.putImageData(imgData, 0, 0);
+
+            // Echte weiße Zwischenräume zwischen den 3 Reihen per Y-Projektion finden
+            const findBestGapY = (yMin, yMax) => {
+                let bestY = Math.floor((yMin + yMax) / 2);
+                let minOpaque = Infinity;
+                for (let y = yMin; y <= yMax; y++) {
+                    let count = 0;
+                    for (let x = 0; x < w; x++) {
+                        if (data[(y * w + x) * 4 + 3] >= 25) count++;
+                    }
+                    if (count < minOpaque) {
+                        minOpaque = count;
+                        bestY = y;
+                        if (count === 0) return y;
+                    }
+                }
+                return bestY;
+            };
+            const gap1Y = findBestGapY(Math.floor(h * 0.30), Math.floor(h * 0.48));
+            const gap2Y = findBestGapY(Math.floor(h * 0.56), Math.floor(h * 0.74));
+
+            // 4 Spalten × 3 Reihen sauber auf Bounding-Box zuschneiden
+            const rowBounds = [
+                [0, gap1Y],
+                [gap1Y, gap2Y],
+                [gap2Y, h]
+            ];
+            const poseKeys = ['stand', 'underwater', 'react'];
+
+            for (let col = 0; col < 4; col++) {
+                const x0 = Math.floor((col * w) / 4);
+                const x1 = Math.floor(((col + 1) * w) / 4);
+                const charIdx = sheetIdx * 4 + col;
+
+                for (let r = 0; r < 3; r++) {
+                    const [y0, y1] = rowBounds[r];
+                    const cropped = this._trimCell(off, data, w, x0, y0, x1, y1);
+                    this.charSprites[charIdx][poseKeys[r]] = cropped;
+                }
+            }
+        },
+
+        _trimCell(srcCanvas, data, w, x0, y0, x1, y1) {
+            let minX = x1, maxX = x0, minY = y1, maxY = y0;
+            for (let y = y0; y < y1; y++) {
+                for (let x = x0; x < x1; x++) {
+                    if (data[(y * w + x) * 4 + 3] >= 25) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            }
+            if (maxX <= minX || maxY <= minY) return null;
+            const cw = maxX - minX + 1;
+            const ch = maxY - minY + 1;
+            const c = document.createElement('canvas');
+            c.width = cw;
+            c.height = ch;
+            c.getContext('2d').drawImage(srcCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
+            return c;
+        },
+
+        getSprite(charIdx, pose) {
+            return this.charSprites[charIdx]?.[pose] || null;
+        }
+    };
 
     class BogenTaucherGame {
         constructor(canvas, options = {}) {
@@ -54,23 +232,28 @@
             this._rafId = null;
             this._lastTs = 0;
 
-            // Runden-Zustand
-            this.cast = []; // 4 zufällige Schwimmer
+            // 4 Bahnen (eine pro Leersaite A3, D3, G2, C2)
+            this.lanes = [];
             this.currentIdx = 0;
-            this.phase = 'waiting_jump'; // 'waiting_jump' | 'underwater' | 'surfaced' | 'podium'
-            this.results = []; // { swimmer, stringInfo, timeSec }
+            this.phase = 'waiting_jump'; // 'waiting_jump' | 'diving_in' | 'underwater' | 'surfaced' | 'podium'
+            this.results = [];
 
-            // Unterwasser-Telemetrie
+            // Kamera-Schwenk für schmale Handy-Displays
+            this.cameraX = 0;
+
+            // Unterwasser-Animation & Effekte
             this.diveTime = 0;
+            this.jumpProgress = 0;
             this.gluckCount = 0;
             this.gluckBubbleTimer = 0;
             this.gluckCooldown = 0;
             this.silenceTimer = 0;
             this.surfaceTimer = 0;
-            this.redness = 0; // 0..1 bei sinkendem Pegel
+            this.redness = 0;
             this.peakRms = 0.04;
-            this.lastSampleTs = 0;
             this.currentSignalOk = false;
+            this.bubbles = [];
+            this.splashes = [];
 
             // Siegerehrung
             this.podiumTimer = 0;
@@ -79,6 +262,7 @@
             this.confetti = [];
 
             this._pointerDown = false;
+            PoolSpriteCache.ensureLoaded();
             this._bindPointerEvents();
         }
 
@@ -107,15 +291,30 @@
         }
 
         start({ difficulty = 'normal', touchControl = false } = {}) {
+            PoolSpriteCache.ensureLoaded();
             this.difficulty = DIFFICULTY_CFG[difficulty] ? difficulty : 'normal';
             this.touchControlEnabled = !!touchControl;
 
-            // 4 zufällige Charaktere aus dem 12er-Pool ziehen
-            const shuffled = SWIMMER_POOL.slice().sort(() => Math.random() - 0.5);
-            this.cast = shuffled.slice(0, 4);
+            // 4 zufällige Charaktere aus den 12 (0..11) auswählen und den 4 Bahnen zuweisen
+            const indices = Array.from({ length: SWIMMER_POOL.length }, (_, i) => i).sort(() => Math.random() - 0.5);
+            this.lanes = OPEN_STRINGS.map((strInfo, laneIdx) => {
+                const charIdx = indices[laneIdx];
+                return {
+                    laneIdx,
+                    charIdx,
+                    swimmer: SWIMMER_POOL[charIdx],
+                    stringInfo: strInfo,
+                    state: 'waiting', // 'waiting' | 'active' | 'done'
+                    timeSec: null,
+                    y: DECK_Y
+                };
+            });
+
             this.currentIdx = 0;
+            this.lanes[0].state = 'active';
             this.results = [];
-            this._resetSwimmerState();
+            this._resetActiveTimers();
+            this.cameraX = 0;
 
             this.paused = false;
             this.running = true;
@@ -141,9 +340,10 @@
             }
         }
 
-        _resetSwimmerState() {
+        _resetActiveTimers() {
             this.phase = 'waiting_jump';
             this.diveTime = 0;
+            this.jumpProgress = 0;
             this.gluckCount = 0;
             this.gluckBubbleTimer = 0;
             this.gluckCooldown = 0;
@@ -152,11 +352,10 @@
             this.redness = 0;
             this.peakRms = 0.04;
             this.currentSignalOk = false;
+            this.bubbles = [];
+            this.splashes = [];
         }
 
-        /**
-         * Wird von app.js mit der Live-YIN-Tonerkennung aufgerufen.
-         */
         onPitchSample(result) {
             if (!this.running || this.paused || this.phase === 'surfaced' || this.phase === 'podium') return;
             const cfg = DIFFICULTY_CFG[this.difficulty] || DIFFICULTY_CFG.normal;
@@ -178,41 +377,49 @@
                 return;
             }
 
-            if (this.phase === 'underwater') {
+            if (this.phase === 'underwater' || this.phase === 'diving_in') {
                 if (!hasTone) {
                     this.currentSignalOk = false;
                     return;
                 }
-                this.lastSampleTs = performance.now();
                 this.silenceTimer = 0;
                 this.currentSignalOk = true;
 
-                // Pegel-Tracking für Röte
                 if (rms > this.peakRms) this.peakRms = rms;
                 const relLevel = this.peakRms > 0 ? Math.min(1, rms / this.peakRms) : 1;
-                const targetRed = relLevel < 0.65 ? Math.min(1, (0.65 - relLevel) * 2.2) : 0;
-                this.redness += (targetRed - this.redness) * 0.15;
+                const targetRed = relLevel < 0.65 ? Math.min(1, (0.65 - relLevel) * 2.3) : 0;
+                this.redness += (targetRed - this.redness) * 0.16;
 
-                // Kratzen / Bogenhüpfer: Confidence < 0.75 (bzw. cfg.minClarity)
-                if ((clarity < cfg.minClarity || !isTargetString) && this.gluckCooldown <= 0) {
+                if (this.phase === 'underwater' && (clarity < cfg.minClarity || !isTargetString) && this.gluckCooldown <= 0) {
                     this._triggerGluck();
                 }
             }
         }
 
         _startDive(initialRms = 0.05) {
-            this.phase = 'underwater';
+            this.phase = 'diving_in';
+            this.jumpProgress = 0;
             this.diveTime = 0;
             this.silenceTimer = 0;
             this.peakRms = Math.max(0.03, initialRms);
-            this.lastSampleTs = performance.now();
+            this.currentSignalOk = true;
+
+            const laneX = this.currentIdx * 320 + 160;
+            this.splashes = Array.from({ length: 14 }, () => ({
+                x: laneX + (Math.random() - 0.5) * 30,
+                y: WATER_Y,
+                vx: (Math.random() - 0.5) * 140,
+                vy: -80 - Math.random() * 110,
+                life: 0.65
+            }));
+
             if (this.audio) this.audio.playSplash();
             if (this.onEvent) this.onEvent('dive');
         }
 
         _triggerGluck() {
             this.gluckCount += 1;
-            this.gluckBubbleTimer = 1.1;
+            this.gluckBubbleTimer = 1.05;
             this.gluckCooldown = 0.75;
             if (this.audio) this.audio.playGluck();
             if (this.onEvent) this.onEvent('gluck');
@@ -224,20 +431,77 @@
 
         _finishDive() {
             this.phase = 'surfaced';
-            this.surfaceTimer = 2.0;
+            this.surfaceTimer = 1.8;
+            const lane = this.lanes[this.currentIdx];
+            const finalSec = Math.round(this.diveTime * 10) / 10;
+            lane.timeSec = finalSec;
+            lane.state = 'done';
+            lane.y = WATER_Y + 54; // Kopf schaut über Wasser, Körper bleibt unter dem Wasser-Overlay
+
             this.results.push({
-                swimmer: this.cast[this.currentIdx],
-                stringInfo: OPEN_STRINGS[this.currentIdx],
-                timeSec: Math.round(this.diveTime * 10) / 10
+                charIdx: lane.charIdx,
+                swimmer: lane.swimmer,
+                stringInfo: lane.stringInfo,
+                timeSec: finalSec
             });
             if (this.audio) this.audio.playSurface();
         }
 
         _update(dt) {
-            if (this.phase === 'underwater') {
+            const activeLane = this.lanes[this.currentIdx];
+
+            // Kamera-Schwenk für schmales Smartphone-Hochformat
+            if (this.compactMobile && this.isPortrait && this.phase !== 'podium') {
+                const laneCenter = this.currentIdx * 320 + 160;
+                const viewWorldW = (SCENE_H * this.width) / this.height; // ca. 563 px in Szene-Koordinaten
+                const targetCam = Math.max(0, Math.min(SCENE_W - viewWorldW, laneCenter - viewWorldW / 2));
+                this.cameraX += (targetCam - this.cameraX) * Math.min(1, dt * 6);
+            } else {
+                this.cameraX = 0;
+            }
+
+            // Spritzer updaten
+            this.splashes = this.splashes.filter((s) => {
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.vy += 320 * dt;
+                s.life -= dt;
+                return s.life > 0;
+            });
+
+            if (this.phase === 'diving_in') {
                 this.diveTime += dt;
+                this.jumpProgress += dt * 2.8;
+                if (activeLane) {
+                    const t = Math.min(1, this.jumpProgress);
+                    activeLane.y = DECK_Y + (DIVE_Y - DECK_Y) * t;
+                }
+                if (this.jumpProgress >= 1) {
+                    this.phase = 'underwater';
+                    if (activeLane) activeLane.y = DIVE_Y;
+                }
+            } else if (this.phase === 'underwater') {
+                this.diveTime += dt;
+                if (activeLane) {
+                    activeLane.y = DIVE_Y + Math.sin(this.diveTime * 2.6) * 5;
+                }
                 if (this.gluckBubbleTimer > 0) this.gluckBubbleTimer = Math.max(0, this.gluckBubbleTimer - dt);
                 if (this.gluckCooldown > 0) this.gluckCooldown = Math.max(0, this.gluckCooldown - dt);
+
+                // Luftblasen erzeugen
+                if (Math.random() < dt * 7) {
+                    this.bubbles.push({
+                        x: this.currentIdx * 320 + 160 + (Math.random() - 0.5) * 24,
+                        y: DIVE_Y - 26,
+                        r: 3 + Math.random() * 4.5,
+                        vy: 55 + Math.random() * 45
+                    });
+                }
+                this.bubbles = this.bubbles.filter((b) => {
+                    b.y -= b.vy * dt;
+                    b.x += Math.sin(b.y * 0.06) * 14 * dt;
+                    return b.y > WATER_Y - 12;
+                });
 
                 const cfg = DIFFICULTY_CFG[this.difficulty] || DIFFICULTY_CFG.normal;
                 if (!this.currentSignalOk && !this._pointerDown) {
@@ -253,12 +517,13 @@
                     if (this.currentIdx >= 4) {
                         this._startPodium();
                     } else {
-                        this._resetSwimmerState();
+                        this.lanes[this.currentIdx].state = 'active';
+                        this._resetActiveTimers();
                     }
                 }
             } else if (this.phase === 'podium') {
                 this.podiumTimer += dt;
-                if (this.podiumTimer >= 0.9 && !this.flashTriggered) {
+                if (this.podiumTimer >= 0.85 && !this.flashTriggered) {
                     this.flashTriggered = true;
                     this.flashAlpha = 0.95;
                     if (this.audio) this.audio.playCameraFlashAndApplause();
@@ -281,7 +546,7 @@
             this.flashAlpha = 0;
             this.flashTriggered = false;
             this.results.sort((a, b) => b.timeSec - a.timeSec);
-            this.confetti = Array.from({ length: 42 }, () => ({
+            this.confetti = Array.from({ length: 46 }, () => ({
                 x: Math.random() * this.width,
                 y: Math.random() * this.height * 0.6,
                 vy: 55 + Math.random() * 80,
@@ -301,135 +566,153 @@
                 return;
             }
 
-            // Retro-Himmel & Hallenbad-Wand
-            ctx.fillStyle = '#fef3c7';
-            ctx.fillRect(0, 0, w, h * 0.36);
+            // Kamera-Transformation für Desktop/iPad (1:1 auf 1280x720) oder Handy-Zoom-Schwenk
+            const scale = h / SCENE_H;
+            ctx.save();
+            ctx.scale(scale, scale);
+            ctx.translate(-this.cameraX, 0);
 
-            // Wasser (Seitenansicht)
-            const waterY = Math.floor(h * 0.36);
-            const waterGrad = ctx.createLinearGradient(0, waterY, 0, h);
-            waterGrad.addColorStop(0, '#38bdf8');
-            waterGrad.addColorStop(1, '#0369a1');
-            ctx.fillStyle = waterGrad;
-            ctx.fillRect(0, waterY, w, h - waterY);
-
-            // Beckenrand links
-            ctx.fillStyle = '#d6d3d1';
-            ctx.strokeStyle = '#1c1917';
-            ctx.lineWidth = 3;
-            ctx.fillRect(0, waterY - 14, Math.floor(w * 0.18), 22);
-            ctx.strokeRect(0, waterY - 14, Math.floor(w * 0.18), 22);
-
-            const swimmer = this.cast[this.currentIdx] || SWIMMER_POOL[0];
-            const target = OPEN_STRINGS[this.currentIdx] || OPEN_STRINGS[0];
-
-            // Schwimmer-Position
-            let sx = w * 0.11;
-            let sy = waterY - 14;
-            if (this.phase === 'underwater') {
-                sx = w * 0.5;
-                sy = waterY + (h - waterY) * 0.45 + Math.sin(this.diveTime * 2.5) * 6;
-            } else if (this.phase === 'surfaced') {
-                sx = w * 0.5;
-                sy = waterY + 12;
+            // EBENE 1: Leeres Hallenbad-Hintergrundbild
+            if (PoolSpriteCache.bgImage) {
+                ctx.drawImage(PoolSpriteCache.bgImage, 0, 0, SCENE_W, SCENE_H);
+            } else {
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(0, 0, SCENE_W, WATER_Y);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(0, WATER_Y, SCENE_W, SCENE_H - WATER_Y);
             }
 
-            this._drawRetroSwimmer(ctx, sx, sy, swimmer, {
-                underwater: this.phase === 'underwater',
-                redness: this.redness
+            // EBENE 2: Alle 4 Schwimmer in ihren Bahnen
+            this.lanes.forEach((lane, idx) => {
+                const cx = idx * 320 + 160;
+                let pose = 'stand';
+                if (lane.state === 'active') {
+                    if (this.phase === 'diving_in' || this.phase === 'underwater') {
+                        pose = this.gluckBubbleTimer > 0 ? 'react' : 'underwater';
+                    }
+                } else if (lane.state === 'done') {
+                    pose = 'react';
+                }
+
+                const sprite = PoolSpriteCache.getSprite(lane.charIdx, pose);
+                const targetH = lane.swimmer.heightPx;
+                // Wenn underwater: liegende Taucherpose etwas flacher zeichnen
+                const drawH = pose === 'underwater' ? Math.round(targetH * 0.62) : targetH;
+
+                if (sprite) {
+                    const dw = sprite.width * (drawH / sprite.height);
+                    const footY = lane.y;
+                    ctx.save();
+                    if (lane.state === 'waiting') ctx.globalAlpha = 0.92;
+                    ctx.drawImage(sprite, cx - dw / 2, footY - drawH, dw, drawH);
+
+                    // Stufenlose Gesichts-Röte bei schwächer werdendem Bogen unter Wasser
+                    if (lane.state === 'active' && this.phase === 'underwater' && this.redness > 0.08) {
+                        const headX = cx + dw * 0.24;
+                        const headY = footY - drawH * 0.55;
+                        const rad = ctx.createRadialGradient(headX, headY, 2, headX, headY, 26);
+                        rad.addColorStop(0, `rgba(239, 68, 68, ${Math.min(0.65, this.redness * 0.72)})`);
+                        rad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                        ctx.fillStyle = rad;
+                        ctx.beginPath();
+                        ctx.arc(headX, headY, 26, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+                // Zeit-Tafel bei fertigen Schwimmern in ihrer Bahn
+                if (lane.state === 'done' && lane.timeSec !== null) {
+                    ctx.save();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.roundRect(cx - 46, WATER_Y - 126, 92, 36, 8);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = '900 18px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`${lane.timeSec.toFixed(1)} s`, cx, WATER_Y - 108);
+                    ctx.restore();
+                }
             });
 
-            // „Gluck!“ Blase
-            if (this.gluckBubbleTimer > 0) {
-                this._drawCartoonBubble(ctx, sx + 48, sy - 58, 'Gluck!');
-            }
-
-            // Zeit-Tafel beim Auftauchen
-            if (this.phase === 'surfaced') {
-                const lastRes = this.results[this.results.length - 1];
-                const tStr = lastRes ? `${lastRes.timeSec.toFixed(1)} s` : '0.0 s';
-                ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 3;
-                ctx.fillRect(sx + 34, sy - 76, 86, 40);
-                ctx.strokeRect(sx + 34, sy - 76, 86, 40);
-                ctx.fillStyle = '#0f172a';
-                ctx.font = '900 18px "Segoe UI", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(tStr, sx + 77, sy - 56);
-            }
-
-            // HUD oben
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-            ctx.fillRect(0, 0, w, 58);
-            ctx.fillStyle = target.color;
-            ctx.font = `900 ${this.compactMobile ? 15 : 19}px "Segoe UI", sans-serif`;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(`🎻 ${target.name} · ${swimmer.name}`, 20, 29);
-
-            ctx.textAlign = 'right';
-            ctx.fillStyle = '#f8fafc';
-            const statusTxt = this.phase === 'waiting_jump'
-                ? `Spiele ${target.short} zum Sprung!`
-                : `⏱ ${this.diveTime.toFixed(1)} s  |  💧 ${this.gluckCount}/3`;
-            ctx.fillText(statusTxt, w - 20, 29);
-        }
-
-        _drawRetroSwimmer(ctx, x, y, s, { underwater = false, redness = 0 } = {}) {
-            ctx.save();
-            ctx.strokeStyle = '#111827';
+            // EBENE 3: Halbtransparentes vorderes Wasser-Overlay + Luftblasen + Spritzer
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.22)';
+            ctx.fillRect(0, WATER_Y, SCENE_W, SCENE_H - WATER_Y);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
             ctx.lineWidth = 2.5;
-
-            // Körper / Badeanzug (hochgeschlossen 1920er-1950er)
-            ctx.fillStyle = s.suit;
             ctx.beginPath();
-            ctx.roundRect(x - s.w / 2, y - s.h + 18, s.w, s.h - 18, 8);
-            ctx.fill();
+            ctx.moveTo(0, WATER_Y);
+            ctx.lineTo(SCENE_W, WATER_Y);
             ctx.stroke();
 
-            // Streifen
-            ctx.fillStyle = s.stripe;
-            ctx.fillRect(x - s.w / 2 + 3, y - s.h * 0.52, s.w - 6, 7);
-
-            // Kopf (läuft bei sinkendem Pegel röter an)
-            const r = Math.min(255, Math.round(240 + redness * 15));
-            ctx.fillStyle = redness > 0.15 ? `rgb(${r}, ${Math.round(180 - redness * 95)}, ${Math.round(150 - redness * 95)})` : s.skin;
-            ctx.beginPath();
-            ctx.arc(x, y - s.h + 4, 15, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Knollennase
-            ctx.fillStyle = s.skin;
-            ctx.beginPath();
-            ctx.arc(x + 12, y - s.h + 5, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Stoische Augen
-            ctx.fillStyle = '#111827';
-            ctx.beginPath();
-            ctx.arc(x + 4, y - s.h + 1, 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Aufgeblasene Backen unter Wasser
-            if (underwater) {
-                ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            // Luftblasen
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+            ctx.strokeStyle = '#0c4a6e';
+            ctx.lineWidth = 1.5;
+            for (const b of this.bubbles) {
                 ctx.beginPath();
-                ctx.arc(x + 2, y - s.h + 9, 5, 0, Math.PI * 2);
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Wasserspritzer beim Sprung
+            ctx.fillStyle = '#e0f2fe';
+            for (const s of this.splashes) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
                 ctx.fill();
             }
 
-            // Badekappe / Haare
-            ctx.fillStyle = s.hair;
-            ctx.beginPath();
-            ctx.arc(x - 1, y - s.h - 4, 14, Math.PI, 0);
-            ctx.fill();
-            ctx.stroke();
+            // „Gluck!“ Comicblase
+            if (this.gluckBubbleTimer > 0) {
+                const cx = this.currentIdx * 320 + 160;
+                this._drawCartoonBubble(ctx, cx + 48, WATER_Y + 60, 'Gluck!');
+            }
+
+            // Aktive Bahn-Markierung am oberen Beckenrand & Bahnen-Schilder
+            this.lanes.forEach((lane, idx) => {
+                const cx = idx * 320 + 160;
+                const isActive = idx === this.currentIdx;
+                ctx.fillStyle = isActive ? lane.stringInfo.color : 'rgba(15, 23, 42, 0.72)';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(cx - 88, 62, 176, 30, 8);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = isActive ? '#0f172a' : '#f8fafc';
+                ctx.font = '800 14px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`${lane.stringInfo.short} · ${lane.swimmer.name.split(' ').pop()}`, cx, 77);
+            });
 
             ctx.restore();
+
+            // Top-HUD (in Bildschirm-Pixeln)
+            const activeLane = this.lanes[this.currentIdx];
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.fillRect(0, 0, w, 52);
+            if (activeLane) {
+                ctx.fillStyle = activeLane.stringInfo.color;
+                ctx.font = `900 ${this.compactMobile ? 15 : 19}px "Segoe UI", sans-serif`;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`🎻 ${activeLane.stringInfo.name} (${activeLane.stringInfo.short}) · ${activeLane.swimmer.name}`, 18, 26);
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#f8fafc';
+                const statusTxt = this.phase === 'waiting_jump'
+                    ? `Spiele ${activeLane.stringInfo.short} zum Sprung!`
+                    : `⏱ ${this.diveTime.toFixed(1)} s  |  💧 ${this.gluckCount}/3`;
+                ctx.fillText(statusTxt, w - 18, 26);
+            }
         }
 
         _drawCartoonBubble(ctx, x, y, text) {
@@ -450,10 +733,15 @@
         }
 
         _renderPodium(ctx, w, h) {
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(0, 0, w, h);
+            if (PoolSpriteCache.bgImage) {
+                ctx.drawImage(PoolSpriteCache.bgImage, 0, 0, w, h);
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.fillRect(0, 0, w, h);
+            } else {
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(0, 0, w, h);
+            }
 
-            // Konfetti
             for (const c of this.confetti) {
                 ctx.fillStyle = c.color;
                 ctx.fillRect(c.x, c.y, 8, 8);
@@ -466,10 +754,10 @@
 
             // 3er-Treppchen (Platz 2, 1, 3)
             const order = [1, 0, 2];
-            const heights = [110, 155, 85];
+            const heights = [115, 165, 90];
             const medals = ['🥈', '🥇', '🥉'];
-            const baseY = h - 70;
-            const stepW = this.compactMobile ? 120 : 170;
+            const baseY = h - 75;
+            const stepW = this.compactMobile ? 120 : 175;
             const startX = w * 0.42 - stepW * 1.5;
 
             order.forEach((rankIdx, slot) => {
@@ -477,40 +765,53 @@
                 if (!res) return;
                 const px = startX + slot * stepW;
                 const ph = heights[slot];
-                ctx.fillStyle = '#475569';
+                ctx.fillStyle = '#e2e8f0';
                 ctx.strokeStyle = '#0f172a';
                 ctx.lineWidth = 3;
                 ctx.fillRect(px + 6, baseY - ph, stepW - 12, ph);
                 ctx.strokeRect(px + 6, baseY - ph, stepW - 12, ph);
 
-                this._drawRetroSwimmer(ctx, px + stepW / 2, baseY - ph, res.swimmer, {});
+                const sprite = PoolSpriteCache.getSprite(res.charIdx, 'stand');
+                if (sprite) {
+                    const sh = Math.min(135, res.swimmer.heightPx * 0.9);
+                    const sw = sprite.width * (sh / sprite.height);
+                    ctx.drawImage(sprite, px + stepW / 2 - sw / 2, baseY - ph - sh, sw, sh);
+                }
 
-                ctx.fillStyle = '#ffffff';
-                ctx.font = '800 16px "Segoe UI", sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '900 18px "Segoe UI", sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(`${medals[slot]} ${res.timeSec.toFixed(1)}s`, px + stepW / 2, baseY - ph + 28);
+                ctx.fillText(`${medals[slot]} ${res.timeSec.toFixed(1)}s`, px + stepW / 2, baseY - ph + 32);
                 ctx.font = '700 13px "Segoe UI", sans-serif';
-                ctx.fillText(res.stringInfo.short, px + stepW / 2, baseY - ph + 50);
+                ctx.fillText(`${res.stringInfo.short} · ${res.swimmer.name.split(' ').pop()}`, px + stepW / 2, baseY - ph + 56);
             });
 
-            // Platz 4 als Fotograf am Holz-Fotoapparat
+            // Platz 4 als Fotograf hinter dem hölzernen Dreibein-Fotoapparat
             const fourth = this.results[3];
             if (fourth) {
                 const fx = w * 0.82;
-                this._drawRetroSwimmer(ctx, fx + 26, baseY, fourth.swimmer, {});
-                // Dreibein-Stativ & Holzkamera
-                ctx.strokeStyle = '#92400e';
+                const sprite4 = PoolSpriteCache.getSprite(fourth.charIdx, 'stand');
+                if (sprite4) {
+                    const sh = Math.min(135, fourth.swimmer.heightPx * 0.9);
+                    const sw = sprite4.width * (sh / sprite4.height);
+                    ctx.drawImage(sprite4, fx + 10, baseY - sh, sw, sh);
+                }
+                // Dreibein-Stativ & Holzkamera mit schwarzem Tuch
+                ctx.strokeStyle = '#78350f';
                 ctx.lineWidth = 4;
                 ctx.beginPath();
-                ctx.moveTo(fx - 20, baseY - 46);
-                ctx.lineTo(fx - 34, baseY);
-                ctx.moveTo(fx - 20, baseY - 46);
-                ctx.lineTo(fx - 6, baseY);
+                ctx.moveTo(fx - 26, baseY - 64);
+                ctx.lineTo(fx - 44, baseY);
+                ctx.moveTo(fx - 26, baseY - 64);
+                ctx.lineTo(fx - 8, baseY);
                 ctx.stroke();
-                ctx.fillStyle = '#78350f';
-                ctx.fillRect(fx - 36, baseY - 68, 32, 24);
+                ctx.fillStyle = '#92400e';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.fillRect(fx - 44, baseY - 90, 36, 26);
+                ctx.strokeRect(fx - 44, baseY - 90, 36, 26);
                 ctx.fillStyle = '#111827';
-                ctx.fillRect(fx - 6, baseY - 64, 16, 18); // schwarzes Tuch
+                ctx.fillRect(fx - 8, baseY - 86, 22, 22); // schwarzes Tuch
             }
 
             if (this.flashAlpha > 0) {
@@ -526,14 +827,14 @@
                 this._pointerDown = true;
                 if (this.phase === 'waiting_jump') {
                     this._startDive(0.05);
-                } else if (this.phase === 'underwater') {
+                } else if (this.phase === 'underwater' || this.phase === 'diving_in') {
                     this.currentSignalOk = true;
                     this.silenceTimer = 0;
                 }
             });
             window.addEventListener('pointerup', () => {
                 this._pointerDown = false;
-                if (this.touchControlEnabled && this.phase === 'underwater') {
+                if (this.touchControlEnabled && (this.phase === 'underwater' || this.phase === 'diving_in')) {
                     this.currentSignalOk = false;
                 }
             });
@@ -541,21 +842,23 @@
 
         static renderPreview(canvas) {
             if (!canvas) return;
+            PoolSpriteCache.ensureLoaded();
             const ctx = canvas.getContext('2d');
             const w = canvas.width;
             const h = canvas.height;
             ctx.clearRect(0, 0, w, h);
-            ctx.fillStyle = '#fef3c7';
-            ctx.fillRect(0, 0, w, h * 0.4);
-            ctx.fillStyle = '#0284c7';
-            ctx.fillRect(0, h * 0.4, w, h * 0.6);
-            ctx.fillStyle = '#0f172a';
-            ctx.font = '800 17px "Segoe UI", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('🏊‍♂️ 12 Retro-Cartoon-Schwimmer · A · D · G · C', w / 2, h * 0.24);
+            if (PoolSpriteCache.bgImage) {
+                ctx.drawImage(PoolSpriteCache.bgImage, 0, 0, w, h);
+            } else {
+                ctx.fillStyle = '#bae6fd';
+                ctx.fillRect(0, 0, w, h);
+            }
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+            ctx.fillRect(0, h - 36, w, 36);
             ctx.fillStyle = '#ffffff';
-            ctx.font = '700 14px "Segoe UI", sans-serif';
-            ctx.fillText('Halte den Bogen ruhig & sauber unter Wasser!', w / 2, h * 0.72);
+            ctx.font = '800 14px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🏊‍♂️ 4 Bahnen (A3 · D3 · G2 · C2) · 12 Retro-Cartoon-Schwimmer', w / 2, h - 13);
         }
     }
 

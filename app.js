@@ -20,6 +20,7 @@ import { FrogLadderGame } from './frogLadderGame.js';
 
 class CelloApp {
     constructor() {
+        window.__celloApp = this;
         this.midiHandler = new MidiHandler();
         this.fretUI = new FretboardUI(
             document.getElementById('fretboardCanvas'),
@@ -5045,7 +5046,7 @@ class CelloApp {
         } else if (this.mode === 'froschleiter' && this.frogLadderGame?.running) {
             this.frogLadderGame.onPreSteerHint?.(hint);
         } else if (this.mode === 'museumswaechter' && this.museumGame?.running) {
-            this.museumGame.onPreSteerHint?.(hint);
+            this.museumGame.onPreSteerHint?.(hint?.delta ?? hint);
         }
     }
 
@@ -5065,20 +5066,28 @@ class CelloApp {
             if (this.chordNinjaGame && this.chordNinjaGame.running) this.chordNinjaGame.onPitchSample(result);
             return;
         }
-        if (this.mode === 'museumswaechter' || this.mode === 'bogentaucher' || this.mode === 'katzenparade') {
-            const chromePool = new Array();
-            for (let m = 34; m <= 64; m++) chromePool.push(m);
-            this.audioEngine.setFilterContext(this.mode, chromePool, null);
-            return;
-        }
         if (this.mode === 'froschleiter') {
             if (this.frogLadderGame && this.frogLadderGame.running) this.frogLadderGame.onPitchSample(result);
+            return;
+        }
+        if (this.mode === 'museumswaechter') {
             if (this.museumGame && this.museumGame.running) {
-                this.museumGame.onPitchSample(result?.freq, result?.midi, result?.cents, result?.clarity);
+                this.museumGame.onPitchSample(
+                    result?.frequency ?? result?.freq,
+                    result?.midi,
+                    result?.cents,
+                    result?.confidence ?? result?.clarity
+                );
             }
+            return;
+        }
+        if (this.mode === 'bogentaucher') {
             if (this.bogenTaucherGame && this.bogenTaucherGame.running) {
                 this.bogenTaucherGame.onPitchSample(result);
             }
+            return;
+        }
+        if (this.mode === 'katzenparade') {
             if (this.katzenParadeGame && this.katzenParadeGame.running) {
                 this.katzenParadeGame.onPitchSample(result);
             }

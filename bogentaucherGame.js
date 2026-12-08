@@ -361,14 +361,15 @@
             const cfg = DIFFICULTY_CFG[this.difficulty] || DIFFICULTY_CFG.normal;
             const target = OPEN_STRINGS[this.currentIdx];
 
-            const freq = result?.freq;
+            const freq = result?.frequency ?? result?.freq;
             const midi = result?.midi;
             const cents = result?.cents ?? 0;
-            const clarity = result?.clarity ?? 0;
-            const rms = result?.rms ?? 0;
+            const clarity = result?.confidence ?? result?.clarity ?? 0;
+            const rms = result?.rawRms ?? result?.rms ?? 0;
 
             const hasTone = Number.isFinite(freq) && freq > 0 && Number.isFinite(midi);
-            const isTargetString = hasTone && Math.abs(midi - target.midi) <= 1 && Math.abs(cents) <= 35;
+            const exactMidi = hasTone ? (midi + cents / 100) : 0;
+            const isTargetString = hasTone && Math.abs(exactMidi - target.midi) <= 0.45;
 
             if (this.phase === 'waiting_jump') {
                 if (isTargetString && clarity >= cfg.minClarity) {

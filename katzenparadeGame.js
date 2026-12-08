@@ -480,19 +480,19 @@
             const target = this._getTargetNote();
             if (!target) return;
 
-            const freq = result?.freq;
+            const freq = result?.frequency ?? result?.freq;
             const midi = result?.midi;
             const cents = result?.cents ?? 0;
-            const clarity = result?.clarity ?? 0;
+            const clarity = result?.confidence ?? result?.clarity ?? 0;
 
-            if (Number.isFinite(freq) && freq > 0 && Number.isFinite(midi) && midi === target.midi && Math.abs(cents) <= 22 && clarity >= 0.7) {
-                this.holdToneTimer += 0.018;
-                if (this.holdToneTimer >= 0.16) {
+            if (Number.isFinite(freq) && freq > 0 && Number.isFinite(midi) && midi === target.midi && Math.abs(cents) <= 30 && clarity >= 0.65) {
+                this.holdToneTimer += 0.025;
+                if (this.holdToneTimer >= 0.14) {
                     this.holdToneTimer = 0;
                     this._advanceStep();
                 }
             } else {
-                this.holdToneTimer = Math.max(0, this.holdToneTimer - 0.01);
+                this.holdToneTimer = Math.max(0, this.holdToneTimer - 0.008);
             }
         }
 

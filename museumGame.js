@@ -299,6 +299,13 @@
          * Wird von app.js mit der Live-YIN-Tonerkennung aufgerufen.
          */
         onPitchSample(freq, midi, cents, clarity) {
+            if (freq && typeof freq === 'object') {
+                const res = freq;
+                freq = res.frequency ?? res.freq;
+                midi = res.midi;
+                cents = res.cents;
+                clarity = res.confidence ?? res.clarity;
+            }
             if (!this.running || this.paused) return;
             if (!Number.isFinite(freq) || freq <= 0 || !Number.isFinite(midi)) {
                 this.finger.active = false;

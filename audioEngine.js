@@ -698,7 +698,24 @@ export class CelloAudioEngine {
             await this.audioCtx.resume();
         }
 
-        this.mediaStream = await this.requestMicrophoneStream(deviceId);
+        const mockFreqParam = typeof window !== 'undefined'
+            ? Number(new URLSearchParams(window.location.search).get('mockAudio'))
+            : NaN;
+        if (Number.isFinite(mockFreqParam) && mockFreqParam > 0) {
+            const dest = this.audioCtx.createMediaStreamDestination();
+            const osc = this.audioCtx.createOscillator();
+            const mockGain = this.audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(mockFreqParam, this.audioCtx.currentTime);
+            mockGain.gain.setValueAtTime(0.25, this.audioCtx.currentTime);
+            osc.connect(mockGain);
+            mockGain.connect(dest);
+            osc.start();
+            this._mockOsc = osc;
+            this.mediaStream = dest.stream;
+        } else {
+            this.mediaStream = await this.requestMicrophoneStream(deviceId);
+        }
 
         const source = this.audioCtx.createMediaStreamSource(this.mediaStream);
 
@@ -795,6 +812,10 @@ export class CelloAudioEngine {
         this.lowpassFilter = null;
         this.lastDetectedFreq = 0;
         this.lastYinVal = 1;
+        if (this._mockOsc) {
+            try { this._mockOsc.stop(); } catch (_) {}
+            this._mockOsc = null;
+        }
         if (this.mediaStream) {
             this.mediaStream.getTracks().forEach(t => t.stop());
             this.mediaStream = null;
